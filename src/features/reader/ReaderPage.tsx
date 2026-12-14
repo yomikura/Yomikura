@@ -725,7 +725,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       window.scrollTo(0, 0);
       setIsTransitioning(false);
     };
-    if (horizontal || pageTransition === "none" || options.instant) applyPage();
+    // A CSS duration override alone would still block input and hide the page for 150 ms.
+    if (horizontal || pageTransition === "none" || options.instant ||
+        useSettingsStore.getState().reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) applyPage();
     else {
       setIsTransitioning(true);
       transitionTimer.current = setTimeout(applyPage, 150);
@@ -1308,6 +1310,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       loading={readingSequence.isPending}
       knownIndex={startingKnownIndex}
       pagedTop={stripMode ? undefined : webtoon.headerInset}
+      stripHeader={stripMode ? tapTop : 0}
     />
     : null;
 

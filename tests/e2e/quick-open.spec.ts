@@ -65,11 +65,23 @@ test("Quick Open ranks local matches, restores focus and opens the selected book
   expect(sent).toEqual([]);
 });
 
-test("Quick Open reuses Settings and omits desktop-only controls on web", async ({page}) => {
+test("Quick Open and Settings both reach device preferences in a supported browser", async ({page}) => {
   await open(page);
   await launch(page).click();
   await quick(page).fill("optimize tall images");
-  await expect(page.getByRole("option", {name:/Optimize tall/})).toHaveCount(0);
+  await page.getByRole("option", {name:/Optimize tall/}).click();
+  await expect(page.locator("#storage-tall-images")).toBeFocused();
+  const search = page.getByRole("combobox", {name:"Search settings"});
+  await search.fill("save device copies");
+  await search.press("Enter");
+  await expect(page.locator("#storage-unmetered-device")).toBeFocused();
+});
+
+test("Quick Open reuses Settings and omits desktop-only controls on web", async ({page}) => {
+  await open(page);
+  await launch(page).click();
+  await quick(page).fill("Start the reader in fullscreen");
+  await expect(page.getByRole("option", {name:/Start the reader in fullscreen/})).toHaveCount(0);
   await quick(page).fill("smart fit");
   await page.getByRole("option", {name:/Page scaling/}).click();
   await expect(page).toHaveURL(/settings\/reader#reader-page-scaling$/);

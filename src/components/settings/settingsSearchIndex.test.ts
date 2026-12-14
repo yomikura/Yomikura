@@ -12,7 +12,7 @@ it("matches visible localized settings in every available language", () => {
   }
 });
 
-it("matches English aliases without presenting a desktop-only control on web", () => {
+it("matches English aliases and requires a device storage capability on web", () => {
   const t = (key: keyof typeof translations.en) => translations.es[key];
   expect(findSettings("smart fit", t, false)[0]?.id).toBe("reader-page-scaling");
   expect(findSettings("optimize tall images", t, false)).toEqual([]);
@@ -25,12 +25,18 @@ it("matches English aliases without presenting a desktop-only control on web", (
 
 it("never returns a conditional control until its prerequisite is enabled", async()=>{
   const {DEFAULT_EXPERIENCE}=await import("../../stores/experiencePreferences");
-  const scope={live:false,login:false,remote:false,reader:{...DEFAULT_EXPERIENCE.reader,eInkFlash:false,verticalNavigator:false}};
+  const scope={deviceCopies:false,live:false,login:false,remote:false,reader:{...DEFAULT_EXPERIENCE.reader,eInkFlash:false,verticalNavigator:false}};
   const search=(text:string)=>findSettings(text,key=>translations.en[key],false,scope);
   expect(search("flash interval")).toEqual([]);
   expect(search("navigator on the left")).toEqual([]);
   expect(search("connection check timeout")).toEqual([]);
   expect(search("UI login")).toEqual([]);
+  expect(search("optimize tall images")).toEqual([]);
+  expect(search("save device copies")).toEqual([]);
+  scope.deviceCopies=true;
+  expect(search("optimize tall images")[0].id).toBe("storage-tall-images");
+  expect(search("save device copies")[0].id).toBe("storage-unmetered-device");
+  expect(search("start the reader in fullscreen")).toEqual([]);
   scope.reader.eInkFlash=true;
   scope.reader.verticalNavigator=true;
   scope.remote=true;

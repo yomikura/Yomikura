@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Info } from "lucide-react";
 
 interface ReaderStartStatusProps {
@@ -9,9 +10,23 @@ interface ReaderStartStatusProps {
   loading: boolean;
   knownIndex: number;
   pagedTop?: number;
+  stripHeader: number;
 }
 
-export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed, offline, failed, loading, knownIndex, pagedTop }: ReaderStartStatusProps) {
+export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed, offline, failed, loading, knownIndex, pagedTop, stripHeader }: ReaderStartStatusProps) {
+  const start = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const node = start.current;
+    if (!node || !stripHeader) return;
+    // Keep the strip's height and scroll anchor while the status passes under the title.
+    const sync = (top: number) => { node.toggleAttribute("data-obscured", top < stripHeader); };
+    sync(node.getBoundingClientRect().top);
+    const observer = new IntersectionObserver(([entry]) => sync(entry.boundingClientRect.top), {
+      rootMargin: `-${stripHeader}px 0px 0px`, threshold: [0, 1],
+    });
+    observer.observe(node);
+    return () => { observer.disconnect(); node.removeAttribute("data-obscured"); };
+  }, [stripHeader]);
   let message: string;
   if (firstPageFailed) message = "The first page couldn’t be loaded.";
   else if (!firstPageReady) message = "Waiting for the first page…";
@@ -23,6 +38,7 @@ export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed
   else message = "There’s no previous chapter.";
 
   return <section
+    ref={start}
     aria-label="Chapter start"
     className={`yomi-reader-start${pagedTop !== undefined ? " yomi-reader-start-paged" : ""}`}
     style={pagedTop !== undefined ? { top: pagedTop + 8 } : undefined}

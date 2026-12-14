@@ -1,3 +1,4 @@
+import { canSaveBrowserChapters } from "../../stores/useDownloadStore";
 import { validateServerBaseUrl } from "../../config/server";
 import { managedProfileId, type useSettingsStore } from "../../stores/useSettingsStore";
 import type { ReaderExperience } from "../../stores/readerExperience";
@@ -10,15 +11,15 @@ export const SETTINGS_TAB_TRANSLATIONS = {
 export type SettingsSection = keyof typeof SETTINGS_TAB_TRANSLATIONS;
 export const SETTINGS_TABS = Object.keys(SETTINGS_TAB_TRANSLATIONS) as SettingsSection[];
 
-type Eligibility = { remote: boolean; login: boolean; live: boolean; reader: ReaderExperience };
+type Eligibility = { deviceCopies?: boolean; remote: boolean; login: boolean; live: boolean; reader: ReaderExperience };
 export function settingEligibility(state: ReturnType<typeof useSettingsStore.getState>, desktop: boolean): Eligibility {
   const url = validateServerBaseUrl(state.serverBaseUrl);
   const remote = !state.mockMode && !!state.activeProfileId && state.activeProfileId !== managedProfileId(state);
-  return {remote, login:remote && url.valid && (!desktop || url.normalizedUrl.startsWith("https://")),
+  return {deviceCopies: desktop || state.mockMode || canSaveBrowserChapters(), remote, login:remote && url.valid && (!desktop || url.normalizedUrl.startsWith("https://")),
     live: !state.mockMode && state.connectionStatus === "connected", reader:state.experience.reader};
 }
 
-type Requirement = "remote" | "login" | "live" | "verticalNavigator" | "eInkFlash" | "widePages" | "wideWebtoon";
+type Requirement = "deviceCopies" | "remote" | "login" | "live" | "verticalNavigator" | "eInkFlash" | "widePages" | "wideWebtoon";
 type SearchEntry = { requires?: Requirement; section: SettingsSection; id: string; label: string; keywords?: string; translation?: TranslationKey; desktop?: boolean };
 // The search index and the actual controls share one label for each reader preference.
 export const readerLabels = {
@@ -90,8 +91,8 @@ export const settingsControls: SearchEntry[] = [
   { section: "privacy", id: "privacy-curtain", label: "Hide books when you switch away", keywords: "privacy curtain" },
   { section: "browse", id: "browse-manage-stores", label: "Manage stores", keywords: "extensions repository publisher" },
   { section: "offline", id: "storage-preload-pages", label: "Pages to load ahead", keywords: "prefetch preload" },
-  { section: "offline", id: "storage-unmetered-device", label: "Save device copies on unmetered connections only", desktop: true },
-  { section: "offline", id: "storage-tall-images", label: "Optimize tall images in device downloads", desktop: true },
+  { section: "offline", id: "storage-unmetered-device", label: "Save device copies on unmetered connections only", requires: "deviceCopies" },
+  { section: "offline", id: "storage-tall-images", label: "Optimize tall images in device downloads", requires: "deviceCopies" },
   { section: "backup", id: "server-backup-schedule", label: "Automatic backups on Suwayomi", keywords: "server schedule retention", requires: "live" },
   { section: "backup", id: "backup-sections", label: "Choose backup sections", keywords: "custom manual export", requires: "live" },
   { section: "backup", id: "device-recovery-title", label: "Device recovery", keywords: "portable preferences chapters notes" },
@@ -173,6 +174,7 @@ export function findSettings(query: string, translate: (key: TranslationKey) => 
   const controls = settingsControls.filter(({desktop:native,requires}) => {
     if (native && !desktop) return false;
     if (!requires) return true;
+    if (requires === "deviceCopies") return desktop || !!scope?.deviceCopies;
     if (!scope) return false;
     if (requires === "widePages" || requires === "wideWebtoon") return scope.reader[requires] === "split";
     if (requires === "verticalNavigator" || requires === "eInkFlash") return scope.reader[requires];
