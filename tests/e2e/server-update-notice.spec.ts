@@ -62,11 +62,13 @@ test("shell dismissal belongs to one release and a failed recheck clears both of
     await route.fulfill({json:{data}});
   });
   await page.route("https://api.github.com/repos/Suwayomi/Suwayomi-Server/releases/latest",route=>route.fulfill({json:{tag_name:tag}}));
-  await page.goto("/settings/about");
+  await page.goto("/library");
   const dismiss=page.getByLabel("Dismiss server release");
   const notice=page.getByRole("status",{name:"Server update"});
   const check=page.getByRole("button",{name:"Check",exact:true});
   await dismiss.click();
+  await page.getByRole("link",{name:"Settings",exact:true}).click();
+  await page.locator("#settings-tab-about").click();
   await expect(notice).toContainText(tag);
   await check.click();
   await expect(check).toBeEnabled();

@@ -1,8 +1,10 @@
+import { canSaveBrowserChapters } from "../../stores/useDownloadStore";
+import { SettingsLink } from "../SettingsLink";
 import { ThemedSelect } from "../ui/ThemedSelect";
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { BookOpen, Palette, Plus, Sliders, Trash2 } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
-import { type ReaderMode, useSettingsStore } from "../../stores/useSettingsStore";
+import { type ReaderMode, isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { progressBackend, type ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { legacyMangaSettings } from "../../stores/mangaReaderSettings";
 import { useFeedback } from "../ui/FeedbackProvider";
@@ -30,6 +32,7 @@ export function ReaderSettingsPanel() {
   const [addingPreset, setAddingPreset] = useState(false);
   const [recordingAction, setRecordingAction] = useState<ReaderKeyAction | null>(null);
   const [shortcutMessage, setShortcutMessage] = useState("");
+  const jumpTarget = useRef<HTMLElement | null>(null);
   const activeKeys = effectiveReaderKeys(store.customKeybinds);
   const saveKeys = (action: ReaderKeyAction, keys: string[]) => store.setCustomKeybinds({ ...store.customKeybinds, [action]: keys });
 
@@ -62,6 +65,27 @@ export function ReaderSettingsPanel() {
       <p className="mt-3 break-all text-sm text-slate-300">Current server: {legacyTarget?.isDemo ? "Demo sandbox" : legacyTarget?.serverBaseUrl ?? "Enter a valid server URL first"}</p>
       <button type="button" className="yomi-button yomi-button-secondary mt-4" disabled={!legacyTarget} onClick={() => void recoverLegacySettings()}>Use earlier settings on this server</button>
     </section>}
+    {!isTauri() && <div className="room-index">
+      <ThemedSelect aria-label="Jump to reader preferences" className="yomi-field" value="" placeholder="Jump to section"
+        onValueChange={id => { jumpTarget.current = document.getElementById(id); }}
+        onCloseAutoFocus={event => {
+          const target = jumpTarget.current;
+          jumpTarget.current = null;
+          if (!target?.isConnected) return;
+          event.preventDefault();
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ block: "start", behavior: "instant" });
+        }}>
+        <option value="reading-display-title">Display</option>
+        <option value="chapter-continuation-title">Continuation</option>
+        <option value="reader-touch-title">Navigation and touch</option>
+        <option value="reader-wide-title">Wide pages</option>
+        <option value="chapter-swipes">Chapter swipes</option>
+        <option value="reader-presets-title">Presets</option>
+        <option value="reader-shortcuts-title">Shortcuts</option>
+      </ThemedSelect>
+    </div>}
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-preferences-title">
       <h2 id="reader-preferences-title" className="flex items-center gap-2 text-lg font-semibold text-white"><BookOpen className="h-5 w-5 text-yomi-jade" />Reader preferences</h2>
       <p className="mt-2 text-sm text-slate-400">Defaults apply everywhere unless a title has its own override.</p>
@@ -70,13 +94,23 @@ export function ReaderSettingsPanel() {
         <label className="text-sm text-slate-300">Page scaling<ThemedSelect id="reader-page-scaling" aria-label="Page scaling" value={store.fitMode} onValueChange={(value) => store.setFitMode(value as FitMode)} className="mt-2 w-full">{FIT_MODES.map((mode) => <option key={mode} value={mode}>{FIT_MODE_LABELS[mode]}</option>)}</ThemedSelect></label>
         <label className="text-sm text-slate-300">Navigation zones<ThemedSelect id="reader-navigation-zones" aria-label="Navigation zones" value={store.readerNavigationMode} onValueChange={(value) => store.setReaderNavigationMode(value as typeof store.readerNavigationMode)} className="yomi-field mt-2 w-full"><option value="edge">Edge zones</option><option value="wide">Wide zones</option><option value="disabled">Click toggles controls</option></ThemedSelect></label>
         <label className="text-sm text-slate-300">Page transitions<ThemedSelect id="reader-page-transitions" aria-label="Page transitions" value={store.pageTransition} onValueChange={(value) => store.setPageTransition(value as typeof store.pageTransition)} className="yomi-field mt-2 w-full"><option value="none">None</option><option value="fade">Fade</option><option value="slide">Slide</option></ThemedSelect></label>
+        {isTauri() && <>
         <label className="text-sm text-slate-300">Download ahead<ThemedSelect id="reader-download-ahead" aria-label="Download ahead" value={store.autoDownloadCount} onValueChange={(value) => store.setAutoDownloadCount(Number(value))} className="yomi-field mt-2 w-full"><option value={0}>Disabled</option><option value={1}>Next chapter</option><option value={3}>Next 3 chapters</option><option value={5}>Next 5 chapters</option><option value={10}>Next 10 chapters</option></ThemedSelect></label>
         <label className="text-sm text-slate-300">Concurrent chapter downloads<ThemedSelect id="reader-concurrent-downloads" aria-label="Concurrent chapter downloads" value={store.downloadConcurrency} onValueChange={(value) => store.setDownloadConcurrency(Number(value))} className="yomi-field mt-2 w-full"><option value={1}>1 — conservative</option><option value={2}>2 — recommended</option><option value={3}>3 — faster</option><option value={4}>4 — maximum</option></ThemedSelect></label>
+        </>}
       </div>
       <div className="mt-6"><StripPageGap id="reader-long-strip-gap" value={store.experience.reader.stripPageGap} onChange={(stripPageGap) => store.updateExperience((current) => ({ reader: { ...current.reader, stripPageGap } }))} /></div>
       <div className="mt-6 space-y-3 border-t border-white/10 pt-6"><label className="flex items-center gap-3 text-sm text-slate-300"><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{t("infinite_reading")}</label><label className="flex items-center gap-3 text-sm text-slate-300"><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
     </section>
 
+    {!isTauri() && <div className="room-policy">
+      <SettingsLink id="reader-download-ahead" to="/settings/offline#storage-ahead">
+        Download ahead · {store.autoDownloadCount || "Off"}
+      </SettingsLink>
+      {(store.mockMode || canSaveBrowserChapters()) && <SettingsLink id="reader-concurrent-downloads" to="/settings/offline#storage-parallel">
+        Concurrent chapter downloads · {store.downloadConcurrency}
+      </SettingsLink>}
+    </div>}
     <ReaderExperiencePanel />
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-presets-title">
       <h2 id="reader-presets-title" className="flex items-center gap-2 text-lg font-semibold text-white"><Palette className="h-5 w-5 text-yomi-jade" />Reader layout presets</h2>

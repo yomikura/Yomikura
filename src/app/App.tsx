@@ -71,7 +71,10 @@ function App() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const backdrop = location.pathname.startsWith("/settings") ? location.state?.settingsBackdrop as Location | undefined : undefined;
-  const windowed = !!backdrop;
+  // Direct web links have no previous screen. Retain the shell's connection
+  // lifecycle without mounting a second Settings tree or loading a library.
+  const directSettings = !isTauri() && /^\/settings(?:\/[^/]+)?\/?$/i.test(location.pathname) && !backdrop;
+  const windowed = !!backdrop || directSettings;
   const workspace = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = workspace.current;
@@ -80,7 +83,9 @@ function App() {
     element.inert = true;
     return () => {
       element.inert = false;
-      requestAnimationFrame(() => (trigger?.isConnected ? trigger : element.querySelector<HTMLElement>("[data-prefs]"))?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => {
+        if (!element.inert && element.isConnected) (trigger?.isConnected ? trigger : element.querySelector<HTMLElement>("[data-prefs]"))?.focus({ preventScroll: true });
+      });
     };
   }, [windowed]);
   const storageWaiting = useBlockedStorageUpgrades((count) => count > 0);
@@ -97,15 +102,15 @@ function App() {
         <strong>Saved data update is waiting</strong>
         <p>Close your other Yomikura tabs or windows. The update will continue here.</p>
       </aside>}
+      <div ref={workspace} className="contents" aria-hidden={windowed || undefined}>
       <Suspense fallback={<div className="yomi-launch" role="status" aria-label="Loading Yomikura"><img src="yomikura-logo.png" alt="" /></div>}>
-      <div ref={workspace} className="contents">
       <UNSAFE_LocationContext.Provider value={{ location: backdrop ?? location, navigationType }}>
       <Routes>
         <Route path="/" element={<StartScreen />} />
         <Route path="/open-store" element={<p role="status" className="yomi-workspace">{t("opening_store_invitation")}</p>} />
         <Route path="/open-title" element={<SharedTitlePage />} />
         <Route element={<AppShell />}>
-          {Object.entries(screens).map(([path, Screen]) => <Route key={path} path={path} element={<Screen />} />)}
+          {Object.entries(screens).map(([path, Screen]) => <Route key={path} path={path} element={directSettings ? null : <Screen />} />)}
           <Route path="/manga/:mangaId" element={<ReadingRoute parameter="mangaId"><MangaDetailPage /></ReadingRoute>} />
           <Route path="/browse/:sourceId" element={<SourceBrowsePage />} />
           <Route path="/browse/source/:sourceId/settings" element={<SourcePrefsPage />} />
@@ -114,13 +119,13 @@ function App() {
         <Route path="*" element={<main><MissingPage /></main>} />
       </Routes>
       </UNSAFE_LocationContext.Provider>
+      </Suspense>
       </div>
       {windowed && <Suspense fallback={<div className="yomi-settings-backdrop yomi-launch" role="status" aria-label="Loading Settings"><img src="yomikura-logo.png" alt="" /></div>}>
         <Routes>
-          <Route path="/settings/:section?" element={<SettingsPage windowed />} />
+          <Route path="/settings/:section?" element={<SettingsPage windowed={!directSettings} />} />
         </Routes>
       </Suspense>}
-      </Suspense>
       </BookNavigation></FeedbackProvider></PrivacyGuard>
     </QueryClientProvider>
     </DesktopUpdates.Provider>

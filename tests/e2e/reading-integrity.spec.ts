@@ -39,12 +39,14 @@ test("demo bookmark and unfinished last page survive reading, reloading and unbo
 
 test("Book Details returns to the originating Updates list", async ({ page }) => {
   await page.goto("/updates");
+  await page.getByRole("button", {name: /^Release filters/}).click();
   const status = page.getByLabel("Reading status", { exact: true });
   await chooseOption(status, "unread");
   const book = page.locator(".yomi-update-book").filter({ hasText: "The Paper Garden" });
   await book.getByRole("heading").getByRole("link").click();
   await page.getByRole("link", { name: "Back to updates", exact: true }).click();
   await expect(page).toHaveURL(/\/updates$/);
+  await page.getByRole("button", {name: /^Release filters/}).click();
   await expect(status).toHaveAttribute("data-value", "unread");
   await expect(book).toBeVisible();
 });

@@ -54,6 +54,11 @@ test("Discover and direct settings share one frame and preserve the source short
   await expect(launch).toBeFocused();
   await page.goto("/settings/reader#reader-page-scaling");
   await expect(frame).toHaveCount(1);
+  await expect(frame).toHaveAttribute("role","dialog");
+  await expect(page.locator(".yomi-app-shell").locator("xpath=ancestor::*[@inert][1]")).toHaveCount(1);
+  await expect(page.locator("#reader-page-scaling")).toBeFocused();
+  await page.reload();
+  await expect(frame).toHaveCount(1);
   await expect(page.locator("#reader-page-scaling")).toBeFocused();
   await expect(frame.locator(".prefs-side")).toBeVisible();
   await frame.locator(".prefs-head button:visible").last().click();

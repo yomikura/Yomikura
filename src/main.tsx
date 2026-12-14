@@ -5,6 +5,7 @@ import App from "./app/App";
 import type { TooltipTrigger } from "./components/ui/Tooltip";
 import "./fonts.css";
 import "./styles.css";
+import "./readingRoomWeb.css";
 import { applyPalette, legacyPalette, paletteFor } from "./theme/palettes";
 import { prepareReadingCopy, supportedLanguage } from "./locales/translations";
 
@@ -22,6 +23,15 @@ try {
 } catch { applyPalette(document.documentElement, "ember", true); }
 
 const runningInTauri = "__TAURI_INTERNALS__" in window;
+
+if (!runningInTauri) {
+  document.documentElement.classList.add("web-room");
+  // Optional movement must never hold up startup or offline navigation.
+  void import("./app/webMotion").then(({ installWebMotion }) => {
+    const dispose = installWebMotion();
+    import.meta.hot?.dispose(dispose);
+  }).catch(() => undefined);
+}
 
 if (runningInTauri) {
   void import("./app/desktopQuit").then(({registerQuitCheckpoint}) => registerQuitCheckpoint())

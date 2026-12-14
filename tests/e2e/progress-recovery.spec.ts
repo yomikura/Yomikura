@@ -119,7 +119,7 @@ test("offline progress survives Chrome restart and remains isolated through prof
     await page.goto("/reader/12");
     await expect(fullPage(page, 2)).toHaveCSS("opacity", "1", { timeout: 15_000 });
     await page.goto("/settings");
-    await chooseOption(page.getByLabel("Server profile"), "b");
+    await chooseOption(page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("combobox", {name: "Server profile"}), "b");
     await page.goto("/reader/12");
     await expect(page.getByText("Progress B", { exact: true })).toBeVisible();
     await expect(fullPage(page, 1)).toHaveCSS("opacity", "1");
@@ -134,7 +134,7 @@ test("offline progress survives Chrome restart and remains isolated through prof
     await page.waitForTimeout(1000);
     expect(writes.filter((write) => write.server === first)).toEqual([]);
     await page.goto("/settings");
-    await chooseOption(page.getByLabel("Server profile"), "a");
+    await chooseOption(page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("combobox", {name: "Server profile"}), "a");
     await expect.poll(() => servers[first].page).toBe(1);
     expect(servers[second].page).toBe(2);
     await page.goto("/reader/12");

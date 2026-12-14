@@ -118,7 +118,11 @@ export default function Tooltip({ initialTrigger }: { initialTrigger: TooltipTri
     if (!visible || !tooltip) return;
     const { anchor } = visible;
     const existing = anchor.getAttribute("aria-describedby");
-    anchor.setAttribute("aria-describedby", [existing, id].filter(Boolean).join(" "));
+    // aria-describedby takes precedence over aria-description. A repeated
+    // action label must never replace a live description (such as page counts).
+    if (!anchor.hasAttribute("aria-description")) {
+      anchor.setAttribute("aria-describedby", [existing, id].filter(Boolean).join(" "));
+    }
 
     let frame = 0;
     const position = () => {
@@ -140,7 +144,7 @@ export default function Tooltip({ initialTrigger }: { initialTrigger: TooltipTri
       const text = tooltipText(anchor);
       setVisible(text ? { anchor, text } : null);
     });
-    change.observe(anchor, { attributes: true, attributeFilter: ["data-tooltip", "aria-label"] });
+    change.observe(anchor, { attributes: true, attributeFilter: ["data-tooltip", "aria-label", "aria-description"] });
     window.addEventListener("scroll", schedule, { passive: true, capture: true });
     window.addEventListener("resize", schedule);
     return () => {

@@ -1,3 +1,5 @@
+import { ReadingAvailability } from "./ReadingAvailability";
+import type { CachedChapter } from "../../api/suwayomi/offlineCache";
 import { unfinishedBarWidth } from "../manga/chapterProgressLabel";
 import { resolveBackendUrl } from "../../api/suwayomi/pageUrls";
 import { LibraryCover } from "../../components/library/LibraryCover";
@@ -10,7 +12,7 @@ import { ChapterOrderBy, SortOrder } from "../../api/graphql/generated/graphql";
 import { progressBackend } from "../../api/suwayomi/backendIdentity";
 import { readProgressHistory } from "../../api/suwayomi/progressSync";
 import { getProgressHeads } from "../../api/suwayomi/progressStorage";
-import { useSettingsStore } from "../../stores/useSettingsStore";
+import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { historyCutoffs, historyTitleKey } from "../history/historyModel";
 import { loadReadingSequence } from "../reader/readingSequence";
 import { bookPolicy } from "../manga/chapterPolicy";
@@ -34,7 +36,7 @@ function timestamp(value: unknown) {
   return Number.isFinite(number) ? (number < 30_000_000_000 ? number * 1000 : number) : Date.parse(String(value)) || 0;
 }
 
-export function ContinueReading({ compact, toggle, books, offline = false, cachedChapterIds }: { compact: boolean; toggle: () => void; books: { id: number | string; title: string; thumbnailUrl?: string | null }[]; offline?: boolean; cachedChapterIds?: ReadonlySet<number> }) {
+export function ContinueReading({ compact, toggle, books, offline = false, cachedChapterIds, copies = [] }: { compact: boolean; toggle: () => void; books: { id: number | string; title: string; thumbnailUrl?: string | null }[]; offline?: boolean; copies?: CachedChapter[]; cachedChapterIds?: ReadonlySet<number> }) {
   const art = useRef<HTMLCanvasElement>(null);
   const { serverBaseUrl, mockMode, chapterPolicies, experience } = useSettingsStore();
   const backend = progressBackend(serverBaseUrl, mockMode);
@@ -93,6 +95,8 @@ export function ContinueReading({ compact, toggle, books, offline = false, cache
         <Link to={details} title={title}>{title}</Link>
         <p><span title={item.chapterName}>{item.chapterName}</span><span>Page {page}{total && ` of ${total}`}</span></p>
         {total && <div className="yomi-progress-line" aria-hidden="true"><span style={{ width: `${unfinishedBarWidth(page, total)}%` }} /></div>}
+        {!isTauri() && !compact && !needsConnection && <ReadingAvailability backend={backend} copies={copies}
+          mangaId={item.mangaId} title={item.title} chapter={{ id: item.chapterId, name: item.chapterName, pageCount: item.pageCount }} />}
         {needsConnection && <p className="yomi-continue-availability">This chapter isn’t saved on this device. Reconnect to continue here.</p>}
       </div>
       <div className="yomi-continue-actions">

@@ -1,0 +1,342 @@
+import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+async function demo(page: Page, reduced = false) {
+  await page.addInitScript((reducedMotion) => {
+    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({
+      version: 0, state: { mockMode: true, reducedMotion, themeMode: "dark", colorPalette: "ember",
+        serverBaseUrl: "http://127.0.0.1:4567", connectionStatus: "connected", autoDownloadCount: 0 },
+    }));
+  }, reduced);
+  await page.route("**/api/graphql", route => route.abort());
+}
+
+test("Web utilities share the Settings row and return to the same shelf", async ({page}) => {
+  await demo(page);
+  await page.goto("/library");
+  const utils = page.locator(".room-utilities");
+  const quick = utils.getByRole("button", {name:"Quick Open"});
+  const prefs = utils.getByRole("link", {name:"Settings"});
+  await expect(quick).toBeVisible();
+  await expect(prefs).toBeVisible();
+  const a = await quick.boundingBox(), b = await prefs.boundingBox();
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(10);
+  await quick.click();
+  await expect(page.getByRole("combobox", {name:"Quick Open"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(quick).toBeFocused();
+  await prefs.click();
+  const dialog = page.getByRole("dialog", {name:"Settings", exact:true});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", {name:"Reader", exact:true}).click();
+  const jump = dialog.getByRole("combobox", {name:"Jump to reader preferences"});
+  await jump.press("Enter");
+  await expect(page.getByRole("option", {name:"Shortcuts"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(jump).toBeFocused();
+  await jump.click();
+  await page.getByRole("option", {name:"Shortcuts"}).click();
+  await expect(page.locator("#reader-shortcuts-title")).toBeFocused();
+  await dialog.locator("#reader-download-ahead").click();
+  await expect(dialog.locator("#storage-ahead")).toBeFocused();
+  await expect(page.locator(".yomi-settings")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(prefs).toBeFocused();
+  await expect(page.getByRole("button", {name:"Next collection"})).toBeVisible();
+  await expect(page.getByRole("button", {name:"Previous collection"})).toBeVisible();
+});
+
+test("chapter find is independent of filters and preserves query on escape", async ({page}) => {
+  await demo(page);
+  await page.setViewportSize({width:360,height:780});
+  await page.goto("/manga/10002");
+  const find = page.locator(".room-chapter-find");
+  await find.click();
+  const field = page.locator(".yomi-chapter-filter-row input");
+  await expect(field).toBeFocused();
+  await expect(page.getByLabel("Filter scanlator")).toHaveCount(0);
+  await field.fill("Journey");
+  await field.press("Escape");
+  await expect(find).toBeFocused();
+  await expect(page.getByText("Journey",{exact:true})).toBeVisible();
+  await page.getByRole("button", {name:"Chapter search and filters"}).click();
+  await expect(field).toHaveValue("Journey");
+  await page.getByText("Additional conditions", {exact:true}).click();
+  await expect(page.getByRole("combobox", {name:"Bookmarked condition"})).toBeVisible();
+});
+
+test("reading availability follows a real browser save into Continue and Downloads", async ({page}, info) => {
+  await demo(page);
+  await page.goto("/manga/10002");
+  const button = page.getByRole("button", {name:"Saved in this browser", exact:true});
+  await expect(page.getByRole("button", {name:/^Save Chapter 1/}).first()).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await page.getByRole("button", {name:"Save Chapter 1: The Journey Begins for offline reading"}).click();
+  await expect(button).toBeVisible({timeout:15000});
+  await button.click();
+  const dialog = page.getByRole("dialog", {name:"Reading availability"});
+  await expect(dialog).toContainText("Saved here");
+  await dialog.locator("summary").click();
+  await expect(dialog.locator("li")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await page.goto("/library");
+  await expect(button).toBeVisible();
+  await button.click();
+  await page.screenshot({path:info.outputPath("availability.jpg")});
+  await dialog.getByRole("link",{name:"Downloads"}).click();
+  await expect(page.locator(".saved-chapter").first()).toBeVisible();
+});
+
+for (const width of [320,390,768,1360]) {
+  test(`grouped arrivals at ${width}px keep chapter counts and direct actions`, async ({page}) => {
+    await demo(page);
+    await page.setViewportSize({width,height:844});
+    await page.goto("/updates");
+    const group = page.locator(".yomi-update-book").first();
+    await expect(group.locator(".yomi-update-count")).toContainText("unread");
+    await expect(group.locator(".yomi-update-book-actions a")).toBeInViewport({ratio:0.95});
+    const toggle = group.locator("button[aria-expanded]").first();
+    await toggle.click();
+    await expect(group.locator(".yomi-update-chapter").first()).toBeVisible();
+    await page.getByRole("button",{name:/^Release filters/}).click();
+    await expect(page.getByLabel("Update date",{exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+    if (width===390) {
+      const report=await new AxeBuilder({page}).withRules(["color-contrast","button-name","label"]).analyze();
+      expect(report.violations.map(v=>[v.id,v.nodes.map(n=>n.target)])).toEqual([]);
+    }
+  });
+}
+
+for (const reduced of [false,true]) {
+  test(`the book cover respects motion preference ${reduced}`,async ({page})=>{
+    await page.setViewportSize({width: 1440, height: 1000});
+    await demo(page,reduced);
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.addInitScript(()=>{
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function(...args){
+        if (this.matches(".yomi-manga-cover, .yomi-book-cover")) this.setAttribute("data-animated-in-test","true");
+        return animate.apply(this,args);
+      };
+    });
+    await page.goto("/library");
+    const link = page.locator('a.yomi-book[data-book-link="10002"]');
+    await expect(link).toBeVisible();
+    await expect.poll(()=>link.locator("img").evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+    await link.click();
+    await expect(page.locator(".yomi-manga-cover")).toBeVisible();
+    await expect.poll(()=>page.locator(".yomi-manga-cover img").evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+    await page.locator(".yomi-book-back").click();
+    await expect(link).toBeFocused();
+    if (reduced) await expect(link.locator("[data-animated-in-test]")).toHaveCount(0);
+    else await expect(link.locator("[data-animated-in-test]")).toHaveCount(1);
+  });
+}
+
+test("Web Settings keeps all four illustrated landscapes when changing palettes", async ({ page }) => {
+  await demo(page);
+  await page.goto("/settings/appearance");
+  const settings = page.getByRole("dialog", {name: "Settings", exact:true});
+  await expect(settings.locator(".yomi-palette-card svg.prefs-landscape")).toHaveCount(4);
+  await expect(settings.locator(".yomi-palette-card img")).toHaveCount(0);
+  for (const name of ["Sakura", "Moonstone", "Forest", "Ink & Ember"]) {
+    const entry = settings.getByRole("button", {name, exact:true});
+    await entry.click();
+    await expect(entry).toHaveAttribute("aria-pressed", "true");
+    await expect(settings.locator(".prefs-scene h2")).toHaveText(name);
+    await expect(settings.locator(".yomi-palette-card[aria-pressed=true]")).toHaveCount(1);
+  }
+});
+
+test("activating a title stages a one-use search without putting it in the URL", async ({ page }) => {
+  await demo(page);
+  await page.goto("/manga/10002");
+  const title = page.locator("#book-title button");
+  const text = await title.innerText();
+  await title.click();
+  const query = page.getByRole("textbox", {name:"Search manga title globally"});
+  await expect(query).toHaveValue(text);
+  await expect(query).toBeFocused();
+  await expect(page).toHaveURL(/\/browse\/search$/);
+  await page.reload();
+  await expect(query).toHaveValue("");
+  await page.goBack();
+  await title.press("Enter");
+  await expect(query).toHaveValue(text);
+});
+
+test("holding a title copies once and a cancelled drag never opens search", async ({ page }) => {
+  await demo(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (value: string) => sessionStorage.setItem("copies", (sessionStorage.getItem("copies") ?? "") + value)
+    }});
+  });
+  await page.goto("/manga/10002");
+  const title = page.locator("#book-title button");
+  const text = await title.innerText();
+  await title.hover();
+  await page.mouse.down();
+  await expect(page.getByText("Title copied", {exact:true})).toBeVisible();
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/manga\/10002$/);
+  const rect = (await title.boundingBox())!;
+  await page.mouse.move(rect.x + 3, rect.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 30, rect.y + 10);
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/manga\/10002$/);
+  await page.getByRole("button", { name: "More book actions" }).click();
+  await page.getByRole("button", { name: "Copy title" }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem("copies"))).toBe(text.repeat(2));
+});
+
+test("touch hold copies and releasing does not search, the next tap still works", async ({page, browserName}) => {
+  test.skip(browserName !== "chromium", "Touch hold uses Chromium's touch input protocol.");
+  await demo(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (value: string) => sessionStorage.setItem("copied", value)
+    }});
+  });
+  await page.goto("/manga/10002");
+  const heading = page.locator("#book-title button");
+  const title = await heading.innerText();
+  await page.evaluate(() => document.fonts.ready);
+  const rect = (await heading.boundingBox())!;
+  const point = { x: Math.round(rect.x + rect.width/2), y: Math.round(rect.y + rect.height/2) };
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled:true });
+  await input.send("Input.dispatchTouchEvent", {type:"touchStart", touchPoints:[point]});
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied"))).toBe(title);
+  await input.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]});
+  await expect(page).toHaveURL(/\/manga\/10002$/);
+  await input.send("Input.dispatchTouchEvent", {type:"touchStart", touchPoints:[point]});
+  await input.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]});
+  await expect(page.getByRole("textbox", {name:"Search manga title globally"})).toHaveValue(title);
+});
+
+test("partial chapter progress is distinct from a confirmed browser copy", async ({page}, info) => {
+  await demo(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/demo/paper-garden-page.webp", async route => {
+    if (route.request().resourceType() === "fetch") await held;
+    await route.continue();
+  });
+  await page.goto("/manga/10001");
+  const cancel = page.getByRole("button", {name:/^Cancel download of Chapter 1/});
+  const saved = page.getByRole("button", {name:"Saved in this browser", exact:true});
+  try {
+    await page.getByRole("button", {name:"Save Chapter 1: The Journey Begins for offline reading"}).click();
+    await cancel.hover();
+    await expect(page.getByRole("tooltip")).toContainText("Cancel download");
+    await expect(cancel).toHaveAccessibleDescription("1 / 2");
+    await expect(cancel.locator("circle")).toHaveAttribute("stroke-dasharray", "0.5 1");
+    await expect(saved).toHaveCount(0);
+    await page.screenshot({path:info.outputPath("partial.jpg")});
+  } finally {
+    release();
+  }
+  await expect(saved).toBeVisible();
+  await expect(cancel).toHaveCount(0);
+});
+
+test("cover motion stops on input without moving focus or changing the destination", async ({page}) => {
+  await demo(page);
+  await page.emulateMedia({ reducedMotion:"no-preference" });
+  await page.setViewportSize({width:1440,height:1000});
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function(...args) {
+      const playback = animate.apply(this, args);
+      if (this.matches(".yomi-manga-cover")) {
+        playback.pause();
+        this.setAttribute("data-cover-motion", "started");
+        playback.addEventListener("cancel", () => this.setAttribute("data-cover-motion", "stopped"));
+      }
+      return playback;
+    };
+  });
+  await page.goto("/library");
+  const book = page.locator('a[data-book-link="10002"].yomi-book');
+  await expect.poll(()=>book.locator("img").evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
+  // A deliberately slow navigation skips the animation in production. Keep
+  // the frame clock inside the fast transition while the actual route loads.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  await book.press("Enter");
+  const cover = page.locator(".yomi-manga-cover");
+  await expect.poll(async () => {
+    await page.clock.runFor(32);
+    return cover.evaluateAll(nodes => nodes[0]?.getAttribute("data-cover-motion"));
+  }, { timeout: 12000 }).toBe("started");
+  await page.keyboard.press("Tab");
+  await expect(cover).toHaveAttribute("data-cover-motion", "stopped");
+  await expect(page).toHaveURL(/\/manga\/10002$/);
+  await expect(page.locator("body")).not.toBeFocused();
+});
+
+for (const preference of ["system", "app", "neither"]) {
+  test(`Web press and menu feedback respects ${preference} motion preference`, async ({page}) => {
+    await page.setViewportSize({width:1366,height:860});
+    await demo(page, preference === "app");
+    await page.emulateMedia({reducedMotion:preference === "system" ? "reduce" : "no-preference"});
+    await page.goto("/library");
+    const filter = page.getByRole("button",{name:"Filters",exact:true});
+    await filter.hover();
+    await page.mouse.down();
+    if (preference === "neither") {
+      await expect(filter).toHaveCSS("scale", "0.975");
+    } else {
+      await expect(filter).toHaveCSS("scale", "none");
+    }
+    await page.mouse.up();
+    await expect(filter).toHaveCSS("scale", "none");
+    const panel = page.getByRole("region",{name:"Filters",exact:true});
+    await expect(panel).toBeVisible();
+    const movement = await panel.evaluate(el => getComputedStyle(el).animationName);
+    if (preference === "neither") expect(movement).toContain("room-arrive");
+    else expect(movement).not.toContain("room-arrive");
+    await page.keyboard.press("Escape");
+    await expect(filter).toBeFocused();
+    await expect(panel).toBeHidden();
+  });
+}
+
+test("Settings is centered on direct links, refresh and normal entry at PC and tablet widths", async ({page}) => {
+  await demo(page);
+  for (const width of [1536, 1024, 820]) {
+    await page.setViewportSize({width,height:864});
+    await page.goto("/library");
+    await expect(page.getByRole("heading", {name:"Library",exact:true})).toBeVisible();
+    const dialog = page.getByRole("dialog", {name:"Settings", exact:true});
+    const check = async () => {
+      await expect(dialog).toHaveCount(1);
+      await expect.poll(()=>dialog.evaluate(el=>{
+        // A classic scrollbar reserves its gutter outside the fixed backdrop.
+        const rect = el.getBoundingClientRect();
+        const frame = el.parentElement!.getBoundingClientRect();
+        return Math.max(Math.abs(rect.left+rect.right-frame.left-frame.right),
+          Math.abs(rect.top+rect.bottom-frame.top-frame.bottom));
+      })).toBeLessThan(2);
+      await expect(dialog).toBeInViewport({ratio:0.99});
+      expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    };
+    if (width > 1024) {
+      await page.getByRole("link",{name:"Settings",exact:true}).click();
+      await check();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+    await page.goto("/settings/reader");
+    await check();
+    await page.reload();
+    await check();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/library$/);
+  }
+});

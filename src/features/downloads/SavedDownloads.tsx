@@ -69,7 +69,7 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
   const covers = useMemo(() => new Map(library?.mangas?.nodes?.map(book => [Number(book.id), book])), [library]);
   if (activeOnly && !active.length) return null;
   return <section className="space-y-3 saved-copies">
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3" data-empty={!activeOnly && !chapters.length && !active.length || undefined}>
       <h2>{activeOnly ? "Offline saves" : t("saved_chapters")}</h2>
       {!activeOnly && <small>{t("offline_count", { count: chapters.length })}</small>}
     </div>

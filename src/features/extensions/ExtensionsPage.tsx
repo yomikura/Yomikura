@@ -255,7 +255,7 @@ export default function ExtensionsPage() {
       {/* Header */}
       <div className="lg:sticky lg:top-0 z-20 border-b border-white/5 bg-ink-950/95 px-4 py-4 backdrop-blur-xl sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-col gap-4">
-          <div className="flex items-center justify-between">
+          <div className="room-extension-head flex items-center justify-between">
             <div><span className="yomi-eyebrow">{t("discover")}</span><h1 className="yomi-workspace-title mt-1"><Box aria-hidden="true" />{t("extensions")}</h1></div>
             <div className="flex items-center gap-2">
               {outdatedExtensions.length > 0 && (
@@ -264,7 +264,7 @@ export default function ExtensionsPage() {
                   onClick={() => updateAllExtensions(outdatedExtensions)}
                   disabled={updatingAll || activeExtensionPkgs.size > 0 || refreshingCatalog || !canCheck}
                   className="yomi-button yomi-button-secondary disabled:cursor-not-allowed disabled:opacity-60"
-                  data-tooltip="Update all outdated extensions without losing library data"
+                  aria-label={`Update all (${outdatedExtensions.length})`} data-tooltip="Update all outdated extensions without losing library data"
                 >
                   {updatingAll ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,7 +303,7 @@ export default function ExtensionsPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Extension list">
+          <div className="room-extension-tabs flex flex-wrap gap-2" role="group" aria-label="Extension list">
             {[["all", "All extensions"], ["installed", `Installed (${extensionCounts.installed})`], ["updates", `Updates (${outdatedExtensions.length})`]].map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={`yomi-button ${view === value ? "yomi-button-primary" : "yomi-button-secondary"} min-h-8 text-xs`} onClick={() => setSearchParams((current) => { const next = new URLSearchParams(current); if (value === "all") next.delete("view"); else next.set("view", value); return next; }, { replace: true })}>{label}</button>)}
           </div>
 
@@ -346,7 +346,7 @@ export default function ExtensionsPage() {
           </div>
 
           {!isLoading && !isError && extensions.length > 0 && (
-            <div className="flex flex-wrap gap-2 text-xs font-medium text-slate-400">
+            <div className="room-extension-totals flex flex-wrap gap-2 text-xs font-medium text-slate-400">
               <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1">
                 {filteredExtensions.length.toLocaleString()} matching
               </span>

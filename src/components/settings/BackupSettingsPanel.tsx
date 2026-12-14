@@ -81,6 +81,11 @@ export function BackupSettingsPanel({
         </p>
       </div>
 
+      {!isTauri() && <div className="room-coverage">
+        <div><strong>Library backup</strong><p>By default, books, collections, history, progress, bookmarks and tracker links.</p></div>
+        <div><strong>Device recovery</strong><p>Export notes, preferences and saved pages separately before clearing browser data.</p></div>
+      </div>}
+
       {request?.kind === "backup" && <section className="yomi-content-surface space-y-2 p-4" aria-labelledby="opened-backup-title">
         <h3 id="opened-backup-title" className="font-semibold">{t("opened_backup")}</h3>
         <p className="break-all">{request.name}</p>
@@ -96,7 +101,7 @@ export function BackupSettingsPanel({
       </p>}
       {openError && <p role="alert" className="text-sm text-red-400">{openError}</p>}
 
-      <p className="text-sm text-slate-400">For automatic chapter checks, open <SettingsLink to="/settings/library">Library update preferences</SettingsLink>.</p>
+      {isTauri() && <p className="text-sm text-slate-400">For automatic chapter checks, open <SettingsLink to="/settings/library">Library update preferences</SettingsLink>.</p>}
 
       {backupMessage && (
         <div role={backupMessage.kind === "error" ? "alert" : "status"} className={`flex items-start gap-3 rounded-md border p-4 text-sm ${
@@ -137,10 +142,10 @@ export function BackupSettingsPanel({
       </details>}
 
       <div className="space-y-3">
-        <p className="text-sm text-slate-400">
+        {isTauri() && <p className="text-sm text-slate-400">
           The default library backup includes books, collections, reading history, chapter progress, bookmarks and tracker links.
           Use Device recovery for device settings, notes and downloaded chapters.
-        </p>
+        </p>}
         <label className="flex items-center gap-2 text-sm"><input id="backup-sections" type="checkbox" checked={custom} disabled={backupUnavailable}
           onChange={e=>{customize(e.target.checked);setIncludeHost(false);select(libraryFlags);}}/>Choose backup sections</label>
         {custom ? <Suspense fallback={<p>Loading sections…</p>}><SectionChoices value={flags} onChange={select} disabled={backupUnavailable}/></Suspense> : <div>

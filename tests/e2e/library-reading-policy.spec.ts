@@ -123,6 +123,13 @@ test("chapter download is visibly unavailable during a pending bookmark update",
     await page.getByRole("button", { name: "Actions for Duplicate chapter B", exact: true }).click();
     await page.getByRole("menuitem", { name: "Bookmark", exact: true }).click();
     await expect(download).toBeDisabled();
+    const row = page.locator(".yomi-chapter-row").filter({has:download});
+    await row.click({ button:"right" });
+    const menu = page.getByRole("menu",{name:"Actions for Duplicate chapter B"});
+    await expect(menu).toHaveAttribute("aria-busy","true");
+    await expect(menu.locator("button:enabled")).toHaveCount(0);
+    await menu.press("Escape");
+    await expect(menu).toHaveCount(0);
     expect(state.queued).toEqual([]);
   } finally { release(); }
   await expect(download).toBeEnabled();

@@ -339,3 +339,20 @@ test("narrow grouping and advanced search help stay inside the viewport", async 
   await expect(page.getByText(/Repeat a field/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test("Global search allows reviewing just the pinned sources before submit", async ({page}) => {
+  const requests = await fixture(page, {search: async () => []});
+  await page.goto("/browse/sources");
+  await page.getByRole("button", { name: "Pin French source" }).click();
+  await expect(page.getByRole("button", { name: "Unpin French source" }).first()).toBeVisible();
+  await page.goto("/browse/search");
+  const input = page.getByRole("textbox", {name:"Search manga title globally"});
+  await input.fill("Moon");
+  await page.getByRole("button", {name: "Pinned only", exact:true}).click();
+  expect(requests.some(r => r.name === "FetchSourceManga")).toBe(false);
+  await input.press("Enter");
+  const matches = page.locator(".room-search-progress details");
+  await matches.locator("summary").click();
+  await expect(matches.locator("p")).toHaveText("French source");
+  expect(requests.filter(r => r.name === "FetchSourceManga").map(r => r.variables.input.source)).toEqual(["fr"]);
+});

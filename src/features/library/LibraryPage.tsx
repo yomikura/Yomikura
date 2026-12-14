@@ -48,6 +48,8 @@ interface BulkCategorySelection {
   categories: { id: number; name: string }[];
 }
 
+const secondaryButton = "yomi-button yomi-button-secondary";
+
 export default function LibraryPage() {
   const { t } = useTranslation();
   const { notify } = useFeedback();
@@ -502,7 +504,7 @@ export default function LibraryPage() {
         {!isSelectMode && search}
         <Link className="yomi-button yomi-button-primary" to="/browse/sources" aria-label={t("add_books")}><Plus aria-hidden="true" /><span>{t("add_books")}</span></Link>
       </header>
-      {!isSelectMode && !String(activeCategoryId).startsWith("smart:") && !searchQuery && !metadataActive && !activeFilterCount && !experience.incognito && <ContinueReading key={shelfKey} compact={compact} toggle={() => setView({ compact: !compact })} offline={isOfflineMode} cachedChapterIds={cachedChapterIds} books={downloadedFallback ? mangas : libData?.mangas.nodes ?? []} />}
+      {!isSelectMode && !String(activeCategoryId).startsWith("smart:") && !searchQuery && !metadataActive && !activeFilterCount && !experience.incognito && <ContinueReading copies={cachedChapters} key={shelfKey} compact={compact} toggle={() => setView({ compact: !compact })} offline={isOfflineMode} cachedChapterIds={cachedChapterIds} books={downloadedFallback ? mangas : libData?.mangas.nodes ?? []} />}
       <LibraryFilters
         search={search} count={count}
         bookDetails={<LibraryMetadataFilters value={metadata} books={libData?.mangas.nodes} onChange={changeMetadata} offline={isOfflineMode} />}
@@ -563,9 +565,9 @@ export default function LibraryPage() {
         {needsBookmarks && isOfflineMode ? (
           <div className="yomi-route-empty">
             <h2>Connect to check bookmarks</h2>
-            <button className="yomi-button yomi-button-secondary" onClick={() => changeFilters({ ...filterChoices, bookmarked: "any" })}>Clear bookmark filter</button>
+            <button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, bookmarked: "any" })}>Clear bookmark filter</button>
           </div>
-        ) : isOfflineMode && filterChoices.completed !== "any" ? <div className="yomi-route-empty"><h2>Connect to check publication status</h2><p>Saved chapters don’t include a book’s current publication status.</p><button className="yomi-button yomi-button-secondary" onClick={() => changeFilters({ ...filterChoices, completed: "any" })}>Clear publication filter</button></div> : needsBookmarks && bookmarks.isError ? <div className="yomi-route-empty"><h2>Bookmarks couldn’t be checked</h2><p>Your filter is kept. Reconnect and try again.</p><button className="yomi-button yomi-button-secondary" onClick={() => void bookmarks.refetch()}>Retry bookmarks</button></div> : isLoading || needsBookmarks && bookmarks.isPending ? (
+        ) : isOfflineMode && filterChoices.completed !== "any" ? <div className="yomi-route-empty"><h2>Connect to check publication status</h2><p>Saved chapters don’t include a book’s current publication status.</p><button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, completed: "any" })}>Clear publication filter</button></div> : needsBookmarks && bookmarks.isError ? <div className="yomi-route-empty"><h2>Bookmarks couldn’t be checked</h2><p>Your filter is kept. Reconnect and try again.</p><button className={secondaryButton} onClick={() => void bookmarks.refetch()}>Retry bookmarks</button></div> : isLoading || needsBookmarks && bookmarks.isPending ? (
           <div className="yomi-launch yomi-library-loading" role="status" aria-label="Loading library">
             <img src="yomikura-logo.png" alt="" />
           </div>
@@ -586,28 +588,28 @@ export default function LibraryPage() {
             <button
               onClick={bulkDownloadSelected}
               disabled={isOfflineMode || !visibleSelection.length}
-              className="yomi-button yomi-button-secondary"
+              className={secondaryButton}
             >
               Download
             </button>
             <button
               onClick={openBulkCategories}
               disabled={!visibleSelection.length}
-              className="yomi-button yomi-button-secondary"
+              className={secondaryButton}
             >
               Categories
             </button>
             <button
               onClick={() => bulkMarkReadStatus(true)}
               disabled={!visibleSelection.length}
-              className="yomi-button yomi-button-secondary"
+              className={secondaryButton}
             >
               Mark Read
             </button>
             <button
               onClick={() => bulkMarkReadStatus(false)}
               disabled={!visibleSelection.length}
-              className="yomi-button yomi-button-secondary"
+              className={secondaryButton}
             >
               Mark Unread
             </button>

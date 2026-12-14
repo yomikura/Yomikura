@@ -44,7 +44,7 @@ function LibraryInsights({ backend, calendar, embedded, account }: { account:str
     staleTime: 60000,
     retry: false,
   });
-  return <div className={embedded ? "yomi-settings-insights" : "yomi-workspace"}>
+  return <div className={embedded ? "yomi-settings-insights" : "yomi-workspace room-insights"}>
     <header className={embedded ? "mb-3 flex justify-end" : "yomi-workspace-head"}>
       {!embedded && <div>
         <h1>{calendar ? "Upcoming" : "Your reading, in perspective."}</h1>
@@ -163,7 +163,7 @@ function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; 
         <button type="button" className="yomi-text-link text-xs" onClick={() => { setFilters({}); filterSummary.current?.focus(); }}>Clear collection filters</button>
       </div>}
     </div>}
-    <section className="yomi-surface p-4 sm:p-6" aria-label="Release calendar">
+    <section className="room-calendar yomi-surface p-4 sm:p-6" aria-label="Release calendar">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl text-slate-100" aria-live="polite">{date.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" })}</h2>
         <div className="flex flex-wrap gap-2">

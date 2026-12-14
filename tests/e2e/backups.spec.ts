@@ -309,6 +309,13 @@ test("a lost restore reply keeps a durable pause across reload and never repeats
   await page.reload();
   await expect(panel).toContainText("upload was not confirmed");
   await expect(page.getByText(/Safety copy ·/)).toBeVisible();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.getByRole("button", { name: "Check restore status" }).press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(panel).toHaveCount(1);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(settings.getByRole("region", {name:"Restore recovery"})).toContainText("upload was not confirmed");
+  await expect(page.locator('[aria-label="Restore recovery"]')).toHaveCount(1);
   expect(attempted).toBe(1);
   expect(state.exports).toBe(1);
 });

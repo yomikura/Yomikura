@@ -74,6 +74,7 @@ test.describe("Updates across a local clock change", () => {
     await page.clock.fastForward(70_000);
     await expect(group("Yesterday")).toContainText("Sunday after midnight");
     await expect(group("Last 7 days")).toContainText("Late Saturday");
+    await page.getByRole("button", {name: /^Release filters/}).click();
     await chooseOption(page.getByRole("combobox", { name: "Reading status", exact: true }), "read");
     await expect(page.getByRole("heading", { name: "No matching chapters in the loaded pages" })).toBeVisible();
     await page.getByRole("button", { name: "Load older chapters", exact: true }).click();

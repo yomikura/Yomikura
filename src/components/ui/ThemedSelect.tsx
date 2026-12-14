@@ -18,6 +18,7 @@ interface ThemedSelectProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>
   value?: string | number;
   defaultValue?: string | number;
   onValueChange?: (value: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
   placeholder?: string;
   required?: boolean;
@@ -25,7 +26,7 @@ interface ThemedSelectProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 /** Native option declarations remain data; both trigger and popup are themed. */
-export function ThemedSelect({ value, defaultValue, onValueChange, children, className = "", placeholder = "Choose an option", name, required, disabled, dir, form, id, onPointerDown, onKeyDown, ...buttonProps }: ThemedSelectProps) {
+export function ThemedSelect({ value, defaultValue, onValueChange, onCloseAutoFocus, children, className = "", placeholder = "Choose an option", name, required, disabled, dir, form, id, onPointerDown, onKeyDown, ...buttonProps }: ThemedSelectProps) {
   const generatedId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement>();
@@ -58,7 +59,7 @@ export function ThemedSelect({ value, defaultValue, onValueChange, children, cla
       <Select.Value>{label}</Select.Value><Select.Icon className="yomi-select-chevron"><ChevronDown aria-hidden="true" /></Select.Icon>
     </Select.Trigger>
     <Select.Portal container={portalContainer}>
-      <Select.Content className="yomi-select-popup" data-input={input} position="popper" sideOffset={6} collisionPadding={12} aria-label={buttonProps["aria-label"]} aria-labelledby={buttonProps["aria-label"] ? undefined : triggerId}
+      <Select.Content onCloseAutoFocus={onCloseAutoFocus} className="yomi-select-popup" data-input={input} position="popper" sideOffset={6} collisionPadding={12} aria-label={buttonProps["aria-label"]} aria-labelledby={buttonProps["aria-label"] ? undefined : triggerId}
         onEscapeKeyDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}>
         <Select.ScrollUpButton className="yomi-select-scroll"><ChevronUp aria-hidden="true" /></Select.ScrollUpButton>

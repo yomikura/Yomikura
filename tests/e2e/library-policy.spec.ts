@@ -49,7 +49,16 @@ test("an HTTP-success policy mismatch keeps the prior preference and offers reco
 test("update progress remains available after navigation and cancellation waits for confirmation", async ({ page }) => {
   const data = await fixture(page, { running: true }); await page.goto("/settings/library");
   const notice = page.getByRole("complementary", { name: "Library update activity", exact: true }); await expect(notice.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
-  await page.getByRole("button", { name: "Appearance", exact: true }).click(); await expect(notice).toBeVisible(); await notice.getByRole("button", { name: "Stop updates", exact: true }).click();
+  const settings = page.getByRole("dialog", {name:"Settings", exact:true});
+  await expect(settings.getByRole("complementary", {name:"Library update activity"})).toBeVisible();
+  await settings.getByRole("button", { name: "Appearance", exact: true }).click();
+  await expect(notice).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(notice.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  await page.getByRole("link", {name:"Settings", exact:true}).click();
+  await expect(page.locator('[aria-label="Library update activity"]')).toHaveCount(1);
+  await settings.getByRole("button", { name: "Stop updates", exact: true }).click();
   await expect(notice).toHaveCount(0); expect(data.writes.some((write) => write.operation === "StopLibraryUpdate")).toBe(true);
 });
 test("an unconfirmed cancellation retains the progress display", async ({ page }) => {

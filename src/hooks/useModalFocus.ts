@@ -7,7 +7,10 @@ export function useModalFocus(open: boolean, onClose: () => void, initialFocus?:
   useEffect(() => {
     if (!open || !ref.current) return;
     const previous = document.activeElement as HTMLElement | null;
-    (initialFocus?.current ?? focusable()[0] ?? ref.current).focus();
+    // A routed dialog may already have focused its requested setting.
+    if (initialFocus?.current || !ref.current.contains(previous)) {
+      (initialFocus?.current ?? focusable()[0] ?? ref.current).focus();
+    }
     const guard = (event: FocusEvent) => { if (isTop() && event.target instanceof Node && !ref.current?.contains(event.target)) (focusable()[0] ?? ref.current)?.focus(); };
     document.addEventListener("focusin", guard);
     return () => { document.removeEventListener("focusin", guard); if (previous?.isConnected) previous.focus({ preventScroll: true }); };

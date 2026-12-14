@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Globe, Loader2, Search } from "lucide-react";
-import { useSettingsStore } from "../../stores/useSettingsStore";
+import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { FetchSourceMangaType } from "../../api/graphql/generated/graphql";
 import { classifySourceProblem, getErrorMessage } from "../../api/suwayomi/errors";
@@ -181,6 +181,10 @@ export default function GlobalSearchPage() {
   const [showSourceDropdown, setShowSourceDropdown] = useState(false);
   const [sourceSearchInput, setSourceSearchInput] = useState("");
 
+  const pins = backend && (experience.sourcePins[directoryKey(backend,activeProfileId)] ?? experience.sourcePins[backend.key]);
+  const pinned = (sources ?? []).filter(source => pins?.includes(source.id) && (!hideNsfw || !source.isNsfw)
+    && (selectedLanguage === "all" || selectedLanguage === source.lang)).map(source => source.id);
+  const onlyPins = pinned.length > 0 && selectedSourceIds.length === pinned.length && pinned.every(id => selectedSourceIds.includes(id));
   const scopedSources = useMemo(() => {
     const selected = new Set(selectedSourceIds);
     return (sources ?? []).filter((source) =>
@@ -344,6 +348,10 @@ export default function GlobalSearchPage() {
         {sources && sources.length > 0 && (
           <div className="search-summary relative">
             <div className="flex items-center gap-2 flex-wrap">
+              {!isTauri() && !!pinned.length && <button type="button" className="yomi-button yomi-button-secondary room-pins"
+                aria-pressed={onlyPins} onClick={()=>setView({selectedSourceIds: onlyPins ? [] : pinned})}>
+                {onlyPins ? "Search all sources" : "Pinned only"}
+              </button>}
               {/* NSFW Toggle */}
               <button
                 type="button"
@@ -497,6 +505,12 @@ export default function GlobalSearchPage() {
         {reportSearch && (
           <div className="space-y-6">
 
+            {!isTauri() && <div className="room-search-progress">
+              {searchingSources && <progress aria-label="Sources checked" max={scopedSources.length} value={outcomes.length} />}
+              {!!emptyOutcomes.length && <details><summary>{emptyOutcomes.length} {emptyOutcomes.length===1?"source":"sources"} with no visible matches</summary>
+                <p>{emptyOutcomes.map(({ source }) => source.name).join(" · ")}</p>
+              </details>}
+            </div>}
             {searchingSources && !outcomes.length && (
               <div className="yomi-route-empty">
                 <Loader2 className="h-8 w-8 animate-spin text-yomi-jade mb-3" />

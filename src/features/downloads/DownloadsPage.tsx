@@ -240,9 +240,9 @@ export default function DownloadsPage() {
   const actions=selected?[["top","Move to top"],["bottom","Move to bottom"],["seriesTop","Move series to top"],["seriesBottom","Move series to bottom"],["remove","Cancel chapter"],["cancelSeries","Cancel all for this series"]]:[["new","Newest upload first"],["old","Oldest upload first"],["asc","Chapter number · low to high"],["desc","Chapter number · high to low"],["clear","Clear queue"]];
   return <div className="yomi-workspace dq">
     <div className="yomi-workspace-head"><h1 className="yomi-workspace-title">{t("downloads")}</h1><span className="yomi-status-chip">{cachedChapters.length} saved · {sizeLabel}</span></div>
-    <div className="dq-scene"><span>{tab===1?"Suwayomi":tab===2?"Storage overview":"Offline library"}</span>
+    {(desktop || tab !== 0 || cachedChapters.length > 0) && <div className="dq-scene"><span>{tab===1?"Suwayomi":tab===2?"Storage overview":desktop?"Offline library":"In this browser"}</span>
       <h2>{tab===1?<>Download <em>queue.</em></>:tab===2?<>Your <em>space.</em></>:<>{cachedChapters.length?"Ready":"Save"} <em>offline.</em></>}</h2>
-      <p>{tab===1?(unavailable||isLoading?status:queue.length+" chapters · "+groups.size+" sources"):tab===2?(desktop?"This PC":"This browser"):cachedChapters.length+" saved · "+formatBytes(savedBytes)}</p></div>
+      <p>{tab===1?(unavailable||isLoading?status:queue.length+" chapters · "+groups.size+" sources"):tab===2?(desktop?"This PC":"This browser"):desktop ? cachedChapters.length+" saved · "+formatBytes(savedBytes) : "Saved for this site. Clearing site data can remove these copies."}</p></div>}
     <div className="dq-tabs">{[desktop?"Downloaded":"This device",desktop?"Activity":"On server","Storage"].map((name,i)=>{
       const Icon=[BookOpen,desktop?Download:Server,HardDrive][i];
       return <button key={name} aria-pressed={tab===i} onClick={()=>{manage(false);select(i);}}><Icon/>{name}{i!==2&&<small>{i===0?cachedChapters.length:unavailable||isLoading?"–":queue.length}</small>}</button>;
@@ -275,7 +275,7 @@ export default function DownloadsPage() {
                 <LibraryCover cache={false} loading="lazy" src={url} alt="" className="dq-cover"/>
                 <div><Link to={"/manga/"+item.manga.id}>{item.manga.title}</Link>
                 <small><span>{item.chapter.name}</span>{item.state==="DOWNLOADING"?pct+"%":item.state.toLowerCase()}{item.tries>0?" · tries "+item.tries:""}</small>
-                {!waiting&&<progress max={100} value={pct}/>}</div>
+                {!waiting&&<progress aria-label={item.chapter.name} max={100} value={pct}/>}</div>
                 <button disabled={locked} aria-label={"Actions for "+item.chapter.name} onClick={()=>open(item)}><Ellipsis/></button>
               </div>
             })}

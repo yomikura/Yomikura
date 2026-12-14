@@ -155,6 +155,7 @@ test("Downloads server inventory is independent of queue and removes only the re
 test("compound filters bound bulk deletion",async ({page})=>{
   const {calls}=await setup(page);
   await button(page,"Chapter search and filters").click();
+  await page.getByText("Additional conditions", { exact: true }).click();
   await chooseOption(page.getByRole("combobox",{name:"Downloaded condition"}),"yes");
   await chooseOption(page.getByRole("combobox",{name:"Bookmarked condition"}),"yes");
   await expect(page.locator(".yomi-chapter-row")).toHaveCount(2);
@@ -292,6 +293,7 @@ test("desktop width and narrow phone keep the review choices reachable",async ({
     await button(page,"Download Part 5 through Suwayomi").click();
     if(width===1440) await expect(button(page,"Dismiss library suggestion")).toBeInViewport();
     await button(page,"Chapter search and filters").click();
+    await page.getByText("Additional conditions", { exact: true }).click();
     await expect(page.getByRole("combobox",{name:"Bookmarked condition"})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath("controls-"+width+".png")});

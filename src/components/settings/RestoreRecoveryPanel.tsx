@@ -1,3 +1,4 @@
+import { SettingsActivity } from "./SettingsActivity";
 import { backupOwner, checkBackupOwner } from "../../api/suwayomi/backupOwner";
 import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { readLibraryIdentity } from "../../api/suwayomi/libraryIdentity";
@@ -127,7 +128,7 @@ export function RestoreRecoveryPanel() {
   }, [token, jobId, uploading, recovering, revision, serverBaseUrl, notify, owner, wrongProfile, detached]);
 
   if (!token) return null;
-  if (wrongProfile && !detached) return <p role="status">Switch to the profile that started this restore to review it. Device updates remain paused.</p>;
+  if (wrongProfile && !detached) return <SettingsActivity><p role="status">Switch to the profile that started this restore to review it. Device updates remain paused.</p></SettingsActivity>;
   const state = !uploading && recovery?.token === token ? recovery.state : detached ? "changed" : "checking";
   const reviewAvailable = state === "changed" || state === "unconfirmed" || state === "expired" || state === "failed";
 
@@ -163,7 +164,7 @@ export function RestoreRecoveryPanel() {
     }
   };
 
-  return <section className="yomi-content-surface mb-5 p-5" aria-label="Restore recovery">
+  return <SettingsActivity><section className="yomi-content-surface mb-5 p-5" aria-label="Restore recovery">
     <h3 className="font-semibold">Restore needs confirmation</h3>
     <p role="status" className="my-3 text-sm text-slate-400">{messages[state]}</p>
     <div className="flex flex-wrap items-center gap-3">
@@ -171,5 +172,5 @@ export function RestoreRecoveryPanel() {
       {reviewAvailable && <button className="yomi-button yomi-button-secondary" disabled={recovering} onClick={() => void keepCurrentLibrary()}>Keep current library and resume</button>}
       <Link className="yomi-text-link" to="/settings/backup">Open backups</Link>
     </div>
-  </section>;
+  </section></SettingsActivity>;
 }

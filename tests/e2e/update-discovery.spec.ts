@@ -25,6 +25,7 @@ test("discovery feed paginates beyond 100, keeps failed pages retryable, and sep
   await expect(page.getByText("Discovery 1", { exact: true })).toBeVisible(); failNext = false;
   await page.getByRole("button", { name: "Retry updates", exact: true }).click(); await expect(page.locator(".yomi-update-chapter")).toHaveCount(104);
   await expect(page.getByText("Discovery 105", { exact: true })).toBeVisible(); await expect(page.getByText("Discovery 100", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", {name: /^Release filters/}).click();
   await chooseOption(page.getByLabel("Update date", { exact: true }), "published"); await expect.poll(() => requests[requests.length - 1].order[0].by).toBe("UPLOAD_DATE");
   await expect(page.locator(".yomi-update-chapter")).toHaveCount(100); await expect(page.getByText("Discovery 2", { exact: true })).toBeVisible();
 });

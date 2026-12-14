@@ -42,7 +42,8 @@ test("System Light uses the day painting with the saved Pure Black preference", 
   await page.goto("/settings/appearance");
   await page.getByRole("button", { name: "System", exact: true }).click();
   await page.getByRole("checkbox", { name: "Pure black in dark mode" }).check();
-  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("button", {name: "Close", exact: true}).click();
+  await expect(page).toHaveURL(/\/library$/);
   await page.getByRole("button", { name: "Connect your library" }).click();
 
   const artwork = page.locator(".yomi-sanctuary-art img");
@@ -108,7 +109,8 @@ test("downloads combines offline files and server activity", async ({ page }) =>
   await enterDemo(page);
   await page.getByRole("link", { name: "Downloads", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Saved chapters", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No saved chapters yet", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choose a book" })).toHaveAttribute("href", "/library");
   await expect(page.getByText(/Server queue is clear|Downloader is (working|paused)/i)).toBeVisible();
 });
 
