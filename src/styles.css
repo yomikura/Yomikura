@@ -250,7 +250,6 @@ html.reduce-motion *::after {
 .yomi-engine-status { display: flex; align-items: center; gap: 8px; margin: 14px 8px 0; color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .yomi-nav-link { display: flex; min-height: 38px; align-items: center; gap: 11px; border-radius: 10px; padding: 0 11px; color: var(--text-muted); font-size: 13px; font-weight: 560; transition: color 140ms ease, background-color 140ms ease, transform 120ms var(--ease-out); }
 .yomi-nav-link.is-active { color: var(--text-strong); background: rgba(var(--yomi-accent), .07); box-shadow: inset 2px 0 rgba(var(--yomi-signature), .95); }
-.yomi-nav-link:active { transform: scale(.98); }
 .yomi-sidebar-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--line); }
 .yomi-rail-heading { display: flex; align-items: center; gap: 6px; }
 .yomi-rail-heading .yomi-brand { flex: 1; min-width: 0; padding: 0; overflow: clip; white-space: nowrap; }
@@ -323,7 +322,10 @@ html.reduce-motion .yomi-sidebar * { transition-delay: 0s !important; }
 .yomi-history-actions { display: flex; gap: 6px; }
 .yomi-icon-button { display: inline-grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--text-muted); background: transparent; transition: color 140ms ease, background-color 140ms ease, transform 120ms var(--ease-out); }
 .yomi-icon-button svg { width: 16px; height: 16px; }
-.yomi-icon-button:active, .yomi-button:active { transform: scale(.97); }
+/* Web owns press feedback in readingRoomWeb.css. A control and its glyph
+   must never shrink together. */
+:where(:root:not(.web-room)) :is(.yomi-nav-link,.yomi-catalog-item):active { transform: scale(.98); }
+:where(:root:not(.web-room)) :is(.yomi-icon-button,.yomi-button,.yomi-toast button,.yomi-utility-button,.yomi-toolbar-button):active { transform: scale(.97); }
 .yomi-icon-button.danger { color: #d98f8f; }
 
 .yomi-button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; padding: 0 15px; font-size: 12px; font-weight: 680; transition: transform 120ms var(--ease-out), background-color 140ms ease, border-color 140ms ease; }
@@ -464,7 +466,6 @@ html:has(.yomi-settings-backdrop) { overflow: hidden; scrollbar-gutter: stable; 
 .yomi-toast span { font-size: 12px; line-height: 1.45; }
 .yomi-toast button { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: var(--text-muted); transition: color 140ms ease, background-color 140ms ease, transform 120ms var(--ease-out); }
 .yomi-toast button:hover { color: var(--text-strong); background: rgba(255,255,255,.05); }
-.yomi-toast button:active { transform: scale(.97); }
 .yomi-toast button svg { width: 14px; height: 14px; }
 @keyframes yomi-dialog-enter { from { opacity: 0; transform: scale(.97); } }
 @keyframes yomi-toast-enter { from { opacity: 0; transform: translateY(8px); } }
@@ -529,7 +530,6 @@ select.yomi-field option,
 .light-theme .yomi-select { color-scheme: light; }
 .yomi-catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
 .yomi-catalog-item { display: flex; min-height: 88px; align-items: center; gap: 12px; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--ink-900); transition: transform 120ms var(--ease-out), border-color 140ms ease, background-color 140ms ease; }
-.yomi-catalog-item:active { transform: scale(.98); }
 .yomi-catalog-item:hover { border-color: var(--line-strong); background: var(--ink-850); }
 .yomi-catalog-icon { display: grid; width: 42px; height: 42px; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--ink-850); }
 .yomi-catalog-icon img { width: 100%; height: 100%; object-fit: cover; }
@@ -539,7 +539,6 @@ select.yomi-field option,
 .yomi-utility-button { display: inline-grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid var(--line); border-radius: 9px; color: var(--text-muted); background: transparent; transition: color 140ms ease, background-color 140ms ease, transform 120ms var(--ease-out); }
 .yomi-utility-button:hover { color: var(--text-strong); background: rgba(255,255,255,.05); }
 .yomi-utility-button.danger:hover { color: #ffaaa3; background: rgba(var(--yomi-signature), .1); }
-.yomi-utility-button:active { transform: scale(.97); }
 .yomi-alert { display: flex; gap: 10px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--ink-900); font-size: 12px; }
 .yomi-alert.is-error { border-color: rgba(229,72,63,.28); background: rgba(229,72,63,.07); }
 .yomi-alert.is-success { border-color: rgba(239,234,226,.18); background: rgba(239,234,226,.045); }
@@ -746,7 +745,6 @@ button:disabled { cursor: not-allowed; }
 .yomi-toolbar-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 40px; height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--ink-900); color: var(--text); font-size: 12px; font-weight: 560; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms var(--ease-out); }
 .yomi-toolbar-button:hover, .yomi-toolbar-button[aria-expanded="true"] { background: var(--ink-800); color: var(--text-strong); }
 .yomi-toolbar-button[aria-expanded="true"] { border-color: rgba(var(--yomi-signature), .52); }
-.yomi-toolbar-button:active { transform: scale(.97); }
 .yomi-toolbar-button svg, .yomi-toolbar-actions svg { width: 16px; height: 16px; flex: none; }
 .yomi-sort-direction { height: 28px; min-width: 35px; padding: 0; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; background: transparent; }
 .yomi-sort-direction svg { transition: transform 180ms var(--ease-out); }
@@ -1213,8 +1211,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .yomi-primary-nav [data-nav-destination="discover"] { --nav-icon-gesture: rotate(262deg); --nav-icon-settle: rotate(371deg); --nav-icon-rest: rotate(360deg); }
 .yomi-primary-nav [data-nav-destination="downloads"] { --nav-icon-gesture: translateY(4px); --nav-icon-settle: translateY(-2px); }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not(.reduce-motion) .yomi-primary-nav [data-nav-motion="enter"] { animation: yomi-nav-icon-enter 400ms var(--ease-out); }
-  :root:not(.reduce-motion) .yomi-primary-nav [data-nav-motion="leave"] { animation: yomi-nav-icon-leave 320ms var(--ease-out); }
+  :root:not(.reduce-motion) .yomi-primary-nav [data-nav-motion="enter"] { animation: yomi-nav-icon-enter var(--room-travel,400ms) var(--ease-out); }
+  :root:not(.reduce-motion) .yomi-primary-nav [data-nav-motion="leave"] { animation: yomi-nav-icon-leave var(--room-feedback,320ms) var(--ease-out); }
 }
 @keyframes yomi-nav-icon-enter {
   0% { transform: none; }

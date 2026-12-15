@@ -234,15 +234,19 @@
 @keyframes room-line { from { scale:.3 1; opacity:.45; } }
 @keyframes room-confirm { 40% { box-shadow:0 0 0 4px var(--room-wash); } }
 @media (prefers-reduced-motion:no-preference) {
-  .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button,.yomi-reader-control,.yomi-nav-link,.room-availability,.shelf-picker,.journal-tabs button,.folio-tabs button,.dq-tabs button,.yomi-settings-tabs button,.yomi-toolbar-button) {
-    transition: background-color var(--room-feedback),color var(--room-feedback),border-color var(--room-feedback),box-shadow var(--room-feedback),transform 120ms var(--room-ease),scale var(--room-press) var(--room-ease);
+  /* The sidebar keeps its own width and padding transitions. */
+  .web-room .yomi-primary-nav [data-nav-destination=history] { --nav-icon-gesture:rotate(-24deg); --nav-icon-settle:rotate(3deg); --nav-icon-rest:none; }
+  .web-room .yomi-primary-nav [data-nav-destination=discover] { --nav-icon-gesture:rotate(26deg); --nav-icon-settle:rotate(-3deg); --nav-icon-rest:none; }
+  .web-room:not(.reduce-motion) .yomi-sidebar [data-nav-destination=settings]:is(:hover,:focus-visible) > svg { rotate:22deg; }
+  .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button:where(:not(.yomi-rail-heading *)),.yomi-reader-control,.room-availability,.shelf-picker,.journal-tabs button,.folio-tabs button,.dq-tabs button,.yomi-settings-tabs button,.yomi-toolbar-button) {
+    transition: background-color var(--room-feedback),color var(--room-feedback),border-color var(--room-feedback),box-shadow var(--room-feedback),scale var(--room-press) var(--room-ease);
   }
-  .web-room:not(.reduce-motion) :is(.room-availability,.journal-tabs button,.folio-tabs button,.dq-tabs button,.yomi-settings-tabs button,.shelf-picker,.yomi-toolbar-button):active:not(:disabled) { scale:.975; }
+  .web-room:not(.reduce-motion) :is(.yomi-button,.room-availability,.journal-tabs button,.folio-tabs button,.dq-tabs button,.yomi-settings-tabs button,.shelf-picker,.yomi-toolbar-button,.yomi-setup-panel button,.yomi-toast button):active:not(:disabled,[aria-disabled=true]) { scale:.975; }
   .web-room:not(.reduce-motion) :is(.collection-menu,.room-inventory[open],.room-release-panel,.yomi-settings-content > div > section:first-child,.room-scope,.yomi-chapter-filter-row,.yomi-update-book-heading + div:not([hidden]),.dq-dialog[open],.yomi-context-menu,.folio-peek) {
     animation:room-arrive var(--room-reveal) var(--room-ease);
   }
   .web-room:not(.reduce-motion) .collection-strip button[data-current]::after { animation:room-line var(--room-reveal) var(--room-ease); }
-  .web-room:not(.reduce-motion) .yomi-sidebar .yomi-nav-link.is-active::before { animation:room-settle var(--room-feedback) var(--room-ease); }
+  .web-room:not(.reduce-motion) :is(.yomi-sidebar .yomi-nav-link.is-active,.yomi-settings-tabs button[aria-current])::before { animation:room-settle var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) :is(.dq-tabs,.journal-tabs,.folio-tabs) button[aria-pressed=true]:focus { animation:room-confirm var(--room-travel) var(--room-ease); }
   .web-room:not(.reduce-motion) :is(.yomi-chapter-row,.yomi-reader-header-tools,.saved-chapter) button[aria-pressed=true]:focus svg { animation:room-settle var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-reader-top { transition:translate var(--room-feedback) var(--room-ease); }
@@ -314,15 +318,15 @@
 
 }
 @media (prefers-reduced-motion:no-preference) {
-  .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button,.yomi-nav-link,.dq-grab,.yomi-select-trigger,.yomi-reader-control,.yomi-settings-tabs button) > svg {
+  .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button,.yomi-nav-link,.yomi-utility-button,.room-rating button,.room-filter-list button,.yomi-compact-navigation :is(a,button),.dq-grab,.yomi-select-trigger,.yomi-reader-control,.yomi-settings-tabs button) > svg {
     transition:color var(--room-feedback),scale var(--room-feedback) var(--room-ease),rotate var(--room-feedback) var(--room-ease);
   }
-  .web-room:not(.reduce-motion) :is(.yomi-icon-button,.yomi-reader-control,.dq-grab):active:not(:disabled) > svg { scale:.91; transition-duration:var(--room-press); }
+  .web-room:not(.reduce-motion) :is(.yomi-icon-button,.yomi-reader-control,.yomi-nav-link,.yomi-utility-button,.yomi-compact-navigation :is(a,button),.room-rating button,.room-filter-list button,.dq-grab):active:not(:disabled,[aria-disabled=true]) > svg { scale:.94; transition-duration:var(--room-press); }
   .web-room:not(.reduce-motion) .yomi-reader-seek input::-webkit-slider-thumb { transition:scale var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-reader-seek input:is(:active,:focus-visible)::-webkit-slider-thumb { scale:1.22; }
   .web-room:not(.reduce-motion) .yomi-reader-seek input::-moz-range-thumb { transition:scale var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-reader-seek input:is(:active,:focus-visible)::-moz-range-thumb { scale:1.22; }
-  .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.yomi-toolbar-panel:not([hidden]),.room-conditions[open] > div,.yomi-select-popup) {
+  .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.quick-open,#compact-destinations,.yomi-toolbar-panel:not([hidden]),.room-conditions[open] > div,.yomi-select-popup) {
     animation:room-arrive var(--room-feedback) var(--room-ease);
   }
   .web-room:not(.reduce-motion) :is(.yomi-settings-content,.yomi-toolbar-panel,.room-release-panel) input[type=checkbox]:checked:focus { animation:room-settle var(--room-feedback) var(--room-ease); }
@@ -330,10 +334,7 @@
   .web-room:not(.reduce-motion) .dq-group[open] > .dq-row { animation:room-arrive var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button,.yomi-select-trigger):focus-visible { outline-offset:3px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .web-room :is(.yomi-icon-button:active,.yomi-button:active,.yomi-reader-control:active) { transform:none!important; }
-}
-.web-room.reduce-motion :is(.yomi-book-cover,.yomi-card-cover-actions,.yomi-icon-button:active,.yomi-button:active,.yomi-reader-control:active) { transform:none!important; }
+.web-room.reduce-motion :is(.yomi-book-cover,.yomi-card-cover-actions) { transform:none!important; }
 
 /* Use the same window geometry for a shared link and an in-app launch. */
 .web-room .yomi-settings-backdrop {
@@ -486,10 +487,10 @@
   .web-room:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
     transition:translate var(--room-feedback) var(--room-ease),background-color var(--room-feedback);
   }
-  .web-room:not(.reduce-motion) :is(.yomi-preference-toggle>input,.room-filter-list button,.yomi-context-menu button,.yomi-toolbar-segment button,.yomi-calendar-day,.yomi-text-link,.yomi-palette-card,.yomi-utility-button,.yomi-catalog-item) {
+  .web-room:not(.reduce-motion) :is(.yomi-preference-toggle>input,.room-filter-list button,.quick-open [role=option],.yomi-context-menu button,.yomi-toolbar-segment button,.yomi-calendar-day,.yomi-text-link,.yomi-palette-card,.yomi-utility-button,.yomi-catalog-item) {
     transition:background-color var(--room-feedback),border-color var(--room-feedback),color var(--room-feedback);
   }
-  .web-room:not(.reduce-motion) :is(.room-rating button,.room-filter-list button,.yomi-utility-button):active:not(:disabled) svg { scale:.9; }
+  .web-room:not(.reduce-motion) .yomi-setup-panel button { transition:background-color var(--room-feedback),border-color var(--room-feedback),color var(--room-feedback),scale var(--room-press) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-palette-selection { animation:room-settle var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-calendar-day[aria-pressed=true]:focus { animation:room-confirm var(--room-travel) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-preference-toggle > input[type=checkbox]:checked:focus { animation:none; }

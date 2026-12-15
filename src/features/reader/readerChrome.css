@@ -45,7 +45,7 @@
 .yomi-reader-control svg { width: 18px; height: 18px; stroke-width: 1.7; }
 .yomi-reader-control[aria-hidden="true"] { color: var(--text-muted); opacity: .44; }
 .yomi-reader-control[aria-expanded="true"] { color: rgb(var(--yomi-signature)); background: var(--ink-800); }
-.yomi-reader-control:is(button, a):active { transform: scale(.94); }
+:where(:root:not(.web-room)) .yomi-reader-control:is(button, a):active { transform: scale(.94); }
 .yomi-reader-chrome :is(button, a, input):focus-visible { outline: 2px solid rgb(var(--yomi-signature)); outline-offset: 2px; }
 .yomi-reader-control.yomi-reader-back { border-radius: 50%; }
 @media (hover: hover) and (pointer: fine) {
