@@ -187,8 +187,12 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     return address.valid ? `${address.normalizedUrl}/api/graphql` : "";
   }, [serverBaseUrl]);
 
+  // The transport captures a library marker. Reconnects can change that marker
+  // without changing the URL. Existing restore drafts keep their original client.
+  const libraryId = storageOwner?.libraryId;
   const sdk = useMemo(() => graphqlEndpoint || mockMode
-    ? createGraphqlClient(graphqlEndpoint, undefined, mockMode ? "demo" : "live") : undefined, [graphqlEndpoint, mockMode]);
+    ? createGraphqlClient(graphqlEndpoint, { libraryId: libraryId ?? null }, mockMode ? "demo" : "live")
+    : undefined, [graphqlEndpoint, mockMode, libraryId]);
 
   // Sync local state if store changes outside
   useEffect(() => {
