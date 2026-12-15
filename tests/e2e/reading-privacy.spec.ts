@@ -30,7 +30,10 @@ test("incognito reading leaves chapter progress, local activity and linked track
   await page.getByRole("button", { name: "Light", exact: true }).click();
   await page.getByRole("button", { name: "Forest", exact: true }).click();
   await expect(artwork).toHaveAttribute("src", "identity/sidebar-incognito-forest-light.webp");
+  await page.keyboard.press("Escape");
+  await expect(incognito).toBeChecked();
   await expect(incognito.locator(".yomi-incognito-track")).toHaveCSS("background-color", "rgb(63, 97, 55)");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await expect(artwork).toHaveAttribute("src", "identity/sidebar-incognito-forest.webp");
   await finishTrackerChapter(page); await expect(page.getByText(/Incognito · Reading progress/)).toBeVisible();

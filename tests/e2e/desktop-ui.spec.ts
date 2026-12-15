@@ -262,7 +262,9 @@ test("chapter filtering and bulk actions are discoverable", async ({ page }) => 
   await enterDemo(page);
   await page.goto("/manga/10002");
   await page.getByRole("button", { name: "Chapter search and filters" }).click();
-  await expect(page.getByLabel("Filter chapter status")).toBeVisible();
+  const status = page.getByRole("group", { name: "Filter chapter status" });
+  await expect(status.getByRole("button", {name:/^Unread/})).toBeVisible();
+  await expect(page.getByRole("combobox", {name:"Filter chapter status"})).toHaveCount(0);
   await expect(page.getByLabel("Filter scanlator")).toBeVisible();
   await page.getByRole("button", { name: "Select chapters", exact: true }).click();
   await page.getByRole("button", { name: "Select visible" }).click();

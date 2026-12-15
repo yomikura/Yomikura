@@ -297,6 +297,7 @@ export default function MangaDetailPage() {
     );
   }
 
+  const secondaryAction = "yomi-button yomi-button-secondary";
   const reading = firstUnreadChapter ?? continuation.first;
   const position = reading ? chapterProgressLabel(reading, t) : "";
   const estimate = !isOfflineMode && manga.inLibrary && ["ONGOING","PUBLISHING_FINISHED"].includes(manga.status)
@@ -382,7 +383,7 @@ export default function MangaDetailPage() {
               ) : <button disabled className="yomi-button yomi-button-secondary yomi-book-read">{t("no_chapters")}</button>}
               <button type="button" aria-haspopup="dialog" onClick={() => setPanel(manga.inLibrary ? "membership" : "add")} disabled={isOfflineMode}
                 data-tooltip={isOfflineMode ? "Reconnect to change library membership or categories" : undefined}
-                className="yomi-button yomi-button-secondary">
+                className={secondaryAction}>
                 {manga.inLibrary && <Check aria-hidden="true" />}
                 {t(manga.inLibrary ? "in_library" : "add_to_library")}
               </button>
@@ -392,12 +393,12 @@ export default function MangaDetailPage() {
                   <div className="yomi-toolbar-actions">
                     {!isTauri() && <button type="button" onClick={() => { setMoreOpen(false); void copyTitle(manga.title); }}><Copy aria-hidden="true" />Copy title</button>}
                     {sourceUrl && <>
-                      <a className="yomi-button yomi-button-secondary" aria-label={t("open_book_source")} href={sourceUrl} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("open_book_source")}</a>
+                      <a className={secondaryAction} aria-label={t("open_book_source")} href={sourceUrl} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("open_book_source")}</a>
                       <button type="button" onClick={async () => {
                         try { await navigator.clipboard.writeText(sourceUrl); notify(t("book_link_copied"), "success"); }
                         catch { notify("The link couldn’t be copied. Open the source website to share its address.", "error"); }
                       }}><Copy aria-hidden="true" />{t("copy_book_link")}</button>
-                      {typeof navigator.share === "function" && <button type="button" className="yomi-button yomi-button-secondary" onClick={async () => {
+                      {typeof navigator.share === "function" && <button type="button" className={secondaryAction} onClick={async () => {
                         setMoreOpen(false);
                         try { await navigator.share({title: manga.title, url: sourceUrl}); }
                         catch (error) { if (!(error instanceof Error && error.name === "AbortError")) notify("Sharing is unavailable. Copy the source link instead.", "error"); }
@@ -497,7 +498,7 @@ export default function MangaDetailPage() {
         <BookNotes backend={policyBackend} mangaId={manga.id} title={manga.title} />
       </BookDetailDialog>}
       {panel === "tracking" && <BookDetailDialog title="Tracking" subtitle={`Sync completed chapters for ${manga.title}.`}
-        action={<Link to="/settings/advanced#tracker-accounts" className="yomi-button yomi-button-secondary" onClick={() => setPanel(null)}>Tracker settings</Link>}
+        action={<Link to="/settings/advanced#tracker-accounts" className={secondaryAction} onClick={() => setPanel(null)}>Tracker settings</Link>}
         onClose={() => setPanel(null)}>
         <Suspense fallback={<p role="status">Loading trackers…</p>}>
           <TrackerPanel mangaId={manga.id} mangaTitle={manga.title} />

@@ -261,7 +261,7 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
         </div>
         {pager}
         {selecting && <p className="text-xs text-slate-400">{t("chapter_range_hint")}</p>}
-        <div className="folio-tabs">
+        <div className="folio-tabs" role="group" aria-label={t("chapter_filter_status")}>
           {chapterFilters.map(([key, label]) =>
             <button type="button" key={key} disabled={bulkBusy} aria-pressed={filter === key}
               onClick={() => changePolicy({ filter: key })}>
@@ -289,9 +289,9 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
               }
             }} onChange={(event) => setQuery(event.target.value)} placeholder={t("search_chapters") + "…"} /></label>
           {advanced && <>
-          <ThemedSelect disabled={bulkBusy} className="yomi-field" aria-label={t("chapter_filter_status")} value={filter} onValueChange={(value) => changePolicy({ filter: value as ChapterFilter })}>
+          {isTauri() && <ThemedSelect disabled={bulkBusy} className="yomi-field" aria-label={t("chapter_filter_status")} value={filter} onValueChange={(value) => changePolicy({ filter: value as ChapterFilter })}>
             {chapterFilters.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
-          </ThemedSelect>
+          </ThemedSelect>}
           <button type="button" disabled={bulkBusy} className={secondaryButton} aria-pressed={policy.descending} onClick={() => changePolicy({ descending: !policy.descending })}>{t(policy.descending ? "chapter_descending" : "chapter_ascending")}</button>
           </>}
         </div>}

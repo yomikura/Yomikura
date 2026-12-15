@@ -31,8 +31,10 @@ test("switching settings sections starts at their heading after a long preferenc
   await page.goto("/settings/reader"); await expect(page.getByRole("combobox", { name: "Reader background", exact: true })).toBeVisible();
   const scroll = () => page.locator(".yomi-settings-content").evaluate(el => el.scrollTop);
   await page.mouse.move(850, 500); await page.mouse.wheel(0, 2200); await expect.poll(scroll).toBeGreaterThan(400);
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Appearance", exact: true })).toBeInViewport(); await expect.poll(scroll).toBe(0);
+  const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await dialog.getByRole("button", { name: "Appearance", exact: true }).click();
+  await expect(dialog.getByRole("heading", {name:"Appearance and theme", exact:true})).toBeInViewport();
+  await expect.poll(scroll).toBe(0);
 });
 
 test("the book Back control restores the library's active search", async ({ page }) => {

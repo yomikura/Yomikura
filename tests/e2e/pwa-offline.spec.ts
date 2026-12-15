@@ -110,7 +110,8 @@ test("incomplete shell updates leave the active generation and saved pages intac
 });
 test("switching offline inside the running app still queries device-backed routes", async ({ page, context }) => {
   await prepare(page); await context.setOffline(true);
-  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await page.getByRole("dialog", {name:"Settings", exact:true}).getByRole("button", { name:"Close", exact:true }).click();
+  await expect(page).toHaveURL(origin + "/library");
   await expect(page.getByRole("link", { name: "Offline PWA fixture", exact: true })).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "Reconnect to this server", exact: true }).click();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("yomikura-settings")!).state.serverBaseUrl)).toBe(backend);

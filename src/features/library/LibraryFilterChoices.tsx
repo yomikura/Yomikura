@@ -2,7 +2,7 @@ import { useSettingsStore } from "../../stores/useSettingsStore";
 import { type ReactNode } from "react";
 import { EMPTY_LIBRARY_FILTERS, type LibraryFilterName, type LibraryFilterSet } from "../../stores/experiencePreferences";
 
-const choices = [
+export const libraryFilterChoices = [
   ["downloaded", "Downloaded", "Yes", "No"],
   ["unread", "Read status", "Unread", "No unread"],
   ["started", "Started reading", "Yes", "No"],
@@ -30,7 +30,7 @@ export function LibraryFilterChoices({ canScope, value, onChange, detailFilters,
     </header>
     <div className="yomi-library-filter-columns">
       <div className="yomi-library-filter-states">
-        {choices.map(([key, label, include, exclude]) => <fieldset key={key}>
+        {libraryFilterChoices.map(([key, label, include, exclude]) => <fieldset key={key}>
           <legend>{label}</legend>
           <div className="yomi-toolbar-segment">
             {options.map((option, index) => <button type="button" aria-pressed={value[key] === option} key={option}

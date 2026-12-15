@@ -9,12 +9,13 @@ import { lazy, Suspense, useState, useMemo, useEffect } from "react";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RotateCcw, Search, ServerCrash, Settings } from "lucide-react";
+import { Plus, RotateCcw, Search, ServerCrash, Settings, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { useDownloadStore } from "../../stores/useDownloadStore";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { fetchAllLibrary } from "../../api/library/fetchAllLibrary";
+import { libraryFilterChoices } from "./LibraryFilterChoices";
 import { LibraryFilters } from "./LibraryFilters";
 import { LibraryGrid, LibraryManga } from "./LibraryGrid";
 
@@ -69,7 +70,7 @@ export default function LibraryPage() {
   useQuickDraft(searchQuery => setView({ searchQuery }));
   const [searchParams, setSearchParams] = useSearchParams();
   const metadata = useMemo(() => metadataFilters(searchParams), [searchParams]);
-  const detailFilters = Object.values(metadata).filter(Boolean).length;
+  const detailFilters = Object.values(metadata).filter(value => value.trim()).length;
   const metadataActive = hasMetadataFilters(metadata);
   const changeMetadata = (patch: Partial<MetadataFilters>) => setSearchParams((current) => {
     const next = new URLSearchParams(current);
@@ -96,10 +97,23 @@ export default function LibraryPage() {
   const sortDescending = savedSort?.descending ?? librarySortDescending;
   const changeSortMode = (mode: typeof librarySortMode) => experience.perCategorySort ? updateExperience((current) => ({ categorySorts: { ...current.categorySorts, [sortScope]: { mode, descending: sortDescending } } })) : setLibrarySortMode(mode);
   const changeSortDirection = (descending: boolean) => experience.perCategorySort ? updateExperience((current) => ({ categorySorts: { ...current.categorySorts, [sortScope]: { mode: sortMode, descending } } })) : setLibrarySortDescending(descending);
+  const clearDetails = () => changeMetadata({ creator: "", genre: "", source: "", tracking: "" });
+  const focusFilters = () => document.querySelector<HTMLButtonElement>(".yomi-shelf-controls [aria-label=Filters]")?.focus({ preventScroll: true });
+  function filterButton(field: string, label: string, remove: () => void) {
+    return <button key={field} type="button" aria-label={"Remove filter " + label} data-tooltip={label}
+      onClick={event => {
+        const button = event.currentTarget;
+        const adjacent = button.nextElementSibling ?? button.previousElementSibling;
+        if (adjacent instanceof HTMLButtonElement && !adjacent.classList.contains("yomi-text-link")) {
+          adjacent.focus({ preventScroll: true });
+        } else focusFilters();
+        remove();
+      }}><span>{label}</span><X aria-hidden="true" /></button>;
+  }
   const clearLibraryFilters = () => {
     setView({ searchQuery: "", activeCategoryId: separate && (activeFilterCount || metadataActive || searchQuery) ? activeCategoryId : null });
     if (activeFilterCount) changeFilters({ ...EMPTY_LIBRARY_FILTERS });
-    if (metadataActive) changeMetadata({ creator: "", genre: "", source: "", tracking: "" });
+    if (metadataActive) clearDetails();
   };
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
 
@@ -509,7 +523,7 @@ export default function LibraryPage() {
         search={search} count={count}
         bookDetails={<LibraryMetadataFilters value={metadata} books={libData?.mangas.nodes} onChange={changeMetadata} offline={isOfflineMode} />}
         detailFilters={detailFilters}
-        onClearDetails={() => changeMetadata({ creator: "", genre: "", source: "", tracking: "" })}
+        onClearDetails={clearDetails}
         onPickBook={() => {
           const choice = displayMangas[Math.floor(Math.random() * displayMangas.length)];
           if (choice) navigate("/manga/" + choice.id, { state: { bookList: location.pathname + location.search } });
@@ -546,6 +560,30 @@ export default function LibraryPage() {
         onSortDirectionChange={changeSortDirection}
       />
 
+
+      {!isTauri() && !isSelectMode && (activeFilterCount > 0 || metadataActive) &&
+        <div className="room-filter-list" role="group" aria-label="Active library filters">
+          {libraryFilterChoices.map(([field, label, include, exclude]) => {
+            const choice = filterChoices[field];
+            if (choice === "any") return null;
+            const text = field === "unread" ? choice === "include" ? include : exclude
+              : choice === "include" ? label : "Exclude " + label;
+            return filterButton(field, text, () => changeFilters({ ...filterChoices, [field]: "any" }));
+          })}
+          {Object.entries(metadata).map(([field, value]) => {
+            if (!value.trim()) return null;
+            const text = field === "source"
+              ? libData?.mangas.nodes.find(book => String(book.sourceId) === value)?.source?.name ?? value
+              : value;
+            return filterButton(field, field[0].toUpperCase() + field.slice(1) + " · " + text, () => changeMetadata({ [field]: "" }));
+          })}
+          {count > 0 && activeFilterCount + detailFilters > 1 &&
+            <button className="yomi-text-link" onClick={() => {
+              focusFilters();
+              if (activeFilterCount) changeFilters({ ...EMPTY_LIBRARY_FILTERS });
+              if (metadataActive) clearDetails();
+            }}>Clear all filters</button>}
+        </div>}
 
       {/* Main Grid Area */}
       <div className="flex-1 overflow-visible">

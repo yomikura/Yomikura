@@ -41,6 +41,12 @@ test("combines saved book details across library pages and follows links from th
   await chooseOption(page.getByRole("combobox", { name: "Source", exact: true }), "9007199254740993");
   await chooseOption(page.getByRole("combobox", { name: "Tracking status", exact: true }), "tracked");
   await expect(page.getByRole("link", { name: "Zodiac Drama", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const applied = page.getByRole("group", {name:"Active library filters"});
+  await expect(applied.getByRole("button", {name:"Remove filter Source · Nebula"})).toBeVisible();
+  await applied.getByRole("button", {name:"Remove filter Creator · mira & co."}).click();
+  await expect(page).not.toHaveURL(/creator=/);
+  await expect(page).toHaveURL(/source=9007199254740993/);
   await page.getByRole("link", { name: "Astral Drama", exact: true }).click();
   const genre = page.getByRole("link", { name: "Drama", exact: true });
   const creator = page.getByRole("link", { name: "Mira & Co.", exact: true });

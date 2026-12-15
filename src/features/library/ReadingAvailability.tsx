@@ -53,6 +53,6 @@ export function ReadingAvailability(props: Props) {
         </details>}
         <Link className="yomi-button yomi-button-secondary" onClick={() => dialog.current?.close()} to="/downloads">{t("downloads")}</Link>
       </div>
-    </dialog>, document.body)}
+    </dialog>, document.querySelector(".yomi-privacy-content") ?? document.body)}
   </>;
 }

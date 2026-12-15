@@ -46,7 +46,7 @@ export default function BookExtras({displayKey, backend, book}: {displayKey:stri
   const saved = new Set(experience.downloadedOnly ? copies.map(c => c.mangaId) : []);
   const related = open && library.data ? relatedBooks(book,library.data.mangas.nodes.filter(b => !experience.downloadedOnly || b.downloadCount > 0 || saved.has(b.id) || String(b.sourceId) === "0")) : [];
   return <div className="my-4 space-y-3">
-    <div role="group" aria-label="My rating on this device" className="flex flex-wrap items-center gap-1">
+    <div role="group" aria-label="My rating on this device" className="room-rating flex flex-wrap items-center gap-1">
       <span className="mr-2 text-sm text-slate-400">My rating</span>
       {[1,2,3,4,5].map(n => <button key={n} className="grid h-9 w-8 place-items-center rounded-lg hover:bg-white/10"
         aria-label={n + (n===1?" star":" stars")} aria-pressed={stars===n} onClick={() => rate(n)}>

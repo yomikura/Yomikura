@@ -33,6 +33,7 @@ export function ReaderSettingsPanel() {
   const [recordingAction, setRecordingAction] = useState<ReaderKeyAction | null>(null);
   const [shortcutMessage, setShortcutMessage] = useState("");
   const jumpTarget = useRef<HTMLElement | null>(null);
+  const toggle = isTauri() ? "flex items-center gap-3 text-sm text-slate-300" : "yomi-preference-toggle room-toggle";
   const activeKeys = effectiveReaderKeys(store.customKeybinds);
   const saveKeys = (action: ReaderKeyAction, keys: string[]) => store.setCustomKeybinds({ ...store.customKeybinds, [action]: keys });
 
@@ -100,7 +101,7 @@ export function ReaderSettingsPanel() {
         </>}
       </div>
       <div className="mt-6"><StripPageGap id="reader-long-strip-gap" value={store.experience.reader.stripPageGap} onChange={(stripPageGap) => store.updateExperience((current) => ({ reader: { ...current.reader, stripPageGap } }))} /></div>
-      <div className="mt-6 space-y-3 border-t border-white/10 pt-6"><label className="flex items-center gap-3 text-sm text-slate-300"><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{t("infinite_reading")}</label><label className="flex items-center gap-3 text-sm text-slate-300"><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
+      <div className="mt-6 space-y-3 border-t border-white/10 pt-6"><label className={toggle}><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{t("infinite_reading")}</label><label className={toggle}><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
     </section>
 
     {!isTauri() && <div className="room-policy">

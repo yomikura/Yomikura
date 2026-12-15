@@ -356,3 +356,41 @@ test("Global search allows reviewing just the pinned sources before submit", asy
   await expect(matches.locator("p")).toHaveText("French source");
   expect(requests.filter(r => r.name === "FetchSourceManga").map(r => r.variables.input.source)).toEqual(["fr"]);
 });
+
+test("removing an active filter keeps other restrictions, the query and keyboard focus", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/library");
+  const search = page.getByRole("searchbox", {name:"Search library"});
+  await search.fill("story");
+  await openFilters(page);
+  await page.getByRole("button", { name:"Downloaded: Yes" }).click();
+  await page.getByRole("button", { name:"Read status: No unread" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".yomi-book")).toHaveCount(0);
+  const list = page.getByRole("group", {name:"Active library filters"});
+  const download = list.getByRole("button", {name:"Remove filter Downloaded"});
+  const read = list.getByRole("button", {name:"Remove filter No unread"});
+  await download.press("Enter");
+  await expect(read).toBeFocused();
+  await expect(page.locator(".yomi-book")).toHaveText(/Caught up story/);
+  await read.press("Enter");
+  await expect(page.getByRole("button", {name:"Filters",exact:true})).toBeFocused();
+  await expect(list).toHaveCount(0);
+  await expect(search).toHaveValue("story");
+  await expect(page.locator(".yomi-book")).toHaveCount(2);
+});
+
+test("tablet Book Details keeps all rating stars and chapter actions together", async ({page}) => {
+  await page.setViewportSize({width:1024,height:768});
+  await page.addInitScript(() => localStorage.setItem("yomikura-settings", JSON.stringify({version:0,state:{mockMode:true}})));
+  await page.route("**/api/graphql", route=>route.abort());
+  await page.goto("/manga/10002");
+  await expect(page.locator(".room-rating button")).toHaveCount(5);
+  await page.evaluate(()=>document.fonts.ready);
+  for (const selector of [".room-rating button",".folio-tabs button"]) {
+    const row = page.locator(selector);
+    await expect(row.first()).toBeVisible();
+    const offsets = await row.evaluateAll(elements=>elements.map(e=>e.getBoundingClientRect().top));
+    expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(3);
+  }
+});

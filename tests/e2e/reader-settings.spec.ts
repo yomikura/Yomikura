@@ -57,6 +57,10 @@ async function saved(page: Page) {
 
 test("title controls retain their own values across backend switches, reload and clear", async ({ page }, info) => {
   await fixture(page); await openReader(page, "First");
+  const ahead = page.getByRole("combobox", {name:"Auto-download ahead", exact:true});
+  await chooseOption(ahead, "10");
+  await expect(ahead).toHaveText("10");
+  await chooseOption(ahead, "0");
   const switchSize = await remembered(page).boundingBox();
   expect(switchSize!.width).toBeGreaterThanOrEqual(38);
   expect(switchSize!.height).toBeGreaterThanOrEqual(24);

@@ -340,3 +340,62 @@ test("Settings is centered on direct links, refresh and normal entry at PC and t
     await expect(page).toHaveURL(/\/library$/);
   }
 });
+
+test("Windows contrast mode distinguishes current section, focus and switch state", async ({page}) => {
+  await demo(page);
+  await page.emulateMedia({forcedColors:"active", reducedMotion:"reduce"});
+  await page.goto("/settings/reader");
+  const dialog=page.getByRole("dialog", {name:"Settings",exact:true});
+  const active=dialog.getByRole("button", {name:"Reader", exact:true});
+  const control=dialog.locator("#reader-infinite-reading");
+  await expect(active).toHaveAttribute("aria-current","page");
+  await expect(active).toHaveCSS("outline-style","solid");
+  await control.focus();
+  await expect(control).toHaveCSS("outline-style","dashed");
+  expect(await control.evaluate(node=>getComputedStyle(node).appearance)).not.toBe("none");
+  const before=await control.isChecked();
+  await control.press("Space");
+  expect(await control.isChecked()).toBe(!before);
+  await control.press("Space");
+  expect(await control.isChecked()).toBe(before);
+});
+
+test("the chapter-start hint stays out of the artwork until backward input", async ({page}) => {
+  await page.setViewportSize({width:1360,height:860});
+  await demo(page);
+  await page.goto("/reader/20002");
+  const surface=page.getByRole("region",{name:"Reading surface",exact:true});
+  const pageOne=surface.getByRole("img",{name:"Page 1",exact:true}).first();
+  await expect(pageOne).toBeInViewport();
+  await expect(surface).toHaveAttribute("aria-busy","false");
+  const start=page.locator(".yomi-reader-start");
+  await expect(start).toBeHidden();
+  await page.mouse.move(560,410);
+  await page.mouse.wheel(0,-800);
+  await expect(start).toBeInViewport();
+  await expect(start).toContainText("There’s no previous chapter.");
+  await expect(pageOne).toBeInViewport();
+  await page.mouse.wheel(0,330);
+  await expect(start).toBeHidden();
+  await expect(page).toHaveURL(/\/reader\/20002$/);
+});
+
+test("the privacy curtain covers the reading availability dialog and its title", async ({page}) => {
+  await demo(page);
+  await page.goto("/settings/privacy");
+  await page.getByRole("checkbox", { name: "Hide books when you switch away" }).check();
+  await page.goto("/manga/10002");
+  await page.getByRole("button", { name: "Save Chapter 1: The Journey Begins for offline reading" }).click();
+  const button = page.getByRole("button", {name: "Saved in this browser", exact: true});
+  await button.click();
+  const copy = page.locator("dialog.room-inventory");
+  await expect(copy).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(page.locator(".yomi-privacy-curtain")).toBeVisible();
+  await expect(copy).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".yomi-privacy-curtain")).toBeHidden();
+  await expect(copy).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+});

@@ -178,9 +178,12 @@ for (const mode of ["dark", "light"]) {
       await page.screenshot({ path: info.outputPath(`${palette.replaceAll(/\W/g, "-")}-${mode}-menu.png`) });
       await page.keyboard.press("Escape");
     }
+    await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 1280, height: 640 });
-    await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible();
-    await expect(page.locator(".yomi-sidebar-companion figcaption")).toBeVisible();
+    const open = page.getByRole("link", { name: "Settings", exact: true });
+    await expect(open).toBeInViewport({ratio:0.98});
+    await expect(page.locator(".yomi-sidebar-companion figcaption")).toBeInViewport();
+    await open.click();
     await page.setViewportSize({ width: 360, height: 740 });
     await page.getByRole("combobox", { name: "Language", exact: true }).click();
     const rect = await page.getByRole("listbox").boundingBox();

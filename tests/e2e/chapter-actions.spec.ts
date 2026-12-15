@@ -1,4 +1,3 @@
-import { chooseOption } from "./fixtures/themedSelect";
 import { expect, test } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 import { chapterConnection } from "./fixtures/chapterConnection";
@@ -55,13 +54,13 @@ test("bookmark and mark-unread update the stored chapter list and saved copy", a
   await page.getByRole("button", { name: "Bookmark", exact: true }).click();
   await expect.poll(() => chapter.isBookmarked).toBe(true);
   await page.getByRole("button", { name: "Chapter search and filters" }).click();
-  await chooseOption(page.getByLabel("Filter chapter status"), "bookmarked");
+  await page.getByRole("group", { name:"Filter chapter status" }).getByRole("button", { name:/^Bookmarked/ }).click();
   await expect(page.getByRole("link", { name: /^Chapter action fixture/ })).toBeVisible();
   await page.getByRole("button", { name: "Select chapters", exact: true }).click();
   await page.getByRole("checkbox", { name: "Select Chapter action fixture", exact: true }).check();
   await page.getByRole("button", { name: "Mark unread", exact: true }).click();
   await expect.poll(() => chapter.isRead).toBe(false);
-  await chooseOption(page.getByLabel("Filter chapter status"), "unread");
+  await page.getByRole("group", { name:"Filter chapter status" }).getByRole("button", { name:/^Unread/ }).click();
   await expect(page.getByRole("link", { name: /^Chapter action fixture/ })).toBeVisible();
   expect(chapter.lastPageRead).toBe(0);
   const cached = await page.evaluate(async ({ backend }) => {

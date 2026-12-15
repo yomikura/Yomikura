@@ -31,7 +31,7 @@ const backupAllowance = 7 * 1024;
 // Web feedback, cross-route motion and responsive surfaces. Keep the JS
 // increment separate so unused stylesheet space cannot pay for scripts.
 const webMotionBytes = 3 * 1024;
-const webStylesBytes = 22 * 1024;
+const webStylesBytes = 26 * 1024;
 const limits = {
   // Original palette-aware branding and self-hosted display type ship offline.
   // Preserve beta.5's measured application allowance, plus bounded legal text.
@@ -53,8 +53,8 @@ const limits = {
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   historyAndDownloadsBytes: 48 * 1024,
   downloadsVisualBytes: 52 * 1024,
-  // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets.
-  libraryRoutesBytes: 120 * 1024,
+  // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
+  libraryRoutesBytes: 121 * 1024,
   bookDetailsCssBytes: 20 * 1024,
   bookOrganizationBytes: 9 * 1024,
   trackerPanelBytes: 16 * 1024,

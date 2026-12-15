@@ -1,3 +1,4 @@
+import { SettingsActivity } from "../settings/SettingsActivity";
 import { quickOwner } from "../../app/quickDraft";
 import { flushSync } from "react-dom";
 import { ProfileSwitcher } from "./ProfileSwitcher";
@@ -311,7 +312,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
         <PwaUpdateNotice />
         <LibraryUpdateNotice />
         <ReadingModeNotice />
-        <ProgressSyncStatus wide />
+        <SettingsActivity><ProgressSyncStatus wide /></SettingsActivity>
         {mockMode && !location.pathname.startsWith("/reader/") && (
           <div className="yomi-demo-notice">
             <span><Sparkles aria-hidden="true" />Demo library <span className="yomi-demo-description">· Explore with original sample books. Your library stays separate.</span></span>
@@ -319,13 +320,13 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
           </div>
         )}
         {showOfflineBanner && (
-          <div className="yomi-offline-notice">
+          <SettingsActivity><div className="yomi-offline-notice">
             <CloudOff aria-hidden="true" />
             <div role="status"><strong>{t("reading_offline")}</strong><p>{t(hasSavedPages ? "offline_saved" : isHistoryRoute ? "offline_history" : "offline_unreachable")}</p></div>
             {!ownsLocalProfile && !isSettingsRoute && /sign in|sign-in/i.test(errorMessage ?? "") &&
               <Link className="yomi-text-link" to="/settings/connection#library-login">Sign in</Link>}
             <button type="button" className="yomi-button yomi-button-secondary" disabled={connectionStatus === "testing"} onClick={() => void testConnection()}>{t(connectionStatus === "testing" ? "reconnecting" : "reconnect")}</button>
-          </div>
+          </div></SettingsActivity>
         )}
         {!isGuideRoute && <RestoreRecoveryPanel />}
         <ErrorBoundary key={isGuideRoute ? "browser-setup-guide" : `${serverBaseUrl}::${mockMode}::${libraryRevision}`} resetKey={location.key}>

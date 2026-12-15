@@ -123,7 +123,9 @@ test("Library card quick resume opens the saved chapter and shows chapter-only p
   await expect(another.getByRole("progressbar")).toHaveCount(0);
 
   await book.hover();
-  await expect(cover).toHaveCSS("transform", "matrix(1.012, 0, 0, 1.012, 0, -5)");
+  const lift = "matrix(1, 0, 0, 1, 0, -3)";
+  await expect(cover).toHaveCSS("transform", lift);
+  await expect(card.locator(".yomi-card-cover-actions")).toHaveCSS("transform", lift);
   await expect(play).toHaveCSS("opacity", "1");
   await expect(play).toHaveCSS("width", "36px");
   await expect(progress).toHaveCSS("opacity", "1");

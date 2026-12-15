@@ -305,7 +305,7 @@ async function turnFixture(page:Page, options: Parameters<typeof fixture>[1] = {
 
 test("paged playback advances without switching mode, stops on the last page and leaves the next chapter alone", async ({page})=>{
   await turnFixture(page);
-  await button(page,"Scroll").click();
+  await button(page,"Timed page turns").click();
   await button(page,"Start turns").click();
   await expect(screenPage(page,2)).toBeVisible({timeout:5500});
   await expect(screenPage(page,3)).toBeVisible({timeout:5500});
@@ -360,7 +360,7 @@ test("remapped jumps, speed and hidden controls work without intercepting edited
   await surface.press("Home");
   await expect(screenPage(page,1)).toBeVisible();
   await surface.press(",");
-  await button(page,"Scroll").click();
+  await button(page,"Timed page turns").click();
   await expect(page.getByRole("slider",{name:"Page interval in seconds"})).toHaveValue("3");
   await page.keyboard.press("Escape");
   await page.goto("/settings/reader");
@@ -504,7 +504,7 @@ test("320px and short landscape reader controls fit the viewport",async({page},i
   for(const [width,height] of [[320,670],[740,360]]){
     await page.setViewportSize({width,height});
     if(width===320) await button(page,"Reader controls").click();
-    await button(page,"Scroll").click();
+    await button(page,"Timed page turns").click();
     const panel=page.locator('[data-panel="scroll"].yomi-reader-panel');
     await expect(panel).toBeVisible();
     const box=(await panel.boundingBox())!;

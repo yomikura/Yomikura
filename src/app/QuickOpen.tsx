@@ -30,10 +30,12 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
   const [query, setQuery] = useState("");
   const [choice, setChoice] = useState<string>();
   const text = query.trim();
+  const lower = text.toLowerCase();
   const backend = useProgressBackend();
   const { serverBaseUrl, mockMode, activeProfileId, experience, connectionStatus } = useSettingsStore();
   const client = useQueryClient();
   const current = owner === quickOwner();
+  const online = mockMode || connectionStatus === "connected";
   const inventory = useQuery<{ mangas: { nodes: Books } }>({
     queryKey: libraryInventoryKey(serverBaseUrl, mockMode, backend?.libraryId, activeProfileId),
     enabled: false,
@@ -56,15 +58,13 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
     if (!text || !books) return [];
     const test = librarySearch(text, cats?.categories.nodes);
     const local = experience.downloadedOnly ? new Set(copies.map(c => c.mangaId)) : null;
-    const needle = text.toLowerCase();
-    const rank = (title: string) => title.toLowerCase() === needle ? 0 : title.toLowerCase().startsWith(needle) ? 1 : 2;
+    const rank = (title: string) => title.toLowerCase() === lower ? 0 : title.toLowerCase().startsWith(lower) ? 1 : 2;
     return books.filter(book => (!local || book.downloadCount || String(book.sourceId) === "0" || local.has(book.id)) && test(book))
       .sort((a, b) => rank(a.title) - rank(b.title) || a.title.localeCompare(b.title) || a.id - b.id);
-  }, [text, books, cats, copies, experience.downloadedOnly]);
+  }, [text, lower, books, cats, copies, experience.downloadedOnly]);
 
   const catalog = matchPath("/browse/:sourceId", location.pathname) && !["/browse/sources", "/browse/search", "/browse/extensions", "/browse/extension-repos"].includes(location.pathname);
   const results: Result[] = [];
-  const lower = text.toLowerCase();
   [...desktopNav, settingsNav].forEach(({ label, icon, path }, index) => {
     const title = t(label);
     if (!text || title.toLowerCase().includes(lower) || label.includes(lower)) {
@@ -96,9 +96,9 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
         path: "/settings/" + item.section + (item.id ? "#" + item.id : "") });
     }
     results.push({ kind: "draft", label: "Filter Library", icon: Library, path: "/library", detail: "Use this search with your filters" });
-    if (catalog && (mockMode || connectionStatus === "connected")) {
+    if (catalog && online) {
       results.push({ kind: "draft", label: "Review in this source", detail: "Keep current source filters", icon: Compass, path: location.pathname + location.search });
-    } else if (mockMode || connectionStatus === "connected") {
+    } else if (online) {
       results.push({ kind: "draft", label: "Review in Discover", icon: Compass, detail: "Choose sources before searching",
         path: location.pathname === "/browse/search" || location.pathname === "/browse" ? location.pathname : "/browse/sources" });
     }
