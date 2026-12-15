@@ -76,7 +76,10 @@ const limits = {
   readerImagePreviewBytes: 3 * 1024,
   readerImageFiltersBytes: 3 * 1024,
   updatesRouteBytes: 35 * 1024,
-  insightsPageBytes: 19 * 1024,
+  // Statistics charts use the existing library response and artwork. Keep the
+  // lazy stylesheet bounded separately from route JS and the startup shell.
+  insightsPageBytes: 21 * 1024,
+  insightsCssBytes: 6 * 1024,
   localImportBytes: 14 * 1024,
   chapterNoticeBytes: 10 * 1024,
   readerWakeBytes: 2 * 1024,
@@ -189,7 +192,8 @@ try {
   console.log("Collection dialogs: " + dialogBytes + " bytes, available " + spare);
   const optionalBytes = dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const sharedBytes = totalBytes - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");
@@ -211,6 +215,7 @@ try {
   if (!readerImageFiltersBytes || readerImageFiltersBytes > limits.readerImageFiltersBytes) failures.push("Reader image filters are " + readerImageFiltersBytes + " bytes");
   if (readerImagePreviewBytes > limits.readerImagePreviewBytes) failures.push(`Reader image preview is ${readerImagePreviewBytes} bytes`);
   if (!updatesJsBytes || updatesJsBytes + updatesCssBytes > limits.updatesRouteBytes) failures.push("Updates route is " + (updatesJsBytes + updatesCssBytes) + " bytes");
+  if (!insightsCssBytes || insightsCssBytes > limits.insightsCssBytes) failures.push(`Expected separate Statistics styles within ${limits.insightsCssBytes} bytes, got ${insightsCssBytes}`);
   if (insightsPageBytes > limits.insightsPageBytes) failures.push(`Upcoming and Statistics routes are ${insightsPageBytes} bytes`);
   if (localImportBytes > limits.localImportBytes) failures.push(`Local import is ${localImportBytes} bytes`);
   if (chapterNoticeBytes > limits.chapterNoticeBytes) failures.push(`Chapter notice tools are ${chapterNoticeBytes} bytes`);
@@ -257,7 +262,7 @@ try {
   console.log("Reader image filters: " + readerImageFiltersBytes + " bytes (loaded when opening Filters)");
   console.log(`Reader image preview: ${readerImagePreviewBytes} bytes (loaded when opening an image)`);
   console.log("Updates route: " + (updatesJsBytes + updatesCssBytes) + " bytes");
-  console.log(`Upcoming and Statistics: ${insightsPageBytes} bytes (separate allowance for the lazy route)`);
+  console.log(`Upcoming and Statistics: ${insightsPageBytes} JS and ${insightsCssBytes} CSS bytes (separate allowance for the lazy route)`);
   console.log(`Local import: ${localImportBytes} bytes (loaded when opening local import)`);
   console.log(`Chapter notices: ${chapterNoticeBytes} bytes (loaded with notice settings or when enabled)`);
   console.log(`Reader wake: ${readerWakeBytes} bytes (loaded when enabled)`);

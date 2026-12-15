@@ -126,3 +126,46 @@ test("compact Web navigation and More respond without losing the current destina
     await expect(nav.getByRole("link", { name: "Library", exact: true })).toHaveAttribute("aria-current", "page");
   }
 });
+
+test("Settings keeps icons centered, the focused arrow clear and headings aligned with the content", async ({ page }) => {
+  await enter(page, "app");
+  await page.goto("/settings/statistics");
+  const heading = page.locator(".prefs-head");
+  await expect(heading).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1440, 1280, 1024, 855, 820, 768, 624]) {
+    await page.setViewportSize({ width, height: width === 624 ? 556 : 768 });
+    const compact = width <= 768;
+    const buttons = heading.locator("button:visible");
+    await expect(buttons).toHaveCount(compact ? 3 : 1);
+    await buttons.first().focus();
+    const errors = await heading.evaluate(header => {
+      const title = header.querySelector("h2")!.getBoundingClientRect();
+      const content = document.querySelector(".yomi-settings-content")!;
+      const left = content.getBoundingClientRect().left + parseFloat(getComputedStyle(content).paddingLeft);
+      const controls = [...header.querySelectorAll("button")].filter(button => button.offsetWidth);
+      const first = controls[0];
+      const rect = first.getBoundingClientRect();
+      const style = getComputedStyle(first);
+      const issues: string[] = [];
+      const split = controls.length === 1;
+      if (Math.abs(left - (split ? title.left : rect.left)) > 1) issues.push("content inset");
+      if (Math.abs(title.top + title.height / 2 - rect.top - rect.height / 2) > 1) issues.push("vertical alignment");
+      if (split) {
+        const side = document.querySelector(".prefs-side header")!.getBoundingClientRect();
+        if (Math.abs(side.top + side.height / 2 - title.top - title.height / 2) > 1) issues.push("sidebar heading");
+      } else if (title.left - rect.right - parseFloat(style.outlineWidth) - parseFloat(style.outlineOffset) < 8) {
+        issues.push("focus clearance");
+      }
+      for (const control of controls) {
+        const a = control.getBoundingClientRect();
+        const b = control.querySelector("svg")!.getBoundingClientRect();
+        if (Math.abs(a.x + a.width / 2 - b.x - b.width / 2) > 0.5 ||
+            Math.abs(a.y + a.height / 2 - b.y - b.height / 2) > 0.5) issues.push(control.ariaLabel ?? "icon");
+      }
+      if (header.scrollWidth > header.clientWidth) issues.push("overflow");
+      return issues;
+    });
+    expect(errors, `Settings at ${width}px`).toEqual([]);
+  }
+});

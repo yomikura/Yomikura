@@ -37,3 +37,14 @@ it("rolls an established weekly estimate into the next local year",()=>{
   const estimate=releaseEstimate(dates,new Date(2026,11,31).getTime());
   expect(estimate?.date).toBe(Date.UTC(2027,0,6));
 });
+
+it("partitions progress by title and keeps missing chapter lists out of the graph", () => {
+  const books = [0, 24, 25, 49, 50, 74, 75, 99, 100].map((read, id) =>
+    ({ id, chapters: { totalCount: 100 }, unreadCount: 100 - read } as StatisticsBook));
+  books.push({ id: 42, chapters: { totalCount: 0 }, unreadCount: 0 } as StatisticsBook);
+  books.push({ id: 43, chapters: { totalCount: 2000 }, unreadCount: 1 } as StatisticsBook);
+  const stats = libraryStatistics(books);
+  expect(stats.progress).toEqual([2, 2, 2, 3, 1]);
+  expect(stats.unlisted).toBe(1);
+  expect(stats.progress.reduce((sum, n) => sum + n, stats.unlisted)).toBe(stats.books);
+});

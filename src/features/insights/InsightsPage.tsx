@@ -1,6 +1,7 @@
 import {useDesktopAuthRevision} from "../../api/suwayomi/desktopAuth";
 import {BookLink,useBookListView} from "../../app/BookNavigation";
-import {useSettingsStore} from "../../stores/useSettingsStore";
+import "./readingStats.css";
+import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -44,6 +45,7 @@ function LibraryInsights({ backend, calendar, embedded, account }: { account:str
     staleTime: 60000,
     retry: false,
   });
+  const time = !calendar && <ReadingTime scope={readingTimeScope(backend)} />;
   return <div className={embedded ? "yomi-settings-insights" : "yomi-workspace room-insights"}>
     <header className={embedded ? "mb-3 flex justify-end" : "yomi-workspace-head"}>
       {!embedded && <div>
@@ -53,8 +55,9 @@ function LibraryInsights({ backend, calendar, embedded, account }: { account:str
       <button type="button" className="yomi-icon-button shrink-0" disabled={library.isFetching} aria-label="Refresh library insights" onClick={() => void library.refetch()}><RefreshCw aria-hidden="true" className={library.isFetching ? "animate-spin" : ""} /></button>
     </header>
     {!embedded && <nav className="mb-6 flex gap-5 text-sm" aria-label="Reading insights"><Link className="yomi-text-link" aria-current={calendar ? "page" : undefined} to="/upcoming">Release calendar</Link><Link className="yomi-text-link" aria-current={!calendar ? "page" : undefined} to="/statistics">{t("statistics")}</Link></nav>}
-    {!calendar && <ReadingTime scope={readingTimeScope(backend)} />}
+    {isTauri() && time}
     {library.isPending ? <p role="status">Opening your library…</p> : library.isError ? <div className="yomi-surface p-6" role="alert"><p>The complete library couldn’t be loaded. Your books and progress are safe.</p><button className="yomi-button yomi-button-secondary mt-4" onClick={() => void library.refetch()}>Retry library insights</button></div> : library.data.kind === "calendar" ? <ReleaseCalendar books={library.data.books} sdk={sdk} backendKey={backend.key} account={JSON.stringify([backend.libraryId,account])} /> : <ReadingStatistics books={library.data.books} backend={backend} />}
+    {!isTauri() && time}
   </div>;
 }
 function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backend: Backend }) {
@@ -65,9 +68,102 @@ function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backen
   const local = useMemo(() => deviceChapterCounts(device.data ?? []), [device.data]);
   const availability = availabilityCounts(books, local);
   const copies = books.reduce((total, book) => total + (local.get(String(book.id)) ?? 0), 0);
-  const numbers = [["Books in your library", stats.books], ["Books started", stats.started], ["Books in Reading", stats.reading], ["Books in Completed", stats.caughtUp], ["Completed & caught up", stats.completed], ["Chapters read", stats.read], ["Unread chapters", stats.unread], ["Available chapters", stats.chapters], ["Books on the server", snapshot ? "Unavailable" : availability["smart:on_server"]], ["Books on this device", device.isError ? "Unavailable" : device.isPending ? "…" : availability["smart:on_device"]], ["Saved on the server", snapshot ? "Unavailable" : stats.downloaded], ["Saved on this device", device.isError ? "Unavailable" : device.isPending ? "…" : copies], ["Books linked to a tracker", stats.unknownTracking ? stats.tracked + " · " + stats.unknownTracking + " unknown" : stats.tracked]];
+  type Count = [string, number | string];
+  const shelves: Count[] = [
+    ["Books in your library", stats.books],
+    ["Books started", stats.started],
+    ["Books in Reading", stats.reading],
+    ["Books in Completed", stats.caughtUp],
+    ["Completed & caught up", stats.completed],
+  ];
+  const chapters: Count[] = [
+    ["Chapters read", stats.read],
+    ["Unread chapters", stats.unread],
+    ["Available chapters", stats.chapters],
+  ];
+  const deviceCount = (count: number) => device.isError ? "Unavailable" : device.isPending ? "…" : count;
+  const saved: Count[] = [
+    ["Books on the server", snapshot ? "Unavailable" : availability["smart:on_server"]],
+    ["Books on this device", deviceCount(availability["smart:on_device"])],
+    ["Saved on the server", snapshot ? "Unavailable" : stats.downloaded],
+    ["Saved on this device", deviceCount(copies)],
+  ];
+  const tracking: Count = ["Books linked to a tracker", stats.unknownTracking ? stats.tracked + " · " + stats.unknownTracking + " unknown" : stats.tracked];
   const genres = [...stats.genres].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
-  return <><dl className="yomi-statistics-grid">{numbers.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{typeof value === "number" ? value.toLocaleString(language) : value}</dd></div>)}</dl><p className="mt-5 text-xs leading-6 text-slate-400">{snapshot ? "Showing the last saved library counts." : "Counts reflect the complete library."} The Reading and Completed counts match those collections in Library. Completed &amp; caught up counts finished series with every listed chapter read. Saved counts are chapters, including alternate translations. Device and server copies may overlap.</p>{genres.length > 0 && <section className="yomi-surface mt-8 p-6" aria-labelledby="genres-title"><h2 id="genres-title" className="font-display text-2xl text-slate-100">The worlds you return to</h2><div className="mt-5 space-y-4">{genres.map(([name, count]) => <div key={name}><div className="mb-2 flex justify-between gap-4 text-sm text-slate-300"><span>{name}</span><span>{count.toLocaleString(language)} {count === 1 ? "book" : "books"}</span></div><div className="h-1 rounded bg-white/10"><div className="h-full rounded bg-yomi-jade" style={{ width: `${count / Math.max(1, books.length) * 100}%` }} /></div></div>)}</div></section>}</>;
+  const format = (n: number | string) => typeof n === "number" ? n.toLocaleString(language) : n;
+  const metric = ([label, value]: Count) => <div key={label}><dt>{label}</dt><dd>{format(value)}</dd></div>;
+  const explanation = <>The Reading and Completed counts match those collections in Library. Completed &amp; caught up counts finished series with every listed chapter read. Saved counts are chapters, including alternate translations. Device and server copies may overlap.</>;
+
+  if (isTauri()) return <>
+    <dl className="yomi-statistics-grid">{[...shelves, ...chapters, ...saved, tracking].map(metric)}</dl>
+    <p className="mt-5 text-xs leading-6 text-slate-400">{snapshot ? "Showing the last saved library counts." : "Counts reflect the complete library."} {explanation}</p>
+    {genres.length > 0 && <section className="yomi-surface mt-8 p-6" aria-labelledby="genres-title"><h2 id="genres-title" className="font-display text-2xl text-slate-100">The worlds you return to</h2><div className="mt-5 space-y-4">{genres.map(([name, count]) => <div key={name}><div className="mb-2 flex justify-between gap-4 text-sm text-slate-300"><span>{name}</span><span>{format(count)} {count === 1 ? "book" : "books"}</span></div><div className="h-1 rounded bg-white/10"><div className="h-full rounded bg-yomi-jade" style={{ width: `${count / Math.max(1, books.length) * 100}%` }} /></div></div>)}</div></section>}
+  </>;
+
+  const bar = ([label, value]: [string, number]) => <div key={label}>
+    <dt>{label}</dt>
+    <dd>{format(value)}
+      <span aria-hidden="true" className="reading-bar"><i style={{ width: value / stats.books * 100 + "%" }} /></span>
+    </dd>
+  </div>;
+  const fraction = stats.chapters ? stats.read / stats.chapters : null;
+  // Only an exact zero or completion should ever appear as 0% or 100%.
+  const percent = fraction === null ? "—" : fraction > 0 && fraction < .01 ? "<1%"
+    : fraction > .99 && fraction < 1 ? ">99%" : fraction.toLocaleString(language, { style: "percent" });
+  const peak = Math.max(...stats.progress);
+  return <div className="reading-stats">
+    {snapshot && <p role="status">Showing the last saved library counts.</p>}
+    <section className="reading-balance" aria-labelledby="chapter-balance">
+      <div className="reading-ring" role="img" aria-label={fraction === null ? "No chapters available" : percent + " of chapters read"}>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="45" />
+          {!!fraction && <circle cx="50" cy="50" r="45" pathLength="100" strokeDasharray={fraction * 100 + " 100"} />}
+        </svg>
+        <strong>{percent}</strong>
+      </div>
+      <div>
+        <h2 id="chapter-balance">{fraction === null ? "No chapters yet" : "Chapter progress"}</h2>
+        <dl>{chapters.map(metric)}</dl>
+      </div>
+    </section>
+    <div className="reading-charts">
+      <section aria-labelledby="progress-title">
+        <h2 id="progress-title">Books by progress</h2>
+        {peak ? <dl className="reading-columns" aria-label="Books by percentage of chapters read">
+          {["0–24%", "25–49%", "50–74%", "75–99%", "100%"].map((label, index) => {
+            const count = stats.progress[index];
+            return <div key={label}>
+              <dt>{label}</dt>
+              <dd>{format(count)}<i aria-hidden="true" style={{ height: count / peak * 100 + "%" }} /></dd>
+            </div>;
+          })}
+        </dl> : <p>No chapters to compare yet.</p>}
+        {stats.unlisted > 0 && <p>Books without listed chapters · {format(stats.unlisted)}</p>}
+      </section>
+      <section aria-labelledby="genres-title">
+        <h2 id="genres-title">Top genres</h2>
+        {genres.length ? <>
+          <dl className="reading-genres">{genres.slice(0, 5).map(bar)}</dl>
+          {genres.length > 5 && <details>
+            <summary>More genres ({genres.length - 5})</summary>
+            <dl className="reading-genres">{genres.slice(5).map(bar)}</dl>
+          </details>}
+        </> : <p>{stats.books ? "No genres listed for these books." : "Your most common genres will appear as you add books."}</p>}
+      </section>
+      <section aria-labelledby="shelf-breakdown">
+        <h2 id="shelf-breakdown">Your library</h2>
+        <dl className="reading-counts">{[...shelves, tracking].map(metric)}</dl>
+      </section>
+      <section aria-labelledby="copies-title">
+        <h2 id="copies-title">Saved copies</h2>
+        <dl className="reading-counts">{saved.map(metric)}</dl>
+      </section>
+    </div>
+    <details>
+      <summary>How these counts work</summary>
+      <p>Books are grouped by the percentage of listed chapters read, rounded down. Genre bars show the share of your library in each genre. Books can belong to several genres. {explanation}</p>
+    </details>
+  </div>;
 }
 
 function ReadingTime({ scope }: { scope?: string }) {

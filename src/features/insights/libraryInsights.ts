@@ -6,9 +6,13 @@ export type StatisticsBook = GetLibraryQuery["mangas"]["nodes"][number];
 const DAY = 86400000;
 export function libraryStatistics(books: StatisticsBook[]) {
   const labels = new Map<string, string>();
-  const result = { books: books.length, unread: 0, unknownTracking: 0, started: 0, reading: 0, caughtUp: 0, completed: 0, chapters: 0, read: 0, downloaded: 0, tracked: 0, genres: new Map<string, number>() };
+  // The last bin is reserved for exactly 100%. A title with no chapter list
+  // has no measurable progress, even if its unread count is zero.
+  const result = { progress: [0, 0, 0, 0, 0], unlisted: 0, books: books.length, unread: 0, unknownTracking: 0, started: 0, reading: 0, caughtUp: 0, completed: 0, chapters: 0, read: 0, downloaded: 0, tracked: 0, genres: new Map<string, number>() };
   for (const book of books) {
     const chapters = Math.max(0, book.chapters?.totalCount ?? 0), read = Math.max(0, chapters - Math.max(0, book.unreadCount));
+    if (chapters > 0) result.progress[Math.floor(4 * read / chapters)]++;
+    else result.unlisted++;
     result.unread += chapters - read; result.chapters += chapters; result.read += read; result.downloaded += Math.max(0, book.downloadCount ?? 0);
     const traits = libraryTraits(book, 0, false);
     if (traits.started) result.started++;

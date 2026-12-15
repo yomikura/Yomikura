@@ -136,3 +136,39 @@ test("week navigation, day selection and Today preserve the calendar on Back",as
   await page.getByRole("button",{name:"Today",exact:true}).click();
   await expect(dates.getByRole("button",{name:/Saturday, October 10/})).toHaveAttribute("aria-current","date");
 });
+
+test("Statistics uses distinct denominators for chapter progress, book progress and genres", async ({ page }) => {
+  await fixture(page, { light: true });
+  await page.goto("/settings/statistics");
+  const window = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(window.getByRole("img", { name: "67% of chapters read" })).toBeVisible();
+  const bins = window.getByRole("region", { name: "Books by progress" });
+  await expect(bins.locator("dd")).toHaveText(["0", "0", "1", "0", "1"]);
+  const genres = window.getByRole("region", { name: "Top genres" });
+  await expect(genres.locator("dt")).toHaveText("Fantasy");
+  await expect(genres.locator("dd")).toHaveText("2");
+  await expect(window.getByText("How these counts work")).toBeVisible();
+  await window.getByText("How these counts work").press("Enter");
+  await expect(window.getByText(/Device and server copies may overlap/)).toBeVisible();
+  const lastBar = bins.locator("dd i").last();
+  await expect(lastBar).toHaveCSS("transition-property", "height");
+  await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+  // The global motion override keeps a 0.01 ms duration for transition events.
+  await expect.poll(() => lastBar.evaluate(bar => parseFloat(getComputedStyle(bar).transitionDuration) * 1000)).toBeLessThan(1);
+  await expect(bins.locator("dd").last()).toHaveText("1");
+  await expect(window.getByRole("img", { name: "67% of chapters read" })).toBeVisible();
+});
+
+test("an empty library has no invented completion score or genre", async ({ page }) => {
+  await fixture(page);
+  await page.route("**/api/graphql", route => {
+    if (!route.request().postData()?.includes("GetLibrary")) return route.fallback();
+    return route.fulfill({ json: { data: { mangas: { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } } });
+  });
+  await page.goto("/statistics");
+  await expect(page.getByRole("img", { name: "No chapters available" })).toBeVisible();
+  await expect(page.getByText("No chapters to compare yet.")).toBeVisible();
+  await expect(page.locator(".reading-ring")).not.toContainText("%");
+  await expect(page.locator(".reading-genres")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Refresh library insights" })).toBeEnabled();
+});
