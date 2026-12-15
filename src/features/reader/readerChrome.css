@@ -194,3 +194,32 @@
 }
 .yomi-reader-page-tools .yomi-context-menu { max-height:calc(100dvh - 108px); overflow:auto; overscroll-behavior:contain }
 .yomi-reader-top { padding-top:max(12px,env(safe-area-inset-top)) }
+
+/* Let the final artwork stay in view. The strip already reserves the seek bar. */
+.web-room .yomi-reader-surface:has(> .yomi-reader-end) { padding-bottom:var(--end-inset); }
+.web-room .yomi-reader-end, .web-room .yomi-reader-end .yomi-button { scroll-margin-bottom:var(--end-inset); }
+.web-room .yomi-reader-end {
+  width:fit-content;
+  max-width:min(28rem,calc(100% - 24px));
+  margin:8px auto;
+  padding:12px 14px;
+  border-radius:12px;
+  font-size:14px;
+  overflow-wrap:anywhere;
+  color:var(--text-strong);
+}
+.web-room .yomi-reader-end > p { font-size:10px; margin-bottom:3px; color:var(--room-accent); }
+.web-room .yomi-reader-end h2 { font-weight:550; font-family:inherit; font-size:14px; line-height:1.45; margin:0; }
+.web-room .yomi-reader-end [role=status] {
+  padding:0;
+  border:0;
+  background:none;
+  font-size:13px;
+  gap:6px;
+  margin-top:3px;
+  color:var(--text);
+}
+.web-room .yomi-reader-end [role=status] svg { width:15px; height:15px; }
+.web-room .yomi-reader-end [role=status] p+p { font-size:13px; line-height:1.45; margin-top:4px; }
+.web-room .yomi-reader-end > div:last-child { margin-top:10px; gap:8px; }
+.web-room .yomi-reader-end .yomi-button { min-height:34px; padding:5px 10px; font-size:12px; white-space:normal; }

@@ -169,3 +169,88 @@ test("Settings keeps icons centered, the focused arrow clear and headings aligne
     expect(errors, `Settings at ${width}px`).toEqual([]);
   }
 });
+
+test("Discover tools share a content edge with the results below them", async ({ page }) => {
+  await enter(page, "app");
+  for (const path of ["/browse/search", "/browse/mock-source", "/extensions", "/extensions/repos"]) {
+    await page.goto(path);
+    const catalog = page.locator(".room-catalog");
+    await expect(catalog.locator("h1")).toBeVisible();
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      const offsets = await catalog.evaluate(element => {
+        const [header, results] = element.children;
+        const edge = (el: Element) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
+        return [...header.children].filter(item => item.getClientRects().length).map(item => Math.abs(edge(item) - edge(results)));
+      });
+      expect(offsets.length).toBeGreaterThan(0);
+      expect(Math.max(...offsets), path).toBeLessThan(1);
+    }
+  }
+});
+
+test("backup file pickers show keyboard focus on their visible labels", async ({ page }) => {
+  await enter(page, "app");
+  await page.goto("/settings/backup");
+  for (const name of ["Open recovery file", "Import device notes"]) {
+    const picker = page.getByLabel(name, { exact: true });
+    await expect(picker).toBeEnabled();
+    await picker.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(picker).toBeFocused();
+    const label = picker.locator("..");
+    await expect(label).toBeInViewport({ ratio: 0.98 });
+    await expect(label).toHaveCSS("outline-style", "solid");
+  }
+});
+
+test("shared controls preserve native behavior and distinguish choices from switches", async ({ page }) => {
+  await enter(page, "normal");
+  await page.goto("/settings/appearance");
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  const contrast = settings.locator("#appearance-high-contrast");
+  await expect(contrast).toHaveCSS("appearance", "none");
+  await expect(contrast).toHaveCSS("width", "17px");
+  await contrast.press("Space");
+  await expect(contrast).toBeChecked();
+  await expect(contrast).toBeFocused();
+  await expect.poll(() => contrast.evaluate(el => getComputedStyle(el, "::before").opacity)).toBe("1");
+  await contrast.press("Space");
+  await expect(contrast).not.toBeChecked();
+  const language = settings.getByRole("combobox", { name: "Language", exact: true });
+  // The open listbox hides its trigger from the accessibility tree.
+  const trigger = await language.getAttribute("id");
+  const chevron = page.locator(`[id="${trigger}"] .yomi-select-chevron`);
+  await language.press("Enter");
+  await expect(page.getByRole("listbox", { name: "Language" })).toBeVisible();
+  await expect(chevron).toHaveCSS("transform", "matrix(-1, 0, 0, -1, 0, 0)");
+  await page.keyboard.press("Escape");
+  await expect(language).toBeFocused();
+  await expect(chevron).toHaveCSS("transform", "none");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(contrast).not.toHaveCSS("appearance", "none");
+  await expect(page.locator(".yomi-settings-content")).toHaveCSS("scrollbar-color", "auto");
+});
+
+test("preference switch thumbs stay inside the track before and after a keyboard toggle", async ({ page }) => {
+  await enter(page, "normal");
+  await page.goto("/settings/reader");
+  const toggle = page.locator("#reader-auto-delete");
+  await expect(toggle).toBeVisible();
+  const inset = () => toggle.evaluate(el => {
+    const track = getComputedStyle(el);
+    const thumb = getComputedStyle(el, "::before");
+    const width = el.clientWidth - parseFloat(thumb.width);
+    const offset = thumb.translate === "none" ? 0 : parseFloat(thumb.translate);
+    const left = (track.justifyItems === "center" ? width / 2 : parseFloat(track.paddingLeft)) + offset;
+    return [left, width - left];
+  });
+  const initial = await toggle.isChecked();
+  for (const checked of [initial, !initial]) {
+    await expect.poll(inset).toEqual(checked ? [17, 3] : [3, 17]);
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+  }
+  await expect(toggle).toBeChecked({ checked: initial });
+});

@@ -72,7 +72,7 @@ test("desktop shell keeps one clear navigation hierarchy", async ({ page }) => {
   });
   expect(layout.sidebarWidth).toBe(240);
   expect(layout.overflow).toBeLessThanOrEqual(0);
-  expect(layout.bodyBackground).toBe("rgb(17, 15, 13)");
+  expect(layout.bodyBackground).toBe("rgb(251, 247, 238)");
 });
 
 test("demo mode explains its boundary and exits directly into server setup", async ({ page }) => {

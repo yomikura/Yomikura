@@ -199,3 +199,44 @@ test("artwork respects dark controls and forced colors", async ({ page }) => {
   await expect(page.locator(".bookstreet")).toHaveCSS("background-image", "none");
   await expect(page.getByRole("searchbox", { name: "Search titles" })).toBeVisible();
 });
+
+test("welcome cards use the Settings landscapes while the large reading room follows the selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await page.goto("/library");
+  const cards = page.locator(".room-palettes button");
+  await expect(cards).toHaveCount(4);
+  await page.getByRole("button", { name: "Warm Paper", exact: true }).click();
+  for (const { id, name } of PALETTES) {
+    const card = page.getByRole("button", { name, exact: true });
+    const art = card.locator("svg.prefs-landscape");
+    await expect(art).toBeVisible();
+    const frame = await card.boundingBox();
+    const rect = await art.boundingBox();
+    expect(rect!.width).toBeCloseTo(frame!.width - 2, 0);
+    expect(rect!.height).toBeGreaterThan(36);
+    await card.press("Space");
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".yomi-welcome-art img:visible")).toHaveAttribute("src", `identity/sanctuary-${id}-day.webp`);
+  }
+  const gradients = await cards.locator("linearGradient").evaluateAll(items => items.map(item => item.id));
+  expect(new Set(gradients).size).toBe(4);
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeInViewport();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Try demo preserves the welcome appearance and History accent in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/library");
+    const palette = PALETTES.find(item => item.id === (theme === "light" ? "moonstone" : "ember"))!;
+    if (theme === "dark") await page.getByRole("button", { name: "Evening Ink", exact: true }).click();
+    else await expect(page.getByRole("button", { name: "Warm Paper" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: palette.name, exact: true }).click();
+    await page.getByRole("button", { name: "Try demo · Explore Demo Library" }).click();
+    await page.getByRole("link", { name: "History", exact: true }).click();
+    const accent = `rgb(${rgb(palette[theme].accent)})`;
+    await expect(page.locator(".journal-art em")).toHaveCSS("color", accent);
+    await expect(page.locator(".journal-art > span")).toHaveCSS("color", accent);
+    await page.reload();
+    await expect(page.locator(".journal-art em")).toHaveCSS("color", accent);
+  });
+}

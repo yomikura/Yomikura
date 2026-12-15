@@ -97,6 +97,8 @@
 }
 .yomi-setup-panel :is(.room-lights, .room-palettes) button:hover, .room-choice:hover { border-color: var(--room-accent); }
 .room-thumbnail, .room-thumbnail img { display: block; width: 100%; height: clamp(51px, 8.6dvh, 95px); object-fit: cover; object-position: 50% 8%; }
+@media (min-width:761px) { .web-room .room-thumbnail { height:clamp(34px,30dvh - 130px,80px); } }
+.room-thumbnail svg.prefs-landscape { display:block; width:100%; height:100%; }
 .room-palette-caption { display: flex; align-items: center; padding: 11px 14px; line-height: 1.45; }
 .room-palette-caption i { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--ink-900); margin-left: -2px; }
 .room-palette-caption i:first-of-type { margin-left: auto; }

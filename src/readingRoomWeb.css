@@ -42,8 +42,9 @@
   text-shadow: none;
 }
 .web-room.light-theme :is(.journal-art,.dq-scene,.bookstreet) { box-shadow: inset 0 0 0 1px var(--line); }
-.web-room.light-theme :is(.journal-art,.dq-scene,.bookstreet) em,
-.web-room.light-theme :is(.journal-art,.dq-scene) > span,
+.web-room :is(.journal-art,.dq-scene,.bookstreet) em,
+.web-room :is(.journal-art,.dq-scene) > span,
+.web-room :is(.yomi-continue-copy h2,.folio-credit,.folio-title-toggle),
 .web-room.light-theme :is(.folio-credit,.folio-title-toggle,.prefs-scene .prefs-caption,.discover-scope > svg,.discover-scope .yomi-select-chevron) {
   color: var(--room-accent);
 }
@@ -94,6 +95,30 @@
     background:var(--ink-850);
     color:var(--text-strong);
   }
+}
+
+/* The page header and the list it controls share one column. */
+.web-room .room-catalog > div:first-child { padding-inline:0; }
+.web-room .room-catalog > div:first-child > :is(div,p),
+.web-room .room-catalog > div:nth-child(2) { padding-inline:clamp(20px,3.2vw,48px); }
+.web-room .room-catalog .yomi-commandbar.flex-col { align-items:start; }
+.web-room .room-catalog .search-summary { margin-bottom:0; }
+.web-room .room-catalog .yomi-workspace-title { margin-top:0; }
+
+/* File inputs must scroll into view with the label that represents them. */
+.web-room label.yomi-button:has(input[type=file]) { position:relative; }
+.web-room label.yomi-button:has(input[type=file]:focus-visible) {
+  outline:2px solid var(--room-accent);
+  outline-offset:3px;
+}
+.web-room label.yomi-button input[type=file].sr-only {
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  clip:auto;
+  cursor:inherit;
 }
 
 /* Availability follows the selected edition. */
@@ -166,6 +191,7 @@
 }
 .web-room .journal-art strong { font-size: clamp(29px, 2.6vw, 40px); margin: 5px 0; }
 .web-room .journal-art p { font-size:13px; }
+.web-room .yomi-history .yomi-page-header .yomi-icon-button { margin-inline-start:auto; }
 .web-room .journal-tools { margin: 16px 0 10px; gap: 8px; }
 .web-room .room-feed-actions { gap: 6px 14px; border-bottom: 1px solid var(--line); padding-block-end: 10px; font-size: 13px; }
 .web-room .room-feed-actions > :is(button,label) { min-height: 36px; }
@@ -326,10 +352,12 @@
   .web-room:not(.reduce-motion) .yomi-reader-seek input:is(:active,:focus-visible)::-webkit-slider-thumb { scale:1.22; }
   .web-room:not(.reduce-motion) .yomi-reader-seek input::-moz-range-thumb { transition:scale var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-reader-seek input:is(:active,:focus-visible)::-moz-range-thumb { scale:1.22; }
+  /* Web menus have one entrance and dismiss as soon as focus returns. */
+  .web-room .yomi-toolbar-panel { transition:none; }
   .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.quick-open,#compact-destinations,.yomi-toolbar-panel:not([hidden]),.room-conditions[open] > div,.yomi-select-popup) {
     animation:room-arrive var(--room-feedback) var(--room-ease);
   }
-  .web-room:not(.reduce-motion) :is(.yomi-settings-content,.yomi-toolbar-panel,.room-release-panel) input[type=checkbox]:checked:focus { animation:room-settle var(--room-feedback) var(--room-ease); }
+
   .web-room:not(.reduce-motion) :is(.dq,.saved-copies) progress::-webkit-progress-value { transition:width var(--room-feedback) linear; }
   .web-room:not(.reduce-motion) .dq-group[open] > .dq-row { animation:room-arrive var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button,.yomi-select-trigger):focus-visible { outline-offset:3px; }
@@ -488,11 +516,11 @@
 .web-room :is(.yomi-settings-content,.yomi-book-dialog-body) summary { cursor:pointer; }
 @media (forced-colors:none) {
   .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox] {
-    appearance:none; display:grid; align-items:center; width:38px; height:24px; padding:3px; margin:0;
+    appearance:none; display:grid; place-items:center start; width:38px; height:24px; padding:3px; margin:0;
     background:var(--ink-800); border:1px solid var(--line-strong); border-radius:20px; cursor:pointer;
   }
   .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
-    content:""; width:16px; height:16px; background:var(--text-muted); border-radius:50%;
+    content:""; opacity:1; clip-path:none; width:16px; height:16px; background:var(--text-muted); border-radius:50%;
   }
   .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:checked { background:var(--action-bg); border-color:var(--room-accent); }
   .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:checked::before { translate:14px; background:var(--action-text); }
@@ -508,7 +536,6 @@
   .web-room:not(.reduce-motion) .yomi-setup-panel button { transition:background-color var(--room-feedback),border-color var(--room-feedback),color var(--room-feedback),scale var(--room-press) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-palette-selection { animation:room-settle var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-calendar-day[aria-pressed=true]:focus { animation:room-confirm var(--room-travel) var(--room-ease); }
-  .web-room:not(.reduce-motion) .yomi-preference-toggle > input[type=checkbox]:checked:focus { animation:none; }
 }
 
 /* Keep selected and focused states distinct with system colors. */
@@ -531,3 +558,55 @@
 
 .web-room .yomi-reader-panel :is(.text-slate-500,.text-slate-400) { color:var(--text-muted); }
 .web-room .yomi-reader-panel :is(.text-slate-300,.text-slate-200) { color:var(--text-strong); }
+
+/* Use native inputs for focus, grouping, arrow keys and form state. Leave
+   switches, chapter selectors and forced-color controls to their own renderers. */
+@media (forced-colors:none) {
+  /* Native input semantics stay intact. The two transparent inputs inside
+     custom labels already have a separate visual indicator. */
+  :where(.web-room) input:is([type=checkbox],[type=radio]):not(:where(.yomi-switch input,.yomi-chapter-check input)) {
+    appearance:none;
+    display:inline-grid;
+    place-items:center;
+    flex:none;
+    width:17px;
+    height:17px;
+    padding:0;
+    vertical-align:middle;
+    border:1px solid var(--text-muted);
+    border-radius:5px;
+    background:var(--ink-950);
+    color:var(--action-text);
+    cursor:pointer;
+  }
+  .web-room :is([type=checkbox],[type=radio])::before {
+    content:"";
+    width:11px;
+    height:11px;
+    background:currentColor;
+    clip-path:polygon(0 49%,14% 35%,40% 61%,86% 12%,100% 26%,40% 89%);
+    opacity:0;
+  }
+  .web-room input:is(:checked,[type=checkbox]:indeterminate) { background:var(--action-bg); border-color:var(--action-bg); }
+  .web-room input:is(:checked,[type=checkbox]:indeterminate)::before { opacity:1; }
+  .web-room [type=checkbox]:indeterminate::before { clip-path:inset(40% 5% round 1px); }
+  .web-room input[type=radio] { border-radius:50%; }
+  .web-room [type=radio]::before { clip-path:circle(36%); }
+  .web-room :is([type=checkbox],[type=radio]):enabled:hover { box-shadow:0 0 0 3px var(--room-wash); }
+  .web-room :is([type=checkbox],[type=radio]):disabled:not(:where(.yomi-switch *,.yomi-chapter-check *)) { opacity:.55; cursor:not-allowed; }
+  .web-room :is(.yomi-settings-content,.yomi-settings-tabs,.yomi-select-options,.yomi-toolbar-panel) {
+    scrollbar-color:color-mix(in srgb,var(--text-muted) 72%,var(--ink-900)) transparent;
+  }
+  .web-room :is(.yomi-field,.yomi-select-trigger):enabled:hover { border-color:var(--text-muted); }
+  .web-room :is(.yomi-field,.yomi-select-trigger):enabled:is(:focus-visible,[data-state=open]) {
+    border-color:var(--room-accent);
+  }
+  .web-room .yomi-field::placeholder { color:var(--text-muted); opacity:1; }
+}
+.web-room .yomi-select-trigger[data-state=open] .yomi-select-chevron { transform:rotate(180deg); }
+@media (prefers-reduced-motion:no-preference) {
+  .web-room:not(.reduce-motion) .yomi-select-chevron { transition:transform var(--room-feedback) var(--room-ease); }
+  .web-room:not(.reduce-motion) .yomi-tooltip > span { animation:room-tooltip 110ms ease-out; }
+  .web-room:not(.reduce-motion) input:is([type=checkbox],[type=radio]):not(.yomi-preference-toggle input,.yomi-switch input)::before { transition:opacity var(--room-press); }
+}
+@keyframes room-tooltip { from { opacity:0; } }

@@ -1335,7 +1335,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   return (
     <ReaderZoomContext.Provider value={zoom}>
     {showShortcuts && <ReaderShortcutHelp mode={readerMode} onClose={() => setShowShortcuts(false)} />}
-    <div className="min-h-screen yomi-reader-surface" data-reader-session style={{ "--reader-background": readerPreferences.background === "black" ? "#000" : readerPreferences.background === "paper" ? "#f4ecdc" : readerPreferences.background === "gray" ? "#303030" : "var(--ink-950)", "--reader-end-height": `max(320px, calc(100dvh - ${webtoon.headerInset}px - ${visibleFooterInset}px))` } as CSSProperties}
+    <div className="min-h-screen yomi-reader-surface" data-reader-session style={{ "--reader-background": readerPreferences.background === "black" ? "#000" : readerPreferences.background === "paper" ? "#f4ecdc" : readerPreferences.background === "gray" ? "#303030" : "var(--ink-950)", "--reader-end-height": `max(320px, calc(100dvh - ${webtoon.headerInset}px - ${visibleFooterInset}px))`, "--end-inset": visibleFooterInset + "px" } as CSSProperties}
       onClick={handlePageClick}
       onPointerDown={(event) => {
         clearTimeout(pointerClickTimer.current);

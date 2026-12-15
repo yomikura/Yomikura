@@ -300,7 +300,7 @@ export default function GlobalSearchPage() {
   });
 
   return (
-    <div className="search-results pb-24">
+    <div className="room-catalog search-results pb-24">
       {/* Top Sticky Header */}
       <div className="lg:sticky lg:top-0 z-20 border-b border-white/5 bg-ink-950/95 px-4 py-4 backdrop-blur-xl sm:px-6">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -463,7 +463,7 @@ export default function GlobalSearchPage() {
           </span>}
         </div>
         {!activeQuery && (
-          <div className="yomi-route-empty"><div><Search aria-hidden="true" /><h2>{t("search_sources_ready")}</h2><p lang="en">Search installed sources by title.</p></div></div>
+          <div className="yomi-route-empty"><div><Search aria-hidden="true" /><h2>{t("search_sources_ready")}</h2><p lang="en">Choose your sources, then search by title.</p></div></div>
         )}
 
         {activeQuery && canSearch && sourceList.isLoading && (

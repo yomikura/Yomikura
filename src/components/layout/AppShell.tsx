@@ -41,11 +41,13 @@ import { ExtensionUpdateNotice, ExtensionUpdatesBadge } from "../../features/ext
 
 // The setup screens share one lazy import. The native lifecycle owner stays mounted.
 const loadRoom = () => import("../onboarding/ReadingRoom");
-const PageMark = lazy(() => loadRoom().then(room => ({ default: room.PageMark })));
-const RoomChoices = lazy(() => loadRoom().then(room => ({ default: room.RoomChoices })));
-const DesktopChoices = lazy(() => loadRoom().then(room => ({ default: room.DesktopChoices })));
-const SetupSteps = lazy(() => loadRoom().then(room => ({ default: room.SetupSteps })));
-const RoomSummary = lazy(() => loadRoom().then(room => ({ default: room.RoomSummary })));
+type RoomPart = Exclude<keyof Awaited<ReturnType<typeof loadRoom>>, "detectHostedLibrary">;
+const roomPart = <K extends RoomPart>(name: K) => lazy(async () => ({ default: (await loadRoom())[name] }));
+const PageMark = roomPart("PageMark");
+const RoomChoices = roomPart("RoomChoices");
+const DesktopChoices = roomPart("DesktopChoices");
+const SetupSteps = roomPart("SetupSteps");
+const RoomSummary = roomPart("RoomSummary");
 const ReaderShortcutHelp = lazy(async () => ({ default: (await import("../../features/reader/ReaderShortcutHelp")).ReaderShortcutHelp }));
 const QuickOpen = lazy(() => import("../../app/QuickOpen"));
 const LibrarySignIn = lazy(() => import("../settings/DesktopSignIn"));
@@ -862,7 +864,10 @@ export function WelcomeOnboarding({
         <header>
           <div className="room-brand"><BrandLogo />Yomikura</div>
           {step !== "complete" && step !== "opening" && !showCompletion &&
-            <button type="button" aria-label="Try demo · Explore Demo Library" disabled={busy} onClick={() => setMockMode(true)}>
+            <button type="button" aria-label="Try demo · Explore Demo Library" disabled={busy} onClick={() => {
+              if (!inTauri && previewPaper) setThemeMode("light");
+              setMockMode(true);
+            }}>
               <BookOpen aria-hidden="true" />Try demo
             </button>}
         </header>

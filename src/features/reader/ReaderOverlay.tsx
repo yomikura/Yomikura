@@ -458,7 +458,7 @@ export function ReaderOverlay({
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => onJumpToPage(idx)}
+                    onClick={() => { onJumpToPage(idx); if (!isTauri()) closePanel(); }}
                     aria-label={t("reader_go_to_page", { page: idx + 1 })}
                     aria-current={isCurrent ? "page" : undefined}
                     className={`relative h-14 w-10 flex-shrink-0 overflow-hidden rounded border transition-[border-color,opacity] duration-150 ${

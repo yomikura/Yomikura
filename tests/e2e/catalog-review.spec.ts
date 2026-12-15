@@ -337,3 +337,21 @@ for(const enabled of [true,false]) {
     expect(new URL(page.url()).searchParams.get("page")).toBe("2");
   });
 }
+
+test("source default radios keep arrow keys, checked state and system colors", async ({ page }) => {
+  const { log } = await setup(page);
+  await button(page, "Default collection").click();
+  const radios = page.getByRole("dialog").getByRole("radio");
+  await expect(radios.first()).toBeChecked();
+  await radios.first().press("ArrowDown");
+  await expect(radios.nth(1)).toBeFocused();
+  await expect(radios.nth(1)).toBeChecked();
+  await expect(radios.first()).not.toBeChecked();
+  await expect(radios.first()).toHaveCSS("border-radius", "50%");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(radios.nth(1)).not.toHaveCSS("appearance", "none");
+  await radios.nth(1).press("ArrowUp");
+  await expect(radios.first()).toBeChecked();
+  await button(page, "Cancel").click();
+  expect(log.writes).toEqual([]);
+});

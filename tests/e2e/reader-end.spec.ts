@@ -277,3 +277,25 @@ test("Pause at the strip boundary survives another scroll event and resumes only
   await page.clock.runFor(1100);
   await expect(page).toHaveURL(/reader\/13$/);
 });
+
+for (const paged of [false, true]) {
+  test(`the ending stays compact and clear of the seek bar in ${paged ? "paged" : "long strip"} mode`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await fixture(page, { paged, lightPalette: "ember" });
+    const ending = page.getByRole("region", { name: "Chapter end", exact: true });
+    await expect(page.locator("[data-reader-page-previews]")).toHaveAttribute("aria-expanded", "false");
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: width === 1024 ? 768 : 640 });
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      await expect(ending).toBeInViewport({ ratio: 0.99 });
+      const bounds = await ending.boundingBox();
+      expect(bounds!.height).toBeLessThan(175);
+      expect(bounds!.width).toBeLessThanOrEqual(448);
+      const seek = page.locator(".yomi-reader-seek");
+      await expect(seek).toBeVisible();
+      expect(bounds!.y + bounds!.height).toBeLessThan((await seek.boundingBox())!.y);
+      await ending.getByRole("button", { name: "Check chapter list" }).click({ trial: true });
+      await ending.getByRole("link", { name: "View chapters" }).click({ trial: true });
+    }
+  });
+}

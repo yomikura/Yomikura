@@ -170,10 +170,10 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
       ))}
     </div>
   );
-  return <div className="min-h-screen bg-transparent pb-24">
+  return <div className="room-catalog min-h-screen bg-transparent pb-24">
     <div className="z-20 mb-6 border-b border-white/5 bg-ink-950/40 px-4 py-4 backdrop-blur-xl sm:px-6 lg:sticky lg:top-0">
       <div className="mx-auto flex max-w-7xl flex-col gap-4">
-        <div className={web ? "flex flex-wrap items-center gap-2" : "flex items-center justify-between gap-3"}><div className="flex min-w-0 items-center gap-3"><Link to="/browse" aria-label="Back to sources" className="rounded-full p-2 text-slate-300 hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></Link><h1 className={web ? "yomi-workspace-title truncate" : "truncate text-xl font-bold text-white"}>{sourceName}</h1></div>
+        <div className={web ? "flex flex-wrap items-center gap-2" : "flex items-center justify-between gap-3"}><div className="flex min-w-0 items-center gap-3"><Link to="/browse" aria-label="Back to sources" className={web ? "yomi-utility-button" : "rounded-full p-2 text-slate-300 hover:bg-white/10"}><ArrowLeft className="h-5 w-5" /></Link><h1 className={web ? "yomi-workspace-title truncate" : "truncate text-xl font-bold text-white"}>{sourceName}</h1></div>
           {web && sourceActions}
           {(query.trim() || hasEnvelope) && (libraryKey
             ? <button type="button" disabled={isPinned || !ready} onClick={() => void pin()} className="yomi-button yomi-button-secondary shrink-0"><Pin />{isPinned ? "Pinned" : "Pin Search"}</button>

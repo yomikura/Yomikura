@@ -251,7 +251,7 @@ export default function ExtensionsPage() {
   }, [extensions, searchInput, showNsfw, langFilter, view]);
 
   return (
-    <div className="min-h-screen bg-transparent pb-24">
+    <div className="room-catalog min-h-screen bg-transparent pb-24">
       {/* Header */}
       <div className="lg:sticky lg:top-0 z-20 border-b border-white/5 bg-ink-950/95 px-4 py-4 backdrop-blur-xl sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-col gap-4">

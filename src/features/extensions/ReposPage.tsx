@@ -131,7 +131,7 @@ export default function ReposPage() {
     } finally { setRestoring(false); }
   };
 
-  return <div className="min-h-screen bg-transparent pb-24">
+  return <div className="room-catalog min-h-screen bg-transparent pb-24">
     <div className="lg:sticky lg:top-0 z-20 border-b border-white/5 bg-ink-950/95 px-4 py-4 backdrop-blur-xl sm:px-6"><div className="mx-auto flex max-w-3xl items-center gap-3"><Link to="/extensions" className="yomi-utility-button" aria-label={t("back_to_extensions")}><ArrowLeft /></Link><div><span className="yomi-eyebrow">{t("extensions")}</span><h1 className="yomi-workspace-title mt-1">{t("extension_stores")}</h1></div></div></div>
     <div className="mx-auto max-w-3xl space-y-8 p-6 sm:p-10">
       {invitation && <section className="yomi-content-surface space-y-2 p-4" aria-labelledby="store-invitation-title">

@@ -254,3 +254,26 @@ test("shuffled books retain their order after filtering and returning from a tit
   await expect(links).toHaveCount(4);
   expect(await order()).toEqual(initial);
 });
+
+test("a partially selected collection has a distinct dash and stays reversible by keyboard", async ({ page }) => {
+  const { mangas, collectionWrites } = await fixture(page);
+  mangas[0].categories.nodes.push({ id: 2 });
+  await page.reload();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Library actions").click();
+  await button("Select books").click();
+  await button("Device only").click();
+  await button("No downloads").click();
+  await button("Categories").click();
+  const box = page.getByRole("checkbox", { name: "Weekend shelf", exact: true });
+  await expect(box).toHaveJSProperty("indeterminate", true);
+  await expect(box).toHaveCSS("appearance", "none");
+  const mark = () => box.evaluate(el => getComputedStyle(el, "::before").clipPath);
+  expect(await mark()).toMatch(/^inset/);
+  await box.press("Space");
+  await expect(box).toBeChecked();
+  expect(await mark()).toMatch(/^polygon/);
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Escape");
+  expect(collectionWrites).toEqual([]);
+});
