@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdir } from "node:fs/promises";
+import { PALETTES, rgb } from "../../src/theme/palettes";
 
 const evidence = ".cache/sidebar-atmosphere-2026-10-25/screens";
 async function demo(page: Page, palette = "ember", mode = "dark") {
@@ -121,4 +122,80 @@ for (const mode of ["dark", "light"]) test(`first launch has a coherent ${mode} 
   await noSeriousViolations(page);
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: `${evidence}/welcome-${mode}.png` });
+});
+
+for (const { id, light } of PALETTES) {
+  test(`light ${id} keeps illustrated banners on a matching paper background`, async ({ page }) => {
+    const ink = `rgb(${rgb(light.strong)})`;
+    const accent = `rgb(${rgb(light.accent)})`;
+    const paper = rgb(light.surface);
+    const expectPaper = async (selector: string, pseudo?: string) => {
+      const element = page.locator(selector);
+      await expect(element).toBeVisible();
+      await expect.poll(() => element.evaluate((node, part) => getComputedStyle(node, part).backgroundImage, pseudo)).toContain(paper);
+    };
+    await demo(page, id, "light");
+    await expect(page.locator(".yomi-continue-card")).toHaveCSS("background-color", `rgb(${paper})`);
+    await expect(page.locator(".yomi-continue-copy h2")).toHaveCSS("color", accent);
+    await expect(page.locator(".yomi-continue-copy a")).toHaveCSS("color", ink);
+
+    await page.goto("/manga/10001");
+    await expectPaper(".folio-banner", "::before");
+    await expect(page.locator("#book-title button")).toHaveCSS("color", ink);
+    await expect(page.locator(".yomi-book-identity span").filter({ hasText: /completed/i })).toHaveCSS("color", ink);
+
+    await page.goto("/browse/sources");
+    await expectPaper(".bookstreet");
+    await expect(page.locator(".bookstreet h2")).toHaveCSS("color", ink);
+    await expect(page.locator(".bookstreet em")).toHaveCSS("color", accent);
+    await expect(page.locator(".bookstreet input")).toHaveCSS("color", ink);
+
+    await page.goto("/downloads");
+    await page.getByRole("button", { name: /^On server/ }).click();
+    await expectPaper(".dq-scene");
+    await expect(page.locator(".dq-scene h2")).toHaveCSS("color", ink);
+    await expect(page.locator(".dq-scene em")).toHaveCSS("color", accent);
+
+    for (const route of ["updates", "history"]) {
+      await page.goto("/" + route);
+      await expectPaper(".journal-art", "::before");
+      await expect(page.locator(".journal-art strong")).toHaveCSS("color", ink);
+      await expect(page.locator(".journal-art em")).toHaveCSS("color", accent);
+    }
+    await page.goto("/settings/appearance");
+    await expect(page.locator(".prefs-scene")).toHaveCSS("background-color", `rgb(${rgb(light.elevated)})`);
+    await expect(page.locator(".prefs-scene h2")).toHaveCSS("color", ink);
+  });
+}
+
+test("Discover switches its ink and artwork together when System changes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await demo(page, "ember", "system");
+  await page.goto("/browse/sources");
+  const title = page.locator(".bookstreet h2");
+  const banner = page.locator(".bookstreet");
+  await expect(title).toHaveCSS("color", "rgb(255, 241, 222)");
+  const night = await banner.evaluate(node => getComputedStyle(node).backgroundImage);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(title).toHaveCSS("color", `rgb(${rgb(PALETTES[0].light.strong)})`);
+  await expect(banner).not.toHaveCSS("background-image", night);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(title).toHaveCSS("color", "rgb(255, 241, 222)");
+  await expect(banner).toHaveCSS("background-image", night);
+});
+
+test("artwork respects dark controls and forced colors", async ({ page }) => {
+  await demo(page);
+  await page.goto("/manga/10002");
+  for (const button of [page.locator(".yomi-book-back"), page.locator(".yomi-book-actions button").first()]) {
+    await button.hover();
+    await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
+  }
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator(".folio-art")).toHaveCSS("visibility", "hidden");
+  await expect(page.locator(".yomi-manga-cover")).toBeVisible();
+  await page.goto("/browse/sources");
+  await expect(page.locator(".bookstreet")).toHaveCSS("background-image", "none");
+  await expect(page.getByRole("searchbox", { name: "Search titles" })).toBeVisible();
 });

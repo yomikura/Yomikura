@@ -4,7 +4,7 @@ import { Link2Off, Loader2, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { editTrackerRecord, synchronizeLinkedTrackersNow, trackerExternalUrl, trackingErrorMessage, unlinkTrackerRecord, type BoundTrackerRecord } from "../../api/suwayomi/trackingActions";
-import { useSettingsStore } from "../../stores/useSettingsStore";
+import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import {useDesktopAuthRevision} from "../../api/suwayomi/desktopAuth";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -24,6 +24,7 @@ function BookTrackers({ backend, mangaId, mangaTitle }: { backend: ProgressBacke
   const client = useQueryClient();
   const { notify } = useFeedback();
   const [editing, setEditing] = useState<BoundTrackerRecord>();
+  const searchTrigger = useRef<HTMLButtonElement>();
   const [searchingTracker, setSearchingTracker] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -53,12 +54,23 @@ function BookTrackers({ backend, mangaId, mangaTitle }: { backend: ProgressBacke
     {errorMsg && <p role="alert" className="text-xs text-red-300">{errorMsg}</p>}
     <div className="yomi-book-tracker-cards">{trackers.map((tracker) => {
       const record = records.find((item) => item.trackerId === tracker.id);
+      const searching = searchingTracker === tracker.id;
       const loggedIn = tracker.isLoggedIn && !tracker.isTokenExpired;
       const remoteUrl = trackerExternalUrl(record?.remoteUrl, backend.serverBaseUrl);
       return <section key={tracker.id} aria-label={tracker.name} className="yomi-book-tracker-card" data-linked={!!record || undefined}>
         <div className="yomi-book-tracker-heading"><h4>{tracker.name}</h4>
           {!loggedIn ? <Link to="/settings/advanced#tracker-accounts" className="text-xs text-yomi-jade underline">{tracker.isTokenExpired ? "Sign in again" : "Tracker settings"}</Link>
-            : record ? <span className="rounded bg-yomi-jade/10 px-2 py-0.5 text-xs font-semibold text-yomi-jade">Linked</span> : <button type="button" aria-label={`Link ${tracker.name}`} disabled={busy} onClick={() => { setSearchingTracker(tracker.id); setEditing(undefined); setErrorMsg(""); }} className="yomi-button yomi-button-primary">Link Track</button>}
+            : record ? <span className="rounded bg-yomi-jade/10 px-2 py-0.5 text-xs font-semibold text-yomi-jade">Linked</span> : (
+              <button type="button" aria-label={`Link ${tracker.name}`} disabled={busy}
+                hidden={searching && !isTauri()} onClick={event => {
+                  searchTrigger.current = event.currentTarget;
+                  setSearchingTracker(tracker.id);
+                  setEditing(undefined);
+                  setErrorMsg("");
+                }} className={isTauri() ? "yomi-button yomi-button-primary" : "yomi-button yomi-button-secondary"}>
+                {isTauri() ? "Link Track" : "Link"}
+              </button>
+            )}
         </div>
         {record && <div className="mt-4 space-y-3 border-t border-white/5 pt-3">
           {editing?.id === record.id ? <TrackerEditForm key={editing.id} record={editing} tracker={tracker} busy={busy} onCancel={() => setEditing(undefined)} onSave={(patch) => void run(() => editTrackerRecord(backend, mangaId, editing, patch), () => setEditing(undefined))} /> : <>
@@ -66,7 +78,11 @@ function BookTrackers({ backend, mangaId, mangaTitle }: { backend: ProgressBacke
             <div className="flex gap-2"><button type="button" disabled={busy || !loggedIn} onClick={() => { setEditing(record); setSearchingTracker(undefined); setErrorMsg(""); }} className="yomi-button yomi-button-secondary">Edit</button><button type="button" aria-label={`Unlink ${tracker.name}`} disabled={busy} onClick={() => void run(() => unlinkTrackerRecord(backend, mangaId, record), () => { setEditing(undefined);  })} className="yomi-icon-button danger"><Link2Off className="h-4 w-4" /></button></div>
           </>}
         </div>}
-        {!record && loggedIn && searchingTracker === tracker.id && <TrackerWorkSearch key={`${backend.key}:${mangaId}:${tracker.id}`} backend={backend} mangaId={mangaId} mangaTitle={mangaTitle} trackerId={tracker.id} supportsPrivate={tracker.supportsPrivateTracking} onClose={() => setSearchingTracker(undefined)} onLinked={() => { setSearchingTracker(undefined); setErrorMsg(""); void refresh();  }} />}
+        {!record && loggedIn && searching && <TrackerWorkSearch key={`${backend.key}:${mangaId}:${tracker.id}`} backend={backend} mangaId={mangaId} mangaTitle={mangaTitle} trackerId={tracker.id} supportsPrivate={tracker.supportsPrivateTracking} onClose={() => {
+          const trigger = searchTrigger.current;
+          setSearchingTracker(undefined);
+          if (!isTauri()) requestAnimationFrame(() => trigger?.isConnected && trigger.focus({ preventScroll: true }));
+        }} onLinked={() => { setSearchingTracker(undefined); setErrorMsg(""); void refresh();  }} />}
       </section>;
     })}</div>
     {!trackers.length && <p className="py-4 text-center text-sm text-slate-400">No trackers are available on this server.</p>}

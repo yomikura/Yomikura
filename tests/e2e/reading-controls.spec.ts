@@ -186,7 +186,10 @@ for (const mode of ["dark", "light"]) {
     await open.click();
     await page.setViewportSize({ width: 360, height: 740 });
     await page.getByRole("combobox", { name: "Language", exact: true }).click();
-    const rect = await page.getByRole("listbox").boundingBox();
+    const menu = page.getByRole("listbox", { name: "Language", exact: true });
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    const rect = await menu.boundingBox();
     expect(rect!.x).toBeGreaterThanOrEqual(0);
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(360);
   });

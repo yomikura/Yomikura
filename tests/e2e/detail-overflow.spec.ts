@@ -1,5 +1,6 @@
 import { chooseOption } from "./fixtures/themedSelect";
 import { expect, test, type Page } from "@playwright/test";
+import { paletteFor, rgb } from "../../src/theme/palettes";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 
 const title = `${"The Extraordinary Adventures of a Reader in Another World ".repeat(5)}WithAnUnexpectedlyLongUnbrokenSubtitleThatStillNeedsToFitInsideTheWindow`;
@@ -142,11 +143,14 @@ test("Book Details pins the overview and chapter toolbar after the banner and re
   expect(actionsRect!.x + actionsRect!.width).toBeCloseTo(chaptersRect!.x + chaptersRect!.width, 0);
   const buttons = actions.getByRole("button");
   await expect(buttons).toHaveCount(4);
-  const restingFill = await buttons.first().evaluate(element => getComputedStyle(element).backgroundColor);
+  // In light mode the controls stay on paper, even over a dark cover.
+  const light = paletteFor("moonstone").light;
+  const restingFill = `rgb(${rgb(light.canvas)})`;
   for (const control of [back, ...await buttons.all()]) {
     await expect(control).toHaveCSS("background-color", restingFill);
     await control.hover();
-    await expect(control).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(control).toHaveCSS("background-color", `rgb(${rgb(light.elevated)})`);
+    await expect(control).toHaveCSS("color", `rgb(${rgb(light.strong)})`);
   }
   await page.mouse.move(0, 0);
   for (const button of await buttons.all()) {

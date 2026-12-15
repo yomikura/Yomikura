@@ -1,5 +1,5 @@
 .dq{--ember:rgb(var(--yomi-signature));color:var(--text-strong)}
-.dq-scene{background:linear-gradient(90deg,#1c1818 5%,#201a1adb 36%,transparent 82%),url(./dusk.svg) right center/cover no-repeat,#211b1a;color:#fff2df;padding:23px 30px;border-radius:18px;margin-top:18px;overflow:hidden}
+.dq-scene{background:var(--room-day,linear-gradient(90deg,#1c1818 5%,#201a1adb 36%,transparent 82%)),url(./dusk.svg) right center/cover no-repeat,#211b1a;color:#fff2df;padding:23px 30px;border-radius:18px;margin-top:18px;overflow:hidden}
 .dq-scene span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#ffc09c;font-weight:700}
 .dq-scene h2{font:560 37px/1.2 var(--font-display);letter-spacing:-.04em;margin:5px 0}
 .dq-scene em{color:#ffbd97}

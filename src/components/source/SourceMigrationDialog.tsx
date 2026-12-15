@@ -151,7 +151,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, mangaId, mangaT
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
       }}>
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/5 pb-4">
-        <div><h2 id={titleId} className="text-base font-bold text-white">Source migration</h2><p id={detailId} className="mt-1 text-xs text-slate-400">{mangaTitle} · {sourceName}</p></div>
+        <div><h2 id={titleId} className="text-base font-bold text-white room-migration-title">Source migration</h2><p id={detailId} className="mt-1 text-xs text-slate-400">{mangaTitle} · {sourceName}</p></div>
         <button type="button" aria-label="Close source migration" disabled={busy} onClick={close} className="yomi-icon-button"><X className="h-5 w-5" /></button>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-4 pr-1">

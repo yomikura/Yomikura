@@ -31,7 +31,6 @@
 .yomi-shelf-controls .yomi-shelf-sort-select {font-size:13px}
 .yomi-shelf-controls .yomi-toolbar-button:hover,.yomi-shelf-controls .scope-refresh:hover {background:var(--ink-800);color:rgb(var(--yomi-signature))}
 .yomi-shelf-controls .scope-refresh {margin-inline:4px}
-.yomi-shelf-controls .yomi-toolbar-caret {display:none}
 .collection-shade {position:fixed;inset:0;display:grid;place-items:center;z-index:120;background:#100e0a80;backdrop-filter:blur(7px);padding:14px}
 .collection-menu {background:var(--ink-900);border:1px solid var(--line-strong);width:min(412px,100%);min-width:0;border-radius:22px;padding:22px;box-shadow:0 18px 70px #0005;display:flex;flex-direction:column;max-height:85dvh;color:var(--text)}
 .collection-menu header {justify-content:space-between;margin-bottom:14px}

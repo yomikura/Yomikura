@@ -4,9 +4,9 @@ import { X } from "lucide-react";
 import { createGraphqlClient } from "../../api/graphql/client";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { isMetadataSnapshot } from "../../api/suwayomi/libraryMetadata";
-import { addLibraryEntry, assertLibraryEntryBackend, duplicateFingerprint, libraryInventoryKey, loadLibraryInventory, possibleLibraryDuplicates } from "../../components/library/libraryEntry";
+import { addLibraryEntry, assertLibraryEntryBackend, duplicateFingerprint, libraryInventoryKey, loadLibraryInventory, normalizedLibraryTitle, possibleLibraryDuplicates } from "../../components/library/libraryEntry";
 import { useModalFocus } from "../../hooks/useModalFocus";
-import { useSettingsStore } from "../../stores/useSettingsStore";
+import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { verifySavedSearchLibrary } from "./savedSourceSearch";
 import { collectionKey, sourceScope, suggestedCategories } from "./sourcePolicy";
 
@@ -65,6 +65,13 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
   const inventory = review.data?.inventory ?? [];
   const existing = new Set(inventory.map(b => b.id));
   const candidates = books.filter(b => !existing.has(b.id));
+  // Give identical editions stable labels before selection. Only the existing
+  // conflict review decides whether separate approval is required.
+  const editionCounts = new Map<string, number>();
+  if (!isTauri()) for (const book of candidates) {
+    const title = normalizedLibraryTitle(book.title);
+    editionCounts.set(title, (editionCounts.get(title) ?? 0) + 1);
+  }
   const chosen = candidates.filter(b => selected.includes(b.id));
   const suggestion = suggestedCategories(choices, preference);
   const ids = draft === null ? undefined : draft ?? (defaults && !preference ? undefined : suggestion);
@@ -180,17 +187,18 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
             </fieldset>
           </> : <>
             <fieldset className="collection-picker" disabled={busy}><legend>New books on this page</legend>
-              {candidates.length > 0 ? <button className="yomi-text-link" onClick={() => {
+              {candidates.length > 0 ? <button className={isTauri() ? "yomi-text-link" : "yomi-text-link justify-self-start py-2"} onClick={() => {
                 setSelected(chosen.length === candidates.length ? [] : candidates.map(b => b.id)); setApproved({});
               }}>{chosen.length === candidates.length ? "Deselect all" : "Select all visible"}</button> : <p>All these books are already in your library.</p>}
               {candidates.map(book => {
                 const checked = selected.includes(book.id);
                 const duplicates = checked ? conflicts(book, chosen, inventory) : [];
+                const showId = duplicates.length > 0 || (editionCounts.get(normalizedLibraryTitle(book.title)) ?? 0) > 1;
                 return <div key={book.id}>
                   <label><input type="checkbox" checked={checked} onChange={() => {
                     setSelected(checked ? selected.filter(id => id !== book.id) : [...selected, book.id]);
                     setApproved({});
-                  }} />{book.title}{duplicates.length ? " (#" + book.id + ")" : ""}</label>
+                  }} />{book.title}{showId ? " (#" + book.id + ")" : ""}</label>
                   {!!duplicates.length && <div className="ml-5 border-l border-white/20 py-2 pl-3">
                     <p>Possible duplicates · {duplicates.map(b => b.title + " · " + (b.source?.name ?? (String(b.sourceId) === sourceId ? sourceName : "Source " + b.sourceId)) + " (#" + b.id + ")").join(", ")}</p>
                     <label><input type="checkbox" checked={approvedFor(book, inventory)}

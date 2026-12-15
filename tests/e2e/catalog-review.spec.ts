@@ -107,8 +107,19 @@ test("stale category identity cannot silently select a replacement with the same
 
 test("duplicate approvals are per edition and category failure is never counted as success",async ({page})=>{
   const {log,books}=await setup(page);
+  const order = page.getByRole("group", {name:"Catalog order"});
+  await expect(order.getByRole("button", {name:"Popular"})).toHaveAttribute("aria-pressed","true");
+  await expect(order.getByRole("button", {name:"Latest"})).toBeVisible();
   log.fail=4;
   await button(page,"Add books").click();
+  const editions = page.getByRole("dialog").getByRole("checkbox", {name:/^Moonlit/});
+  await expect(editions).toHaveCount(2);
+  await expect(editions.nth(0)).toHaveAccessibleName("Moonlit (#2)");
+  await expect(editions.nth(1)).toHaveAccessibleName("Moonlit (#3)");
+  await editions.nth(1).check();
+  await expect(editions.nth(0)).not.toBeChecked();
+  await expect(editions.nth(1)).toHaveAccessibleName("Moonlit (#3)");
+  expect(log.writes).toEqual([]);
   await button(page,"Select all visible").click();
   await expect(page.getByRole("dialog").getByText("Summer Rain")).toHaveCount(0);
   const save=button(page,"Add to library (4)");

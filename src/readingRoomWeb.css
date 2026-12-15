@@ -32,6 +32,70 @@
   .web-room .yomi-sidebar .yomi-sidebar-scene { height: 58px; }
 }
 
+/* The text and its backing change together. Keep the original art visible
+   beyond the copy, including when a cover is very dark or still loading. */
+.web-room.light-theme {
+  --room-day: linear-gradient(90deg, var(--ink-900), rgba(var(--surface-rgb),.94) 33%, rgba(var(--surface-rgb),.88) max(48%,360px), transparent 96%);
+}
+.web-room.light-theme :is(.bookstreet,.journal-art,.dq-scene,.folio-banner,.yomi-continue-card) {
+  color: var(--text-strong);
+  text-shadow: none;
+}
+.web-room.light-theme :is(.journal-art,.dq-scene,.bookstreet) { box-shadow: inset 0 0 0 1px var(--line); }
+.web-room.light-theme :is(.journal-art,.dq-scene,.bookstreet) em,
+.web-room.light-theme :is(.journal-art,.dq-scene) > span,
+.web-room.light-theme :is(.folio-credit,.folio-title-toggle,.prefs-scene .prefs-caption,.discover-scope > svg,.discover-scope .yomi-select-chevron) {
+  color: var(--room-accent);
+}
+.web-room.light-theme :is(.journal-art p,.bookstreet h2,.yomi-continue-copy,.yomi-continue-actions a) { text-shadow:none; }
+.web-room.light-theme .journal-art::before { background:var(--room-day); }
+.web-room.light-theme .bookstreet > div:first-of-type,
+.web-room.light-theme .discover-scope .yomi-select-trigger,
+.web-room.light-theme .yomi-continue-card button,
+.web-room.light-theme :is(.folio-banner,.yomi-continue-card) .room-availability,
+.web-room.light-theme .folio-banner :is(.yomi-icon-button,.yomi-button-secondary) {
+  background:var(--ink-950);
+  color:var(--text-strong);
+  border-color:var(--line-strong);
+}
+.web-room.light-theme .bookstreet > div:first-of-type:focus-within { border-color:var(--room-accent); }
+.web-room.light-theme .bookstreet input::placeholder { color:var(--text-muted); }
+.web-room.light-theme .discover-scope .yomi-select-trigger:is([data-state=open],:focus-visible) {
+  border-color:var(--room-accent);
+  outline-color:var(--room-accent);
+}
+.web-room.light-theme :is(.yomi-continue-card,.folio-banner) { background:var(--ink-900); }
+.web-room.light-theme .yomi-backdrop { mask-image:linear-gradient(90deg,transparent,#0002 42%,#000d 91%); }
+.web-room.light-theme :is(.yomi-continue-actions a+a,.folio-position,.prefs-scene p) { color:var(--text-strong); }
+.web-room.light-theme .yomi-continue-copy h2 { color:var(--room-accent)!important; }
+.web-room.light-theme .yomi-continue-copy .yomi-progress-line { background:var(--line-strong); }
+.web-room.light-theme .yomi-continue-copy .yomi-progress-line span { background:var(--room-accent); }
+.web-room.light-theme .folio-banner::before {
+  background:linear-gradient(90deg,var(--ink-900),rgba(var(--surface-rgb),.94) 40%,rgba(var(--surface-rgb),.89) 68%,rgba(var(--surface-rgb),.29)),
+    linear-gradient(0deg,var(--ink-950),transparent 45%,rgba(var(--surface-rgb),.38));
+}
+.web-room.light-theme .folio-banner .yomi-book-identity :is(#book-title,span,a) {
+  color:var(--text-strong)!important;
+  text-shadow:none;
+}
+.web-room.light-theme .prefs-scene { background:var(--ink-850)!important; }
+.web-room.light-theme .prefs-scene h2 { color:var(--text-strong)!important; }
+.web-room.light-theme .prefs-scene img { mask-image:linear-gradient(90deg,transparent,#0001 max(22%,112px),black 72%); }
+@media(min-width:761px) {
+  .web-room.light-theme .folio-banner .yomi-book-identity { max-width:min(760px,77%); }
+}
+@media(max-width:760px) {
+  .web-room.light-theme { --room-day:linear-gradient(90deg,var(--ink-900),rgba(var(--surface-rgb),.9) 65%,rgba(var(--surface-rgb),.49)); }
+  .web-room.light-theme .bookstreet::before { background:transparent; }
+  .web-room.light-theme .folio-banner::before { background:rgba(var(--surface-rgb),.94); }
+}
+@media(hover:hover) {
+  .web-room.light-theme :is(.folio-banner,.yomi-continue-card,.discover-scope) :is(.yomi-icon-button,.yomi-button-secondary,.yomi-select-trigger,button[aria-expanded],.room-availability):hover:not(:disabled) {
+    background:var(--ink-850);
+    color:var(--text-strong);
+  }
+}
+
 /* Availability follows the selected edition. */
 .room-availability, .web-room .yomi-continue-card .room-availability {
   position: static;
@@ -433,6 +497,9 @@
 
 /* Keep selected and focused states distinct with system colors. */
 @media (forced-colors:active) {
+  /* An image can survive forced colors after its gradient has disappeared. */
+  .web-room :is(.bookstreet,.journal-art,.dq-scene) { background-image:none!important; }
+  .web-room :is(.folio-art,.prefs-scene img) { visibility:hidden; }
   .web-room :is([aria-current=page],[aria-pressed=true],[role=switch][aria-checked=true]) {
     outline:2px solid Highlight;
     outline-offset:-3px;

@@ -22,6 +22,34 @@ test("linking searches one provider and binds the chosen work with its remote ID
   await page.screenshot({ path: info.outputPath("tracker-binding-verified.png") });
 });
 
+test("tracker search dismisses one layer and clears the prior confirmation on a query change", async ({page}) => {
+  const state = trackerFixture();
+  await installTrackerFixture(page, [state]);
+  await page.goto("/manga/42");
+  await page.getByRole("button", { name:"Book tracking" }).click();
+  const provider = page.getByRole("region", {name:"First tracker"});
+  const link = provider.getByRole("button", { name:"Link First tracker" });
+  const query = provider.getByRole("textbox", {name:"Search tracker works"});
+  await link.click();
+  await expect(query).toBeFocused();
+  await expect(link).toHaveCount(0);
+  await query.fill("Exact work");
+  await query.press("Enter");
+  await provider.getByRole("button", {name:/^Chosen work/}).click();
+  const confirm = provider.getByRole("button", {name:"Link selected work"});
+  await expect(confirm).toBeEnabled();
+  await query.fill("Other title");
+  await expect(confirm).toHaveCount(0);
+  await expect(provider.getByRole("button", {name:/^Chosen work/})).toHaveCount(0);
+  await query.press("Escape");
+  await expect(link).toBeFocused();
+  await link.press("Enter");
+  await provider.getByRole("button", {name:"Cancel"}).click();
+  await expect(link).toBeFocused();
+  expect(state.searches).toHaveLength(1);
+  expect(state.bindings).toEqual([]);
+});
+
 test("manual tracker editing preserves zero and fractions and unlinking retains the remote entry", async ({ page }) => {
   const state = trackerFixture({ linked: true }); await installTrackerFixture(page, [state]); await page.goto("/manga/42");
   await page.getByRole("button", { name: "Book tracking", exact: true }).click();

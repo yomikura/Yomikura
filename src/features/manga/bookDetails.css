@@ -392,3 +392,22 @@ html.reduce-motion .folio-anchor{transition:none!important;transform:none}
 .release-order div { display:flex; flex-wrap:wrap; gap:6px; max-height:116px; overflow:auto }
 .release-order button { border:1px solid var(--line-strong); border-radius:10px; padding:7px 11px }
 .release-order button[aria-pressed=true] { border-color:currentColor; color:rgb(var(--yomi-signature)); background:rgba(var(--yomi-signature),.1) }
+
+/* The expanded tracker is a single task. Keep the other providers easy to find. */
+.web-room .yomi-book-tracker-heading h4::before { content:none; }
+.web-room .yomi-book-tracker-heading button[hidden] { display:none; }
+.web-room .yomi-book-tracker-cards:has(form) { grid-template-columns: minmax(0,1fr); }
+.web-room .yomi-book-tracker-card :is(.text-slate-300,.text-slate-400) { color:var(--text); }
+.web-room .yomi-book-tracker-card :is(button,span,strong) { overflow-wrap:anywhere; }
+.web-room .yomi-book-dialog-actions .yomi-icon-button { order:1; }
+.web-room .room-migration-title { font:620 23px/1.2 var(--font-display); letter-spacing:-.025em; }
+.web-room .yomi-book-tracker-card input:focus-visible { outline-offset:2px; }
+.web-room .yomi-book-tracker-card [aria-pressed=true] { border-color:var(--room-accent); }
+@media (prefers-reduced-motion:no-preference) {
+  .web-room:not(.reduce-motion) .yomi-book-tracker-card [aria-pressed] {
+    transition:background-color var(--room-feedback), border-color var(--room-feedback);
+  }
+  .web-room:not(.reduce-motion) .yomi-book-tracker-card form {
+    animation:room-arrive var(--room-feedback) var(--room-ease);
+  }
+}

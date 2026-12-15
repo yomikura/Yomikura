@@ -14,7 +14,7 @@ import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { classifySourceProblem } from "../../api/suwayomi/errors";
 import { SourceRecoveryPanel } from "../../components/source/SourceRecoveryPanel";
 import { useFeedback } from "../../components/ui/FeedbackProvider";
-import { useSettingsStore } from "../../stores/useSettingsStore";
+import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { activeCatalogFilterCount, buildCatalogFilterModel, CatalogFilterError, catalogFilterChanges, normalizeCatalogFilters, restoreCatalogFilters, serializeCatalogFilters, type FilterValues } from "./catalogFilters";
 import { CatalogFilterForm } from "./CatalogFilterForm";
 import { buildSourceBrowsePath, readSourceBrowseQuery } from "./sourceBrowseRoute";
@@ -38,6 +38,7 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
   const [params, setParams] = useSearchParams(); const navigate = useNavigate();
   const query = readSourceBrowseQuery(params); const rawFilters = params.get("filters");
   const { savedSearches, addSavedSearch, experience, updateExperience, recordSourceVisit, activeProfileId, showNsfw, connectionStatus } = useSettingsStore();
+  const secondary = "yomi-button yomi-button-secondary";
   const connected = backend.isDemo || connectionStatus === "connected";
   const libraryKey = savedSearchLibraryKey(backend);
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
@@ -147,10 +148,33 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
     if (pageNumber > 1) next.set("page", String(pageNumber)); else next.delete("page");
     setParams(next);
   };
+  const web = !isTauri();
+  const sourceActions = <>
+          {!!alternatives.length && <ThemedSelect aria-label="Switch source" className="yomi-field max-w-48" value={sourceId}
+            onValueChange={id => { if (id !== sourceId) navigate("/browse/" + encodeURIComponent(id)); }}>
+            <option value={sourceId}>Switch source</option>
+            {alternatives.map(s => <option key={String(s.id)} value={String(s.id)}>{s.name} · {s.lang === "localsourcelang" ? "Local" : s.lang.toUpperCase()}</option>)}
+          </ThemedSelect>}
+          {source?.lang === "localsourcelang" && <SettingsLink className={secondary} to="/settings/advanced">{t("import_options")}</SettingsLink>}
+          <PullRefresh label="Reload this catalog" button scope={scope + page}
+            blocked={!ready || catalog.isFetching || editor ? "Catalog refresh unavailable." : undefined}
+            action={async () => { await catalog.refetch({ throwOnError: true }); notify("Catalog refreshed.", "success"); }} />
+  </>;
+  const listings = source?.supportsLatest && !query.trim() && !hasEnvelope && (
+    <div role="group" aria-label="Catalog order" className={web ? "yomi-toolbar-segment min-w-40" : "contents"}>
+      {(["popular", "latest"] as const).map(item => (
+        <button type="button" key={item} onClick={() => setListing(item)} aria-pressed={listing === item}
+          className={web ? undefined : listing === item ? "yomi-button yomi-button-primary" : secondary}>
+          {item === "popular" ? "Popular" : "Latest"}
+        </button>
+      ))}
+    </div>
+  );
   return <div className="min-h-screen bg-transparent pb-24">
     <div className="z-20 mb-6 border-b border-white/5 bg-ink-950/40 px-4 py-4 backdrop-blur-xl sm:px-6 lg:sticky lg:top-0">
       <div className="mx-auto flex max-w-7xl flex-col gap-4">
-        <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Link to="/browse" aria-label="Back to sources" className="rounded-full p-2 text-slate-300 hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></Link><h1 className="truncate text-xl font-bold text-white">{sourceName}</h1></div>
+        <div className={web ? "flex flex-wrap items-center gap-2" : "flex items-center justify-between gap-3"}><div className="flex min-w-0 items-center gap-3"><Link to="/browse" aria-label="Back to sources" className="rounded-full p-2 text-slate-300 hover:bg-white/10"><ArrowLeft className="h-5 w-5" /></Link><h1 className={web ? "yomi-workspace-title truncate" : "truncate text-xl font-bold text-white"}>{sourceName}</h1></div>
+          {web && sourceActions}
           {(query.trim() || hasEnvelope) && (libraryKey
             ? <button type="button" disabled={isPinned || !ready} onClick={() => void pin()} className="yomi-button yomi-button-secondary shrink-0"><Pin />{isPinned ? "Pinned" : "Pin Search"}</button>
             : <SettingsLink to="/settings/connection" className="yomi-text-link shrink-0 text-sm">Connect to pin searches</SettingsLink>)}
@@ -160,26 +184,18 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
           const nextFilters = hasEnvelope ? restored.serialized : undefined;
           if (page === 1 && input === query && nextFilters === (rawFilters ?? undefined) && ready) void catalog.refetch();
           navigate(buildSourceBrowsePath(sourceId, input, nextFilters));
-        }}><label className="relative min-w-0 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input aria-label="Search manga in source" placeholder="Search manga in source..." className="yomi-field w-full !pl-10" value={input} onChange={(event) => setInput(event.target.value)} /></label><button type="submit" className="yomi-button yomi-button-secondary">Search</button></form>
+        }}><label className="relative min-w-0 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input aria-label="Search manga in source" placeholder="Search manga in source..." className="yomi-field w-full !pl-10" value={input} onChange={(event) => setInput(event.target.value)} /></label><button type="submit" className={secondary}>Search</button></form>
         <div className="flex flex-wrap items-center gap-2">
-          {!!alternatives.length && <ThemedSelect aria-label="Switch source" className="yomi-field max-w-48" value={sourceId}
-            onValueChange={id => { if (id !== sourceId) navigate("/browse/" + encodeURIComponent(id)); }}>
-            <option value={sourceId}>Switch source</option>
-            {alternatives.map(s => <option key={String(s.id)} value={String(s.id)}>{s.name} · {s.lang === "localsourcelang" ? "Local" : s.lang.toUpperCase()}</option>)}
-          </ThemedSelect>}
-          {source?.lang === "localsourcelang" && <SettingsLink className="yomi-button yomi-button-secondary" to="/settings/advanced">{t("import_options")}</SettingsLink>}
-          <PullRefresh label="Reload this catalog" button scope={scope + page}
-            blocked={!ready || catalog.isFetching || editor ? "Catalog refresh unavailable." : undefined}
-            action={async () => { await catalog.refetch({ throwOnError: true }); notify("Catalog refreshed.", "success"); }} />
-          {libraryKey && connected && <button className="yomi-button yomi-button-secondary"
+          {web ? listings : sourceActions}
+          {libraryKey && connected && <button className={secondary}
             onClick={() => setReview({view, defaults:true, books:[]})}>Default collection</button>}
-          {libraryKey && ready && !catalog.isError && eligible.length > 0 && <button className="yomi-button yomi-button-secondary"
+          {libraryKey && ready && !catalog.isError && eligible.length > 0 && <button className={secondary}
             disabled={catalog.isFetching} onClick={() => setReview({view, defaults:false, books:eligible})}>Add books</button>}
           {source?.isConfigurable && <SearchSourcePreferences source={source} />}
-          <button type="button" disabled={metadata.isLoading || !!model && !model.nodes.length} aria-expanded={!!editor} onClick={() => editor ? setEditor(undefined) : openFilters()} className="yomi-button yomi-button-secondary"><SlidersHorizontal />{metadata.isError ? "Retry filters" : hasEnvelope ? `Filters applied${activeCount ? ` (${activeCount})` : ""}` : "Filters"}</button>
+          <button type="button" disabled={metadata.isLoading || !!model && !model.nodes.length} aria-expanded={!!editor} onClick={() => editor ? setEditor(undefined) : openFilters()} className={secondary}><SlidersHorizontal />{metadata.isError ? "Retry filters" : hasEnvelope ? `Filters applied${activeCount ? ` (${activeCount})` : ""}` : "Filters"}</button>
           {hasEnvelope && <button type="button" onClick={clear} className="text-xs text-yomi-jade underline">Clear filters</button>}
           {model && !model.nodes.length && <span className="text-xs text-slate-400">This source has no catalog filters.</span>}
-          {source?.supportsLatest && !query.trim() && !hasEnvelope && <>{(["popular", "latest"] as const).map((item) => <button type="button" key={item} onClick={() => setListing(item)} aria-pressed={listing === item} className={`yomi-button ${listing === item ? "yomi-button-primary" : "yomi-button-secondary"}`}>{item === "popular" ? "Popular" : "Latest"}</button>)}</>}
+          {!web && listings}
         </div>
         {editor && model && <>{editor.signature !== model.signature && <p role="status" className="text-xs text-amber-200">The available filters changed. Review the provided defaults before applying.</p>}<CatalogFilterForm key={`${sourceId}:${model.signature}`} model={model} initialValues={editor.signature === model.signature ? editor.values : model.defaults} onApply={apply} onCancel={() => setEditor(undefined)} /></>}
       </div>
@@ -193,14 +209,14 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
       {!connected ? connectionStatus === "error"
         ? <p role="alert" className="yomi-route-empty">Reconnect your library to browse this source. <SettingsLink to="/settings/connection">Connection settings</SettingsLink></p>
         : <p role="status" className="yomi-route-empty">Waiting for your library to connect…</p>
-        : filterError ? <div role="alert" className="space-y-3 rounded-xl border border-amber-200/20 bg-ink-900 p-5"><h2 className="font-semibold text-slate-200">Saved filters need review</h2><p className="text-sm text-slate-400">{filterError}</p><div className="flex flex-wrap gap-3"><button type="button" onClick={openFilters} className="yomi-button yomi-button-secondary">{model ? "Review filters" : "Retry filters"}</button><button type="button" onClick={clear} className="yomi-button yomi-button-secondary">Reset filters</button></div></div>
+        : filterError ? <div role="alert" className="space-y-3 rounded-xl border border-amber-200/20 bg-ink-900 p-5"><h2 className="font-semibold text-slate-200">Saved filters need review</h2><p className="text-sm text-slate-400">{filterError}</p><div className="flex flex-wrap gap-3"><button type="button" onClick={openFilters} className={secondary}>{model ? "Review filters" : "Retry filters"}</button><button type="button" onClick={clear} className={secondary}>Reset filters</button></div></div>
         : !ready || catalog.isPending ? <div className="flex min-h-[40vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-yomi-jade" /></div>
         : catalog.isError ? <SourceRecoveryPanel problem={problem} sourceId={sourceId} sourceName={sourceName} searchedTitle={query || null} onRetry={() => void catalog.refetch()} />
-        : onlyLibraryMatches ? <div className="yomi-route-empty"><h2>These books are already in your library</h2><p>You can show them again or continue to another page.</p><button className="yomi-button yomi-button-secondary" onClick={() => updateExperience({ hideLibraryEntries: false })}>Show library books</button></div>
+        : onlyLibraryMatches ? <div className="yomi-route-empty"><h2>These books are already in your library</h2><p>You can show them again or continue to another page.</p><button className={secondary} onClick={() => updateExperience({ hideLibraryEntries: false })}>Show library books</button></div>
         : !mangas.length ? <SourceRecoveryPanel title={t("source_no_results")} detail={t("source_adjust_query")} sourceName={sourceName} searchedTitle={query || null} onRetry={() => void catalog.refetch()} />
         : <div className="space-y-8"><div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">{mangas.map((manga) => <MangaCard key={manga.id} manga={manga} serverBaseUrl={backend.serverBaseUrl} onSaved={savedFromResults} />)}</div>
         </div>}
-      {ready && payload && !catalog.isError && <div className="mt-6 flex items-center justify-center gap-4 border-t border-white/5 pt-6">{page > 1 && <button type="button" onClick={() => changePage(page - 1)} className="yomi-button yomi-button-secondary">Previous Page</button>}{payload.hasNextPage && <button type="button" onClick={() => changePage(page + 1)} className="yomi-button yomi-button-primary">Next Page</button>}</div>}
+      {ready && payload && !catalog.isError && <div className="mt-6 flex items-center justify-center gap-4 border-t border-white/5 pt-6">{page > 1 && <button type="button" onClick={() => changePage(page - 1)} className={secondary}>Previous Page</button>}{payload.hasNextPage && <button type="button" onClick={() => changePage(page + 1)} className="yomi-button yomi-button-primary">Next Page</button>}</div>}
     </div>
   </div>;
 }
