@@ -1435,6 +1435,7 @@ pub fn run() {
             });
             desktop_preferences::initialize(app.handle());
             if let Some(window) = app.get_webview_window("main") {
+                window_layout::install_resize_floor(&window);
                 if let Err(error) = window_layout::fit_initial_window(&window) {
                     eprintln!("Initial window could not be fitted to the display: {error}");
                 }
