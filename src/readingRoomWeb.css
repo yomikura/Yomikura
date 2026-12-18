@@ -65,16 +65,12 @@
   border-color:var(--room-accent);
   outline-color:var(--room-accent);
 }
-.web-room.light-theme :is(.yomi-continue-card,.folio-banner) { background:var(--ink-900); }
+.web-room.light-theme .yomi-continue-card { background:var(--ink-900); }
 .web-room.light-theme .yomi-backdrop { mask-image:linear-gradient(90deg,transparent,#0002 42%,#000d 91%); }
 .web-room.light-theme :is(.yomi-continue-actions a+a,.folio-position,.prefs-scene p) { color:var(--text-strong); }
 .web-room.light-theme .yomi-continue-copy h2 { color:var(--room-accent)!important; }
 .web-room.light-theme .yomi-continue-copy .yomi-progress-line { background:var(--line-strong); }
 .web-room.light-theme .yomi-continue-copy .yomi-progress-line span { background:var(--room-accent); }
-.web-room.light-theme .folio-banner::before {
-  background:linear-gradient(90deg,var(--ink-900),rgba(var(--surface-rgb),.94) 40%,rgba(var(--surface-rgb),.89) 68%,rgba(var(--surface-rgb),.29)),
-    linear-gradient(0deg,var(--ink-950),transparent 45%,rgba(var(--surface-rgb),.38));
-}
 .web-room.light-theme .folio-banner .yomi-book-identity :is(#book-title,span,a) {
   color:var(--text-strong)!important;
   text-shadow:none;
@@ -82,15 +78,15 @@
 .web-room.light-theme .prefs-scene { background:var(--ink-850)!important; }
 .web-room.light-theme .prefs-scene h2 { color:var(--text-strong)!important; }
 .web-room.light-theme .prefs-scene img { mask-image:linear-gradient(90deg,transparent,#0001 max(22%,112px),black 72%); }
-@media(min-width:761px) {
-  .web-room.light-theme .folio-banner .yomi-book-identity { max-width:min(760px,77%); }
-}
+
 @media(max-width:760px) {
   .web-room.light-theme { --room-day:linear-gradient(90deg,var(--ink-900),rgba(var(--surface-rgb),.9) 65%,rgba(var(--surface-rgb),.49)); }
   .web-room.light-theme .bookstreet::before { background:transparent; }
+  .web-room.light-theme .folio-banner { background:var(--ink-900); }
   .web-room.light-theme .folio-banner::before { background:rgba(var(--surface-rgb),.94); }
 }
 @media(hover:hover) {
+  .web-room .folio-banner .yomi-book-actions button:hover:not(:disabled),
   .web-room.light-theme :is(.folio-banner,.yomi-continue-card,.discover-scope) :is(.yomi-icon-button,.yomi-button-secondary,.yomi-select-trigger,button[aria-expanded],.room-availability):hover:not(:disabled) {
     background:var(--ink-850);
     color:var(--text-strong);

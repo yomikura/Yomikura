@@ -135,6 +135,42 @@ for (const reduced of [false,true]) {
   });
 }
 
+test("the turning page clips only the artwork and keeps the chapter toolbar aligned", async ({page}) => {
+  await demo(page, true);
+  await page.goto("/manga/10002");
+  const banner = page.locator(".folio-banner");
+  await expect(page.locator(".folio-art")).toBeVisible();
+  await expect(page.locator(".yomi-chapter-toolbar-heading h3")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1024, 1360, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const layout = await banner.evaluate(el => {
+      const bounds = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const center = (rect: DOMRect) => rect.y + rect.height / 2;
+      return {
+        edge: getComputedStyle(el, "::before").clipPath,
+        artwork: getComputedStyle(el.querySelector(".folio-art")!).clipPath,
+        controls: getComputedStyle(el).clipPath,
+        border: getComputedStyle(el).borderBottomWidth,
+        inset: bounds(".yomi-manga-cover").left - bounds(".yomi-book-overview").left,
+        offset: center(bounds(".yomi-book-synopsis h2")) - center(bounds(".yomi-chapter-toolbar-heading h3")),
+      };
+    });
+    expect(layout.edge).toMatch(/^ellipse/);
+    expect(layout.artwork).toBe(layout.edge);
+    expect(layout.controls).toBe("none");
+    expect(layout.border).toBe("0px");
+    expect(Math.abs(layout.inset)).toBeLessThan(1);
+    expect(Math.abs(layout.offset)).toBeLessThan(1);
+    const more = page.getByRole("button", { name: "More book actions" });
+    await more.press("Enter");
+    await page.getByRole("button", { name: "Copy title" }).click({ trial: true });
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+  }
+});
+
+
 test("Web Settings keeps all four illustrated landscapes when changing palettes", async ({ page }) => {
   await demo(page);
   await page.goto("/settings/appearance");

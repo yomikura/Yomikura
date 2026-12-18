@@ -187,10 +187,18 @@ test("Discover switches its ink and artwork together when System changes", async
 test("artwork respects dark controls and forced colors", async ({ page }) => {
   await demo(page);
   await page.goto("/manga/10002");
-  for (const button of [page.locator(".yomi-book-back"), page.locator(".yomi-book-actions button").first()]) {
+  const back = page.locator(".yomi-book-back");
+  await back.hover();
+  await expect(back).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(back).toHaveCSS("color", "rgb(255, 255, 255)");
+  // The actions sit over the exposed side of the cover, which can be bright even in dark mode.
+  const actions = page.locator(".yomi-book-actions button");
+  const { dark } = PALETTES.find(palette => palette.id === "ember")!;
+  await expect(actions).toHaveCount(4);
+  for (const button of await actions.all()) {
     await button.hover();
-    await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(button).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(button).toHaveCSS("background-color", `rgb(${rgb(dark.elevated)})`);
+    await expect(button).toHaveCSS("color", `rgb(${rgb(dark.strong)})`);
   }
   await page.emulateMedia({ forcedColors: "active" });
   await expect(page.locator(".folio-art")).toHaveCSS("visibility", "hidden");
