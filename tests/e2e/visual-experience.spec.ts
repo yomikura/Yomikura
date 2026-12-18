@@ -382,7 +382,11 @@ test("Library toolbar groups actions, restores focus and respects reduced motion
   const panel = page.getByRole("region", { name: "Filters", exact: true });
   await filter.press("Enter");
   await expect(panel).toBeFocused();
-  await expect.poll(() => panel.evaluate(element => parseFloat(getComputedStyle(element).transitionDuration))).toBeGreaterThan(0.1);
+  // A single keyframe animation opens the Web panel. A simultaneous transition
+  // would apply the old offset as well and can keep the panel around on Escape.
+  await expect(panel).toHaveCSS("animation-name", "room-arrive");
+  await expect(panel).toHaveCSS("animation-duration", "0.16s");
+  await expect(panel).toHaveCSS("transition-duration", "0s");
   await panel.getByRole("button", { name: "Read status: Unread", exact: true }).click();
   await expect(filter).toHaveAttribute("aria-expanded", "true");
   await expect(panel.getByRole("button", { name: "Read status: Unread", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -400,6 +404,7 @@ test("Library toolbar groups actions, restores focus and respects reduced motion
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await filter.click();
+  await expect(panel).toHaveCSS("animation-name", "none");
   await expect.poll(() => panel.evaluate(element => parseFloat(getComputedStyle(element).transitionDuration))).toBeLessThan(0.01);
   await page.keyboard.press("Escape");
   const search = page.getByRole("searchbox", { name: "Search library" });
