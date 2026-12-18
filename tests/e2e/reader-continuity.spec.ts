@@ -284,10 +284,38 @@ test("changing spread and switching to the strip keeps the selected page and lea
   await expect.poll(() => data.records.get(12)!.read).toBe(true);
 });
 
+test("the reader canvas scrolls without a second visible bar and restores it on exit", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fixture(page, { saved: 1, tallPages: true });
+  const root = page.locator("html");
+  const surface = readingSurface(page);
+  await expect(surface).toHaveAttribute("aria-busy", "false");
+  await expect(root).toHaveCSS("scrollbar-width", "none");
+  expect(await page.evaluate(() => innerWidth - document.documentElement.clientWidth)).toBe(0);
+  const position = () => page.evaluate(() => scrollY);
+  const before = await position();
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 240);
+  await expect.poll(position).toBeGreaterThan(before);
+  const seek = page.locator(".folio-slider input");
+  await expect(seek).toHaveValue("1");
+  await seek.press("ArrowRight");
+  await expect(fullPage(page, 12, 2)).toBeInViewport();
+  await expect(seek).toHaveValue("2");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(root).toHaveCSS("scrollbar-width", "auto");
+  await page.emulateMedia({ forcedColors: "none" });
+  await expect(root).toHaveCSS("scrollbar-width", "none");
+  await page.locator(".yomi-reader-back").click();
+  await expect(surface).toHaveCount(0);
+  await expect(root).toHaveCSS("scrollbar-width", "auto");
+});
+
 test("Fit Width starts tall pages at the top and resets the scroll offset when turning", async ({ page }) => {
   await fixture(page, { saved: 1, paged: true, fitWidth: true });
   const surface = readingSurface(page);
   await expect(pagedImage(page, 2)).toHaveCSS("opacity", "1");
+  await expect(surface).toHaveCSS("scrollbar-width", "none");
   await expect.poll(() => surface.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(250);
   await expect.poll(() => pagedImage(page, 2).evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThan(55);
   await surface.evaluate((node) => { node.scrollTop = 420; });
@@ -309,6 +337,7 @@ test("Fit Width starts tall pages at the top and resets the scroll offset when t
   await expect.poll(() => surface.evaluate((node) => node.scrollTop)).toBe(0);
   await surface.press("ArrowUp");
   await expect(pagedImage(page, 2)).toHaveCSS("opacity", "1");
+  await expect(surface).toHaveCSS("scrollbar-width", "none");
   await expect.poll(() => surface.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(3);
 });
 
@@ -442,6 +471,7 @@ test("floating tools and a chapter search keep the reading position until a chap
   const chapters = page.getByRole("button", { name: "Chapters", exact: true });
   const picker = page.getByRole("region", { name: "Chapters", exact: true });
   await chapters.click();
+  await expect(picker.locator(".yomi-reader-chapter-list")).toHaveCSS("scrollbar-width", "auto");
   await expect(picker.getByRole("button", { name: /^First chapter/ })).toHaveAttribute("aria-current", "true");
   await picker.getByRole("searchbox", { name: "Search chapters" }).fill("600");
   await expect(picker.getByRole("link")).toHaveCount(1);

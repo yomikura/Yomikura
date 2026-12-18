@@ -1,3 +1,10 @@
+/* The seek bar shows position. Long strips scroll the document, tall pages
+   scroll their own surface. Keep native scrollbars in panels and contrast mode. */
+@media (forced-colors: none) {
+  .web-room:has([data-reader-session]),
+  .web-room [data-reading-surface] { scrollbar-width: none; }
+}
+
 .yomi-reader-chrome {
   --reader-edge: 16px;
   --reader-rail-width: 54px;
@@ -21,7 +28,7 @@
   box-shadow: 0 6px 24px #0004;
   backdrop-filter: blur(12px);
 }
-.yomi-reader-header-tools { display: flex; align-items: center; gap: 2px; flex: none; padding: 2px; border-radius: 24px; }
+.yomi-reader-header-tools { display: flex; align-items: center; gap: 2px; flex: none; padding: 2px; border-radius: 15px; }
 .yomi-reader-header-tools .yomi-icon-button { border: 0; border-radius: 50%; color: inherit; }
 .yomi-reader-header-tools .yomi-icon-button:hover { color: var(--text-strong); background: var(--ink-800); }
 .yomi-reader-top > :not(.yomi-reader-header-row) { pointer-events: auto; }
@@ -47,7 +54,7 @@
 .yomi-reader-control[aria-expanded="true"] { color: rgb(var(--yomi-signature)); background: var(--ink-800); }
 :where(:root:not(.web-room)) .yomi-reader-control:is(button, a):active { transform: scale(.94); }
 .yomi-reader-chrome :is(button, a, input):focus-visible { outline: 2px solid rgb(var(--yomi-signature)); outline-offset: 2px; }
-.yomi-reader-control.yomi-reader-back { border-radius: 50%; }
+.yomi-reader-control.yomi-reader-back { border-radius: 11px; }
 @media (hover: hover) and (pointer: fine) {
   .yomi-reader-control:is(button, a):hover, .yomi-reader-title:hover { background: var(--ink-800); }
 }
@@ -60,7 +67,7 @@
   justify-items: center;
   padding: 0 8px max(12px, env(safe-area-inset-bottom));
 }
-.yomi-reader-seek { display: flex; align-items: center; gap: 4px; width: min(565px, 100%); height: 48px; padding: 3px; border-radius: 24px; }
+.yomi-reader-seek { display: flex; align-items: center; gap: 8px; width: min(100%, clamp(560px, 53vw, 644px)); height: 48px; padding: 4px 7px; border-radius: 24px; }
 .yomi-reader-seek .yomi-reader-control { border-radius: 50%; }
 .yomi-reader-page-count { width: auto; min-width: 52px; padding-inline: 8px; white-space: nowrap; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .yomi-reader-page-count span span { color: var(--text-muted); font-weight: 500; }
@@ -81,7 +88,7 @@
   gap: 3px;
   width: var(--reader-rail-width);
   padding: 5px;
-  border-radius: 17px;
+  border-radius: 24px;
 }
 .yomi-reader-chrome[data-rail-left] .yomi-reader-rail { inset-inline: max(var(--reader-edge), env(safe-area-inset-left)) auto; }
 .yomi-reader-rail .yomi-reader-zoom { display: grid; width: 100%; padding-top: 5px; margin-top: 2px; border-top: 1px solid var(--line); }
@@ -144,10 +151,6 @@
 .yomi-reader-title strong{font-size:14px}
 .yomi-reader-title>svg{display:none}
 .yomi-reader-top{background:linear-gradient(#09080ad9,transparent);padding-bottom:22px}
-.yomi-reader-control.yomi-reader-back{border-radius:11px}
-.yomi-reader-header-tools{border-radius:15px}
-.yomi-reader-rail{border-radius:24px}
-.yomi-reader-seek{width:min(100%,clamp(560px,53vw,644px));gap:8px;padding:4px 7px}
 .folio-slider{position:relative;display:flex;flex:1;min-width:0}
 .folio-slider input{width:100%}
 .folio-peek{position:absolute;bottom:calc(100% + 18px);transform:translateX(-50%);background:var(--ink-900);border:1px solid var(--line-strong);box-shadow:0 8px 22px #0006;padding:5px;border-radius:12px;text-align:center;pointer-events:none;white-space:nowrap;font-size:12px}
