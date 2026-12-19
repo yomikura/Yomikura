@@ -2,9 +2,7 @@ import { spaceLabel, useStorageLocations, type DiskLocation } from "../../hooks/
 import { useState } from "react";
 import { LibraryBig, Palette, Bookmark, Check, ChevronDown, CircleCheck, Eclipse, Folder, FolderOpen, HardDrive, Monitor, Moon, Sun } from "lucide-react";
 import { paletteFor, PALETTES, type PaletteId } from "../../theme/palettes";
-import { SanctuaryArt } from "../Brand";
 import { PaletteLandscape } from "../PaletteLandscape";
-import { isTauri } from "../../stores/useSettingsStore";
 
 import "./readingRoom.css";
 export { detectHostedLibrary } from "./detectHostedLibrary";
@@ -39,8 +37,7 @@ export function RoomChoices({ appearance, palette, onLight, onPalette }: {
       <div className="room-palettes">
         {PALETTES.map(({ id, name, description, swatches }) => (
           <button key={id} type="button" aria-pressed={palette === id} aria-description={description} onClick={() => onPalette(id)}>
-            {isTauri() ? <SanctuaryArt appearance={appearance} pureBlack={false} preview={id} />
-              : <span className="room-thumbnail"><PaletteLandscape id={id} /></span>}
+            <span className="room-thumbnail"><PaletteLandscape id={id} /></span>
             {palette === id && <span className="room-tick"><Check aria-hidden="true" /></span>}
             <span className="room-palette-caption">{name}
               {swatches.map((color) => <i aria-hidden="true" key={color} style={{ backgroundColor: color }} />)}

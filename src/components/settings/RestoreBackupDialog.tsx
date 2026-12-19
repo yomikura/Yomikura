@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useLayoutEffect, useId, useRef, useState } from "react";
 import type { RestoreFlags, RestoreSelection } from "../../api/suwayomi/backupUpload";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { TranslationKey } from "../../locales/translations";
@@ -30,13 +30,15 @@ export default function RestoreBackupDialog({ fileName, onSelect }: { fileName: 
   };
   const selected = sections.filter((section) => flags[section.key]).map((section) => t(section.label));
 
-  useEffect(() => {
+  // Let the browser restore focus before React removes the dialog node.
+  useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();
   }, []);
 
-  return <dialog ref={dialog} aria-labelledby={title} aria-describedby={description}
+  return <dialog ref={dialog} aria-modal="true" onKeyDown={event=>event.stopPropagation()}
+    aria-labelledby={title} aria-describedby={description}
     className="yomi-dialog m-auto max-h-[90dvh] overflow-y-auto text-[var(--text)] backdrop:bg-black/60"
     onCancel={(event) => { event.preventDefault(); onSelect(null); }}>
     <form className="space-y-4" onSubmit={(event) => {

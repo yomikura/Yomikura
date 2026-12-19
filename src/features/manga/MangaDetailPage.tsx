@@ -7,7 +7,7 @@ import { lazy, Suspense, useMemo, useState, useEffect, useRef, type CSSPropertie
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, Copy, ExternalLink, Link2, Loader2, MoreHorizontal, Play, RefreshCw, Tag } from "lucide-react";
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { useCoverAccent } from "../../hooks/useCoverAccent";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { resolveBackendUrl } from "../../api/suwayomi/pageUrls";
@@ -345,7 +345,7 @@ export default function MangaDetailPage() {
               <div className="yomi-book-identity">
                 {mockMode && <div className="folio-credit">Yomikura Original</div>}
                 <h1 id="book-title" data-short={manga.title.length > 60 && !fullTitle || undefined} className="max-w-3xl [overflow-wrap:anywhere] text-3xl font-semibold tracking-[-0.035em] lg:text-4xl">
-                  {isTauri() ? manga.title : <BookTitle title={manga.title} />}
+                  <BookTitle title={manga.title} />
                 </h1>
                 {manga.title.length > 60 && <button type="button" className="folio-title-toggle" aria-expanded={fullTitle} aria-controls="book-title" onClick={() => setFullTitle(!fullTitle)}>{fullTitle ? t("show_less") : "Show full title"}</button>}
 
@@ -387,11 +387,10 @@ export default function MangaDetailPage() {
                 {manga.inLibrary && <Check aria-hidden="true" />}
                 {t(manga.inLibrary ? "in_library" : "add_to_library")}
               </button>
-              {(!isTauri() || sourceUrl || (!isOfflineMode && policyBackend.libraryId)) &&
                 <LibraryToolbarPanel label="More book actions" open={moreOpen} onOpenChange={setMoreOpen}
                   panelClass="yomi-book-more" trigger={<MoreHorizontal aria-hidden="true" />}>
                   <div className="yomi-toolbar-actions">
-                    {!isTauri() && <button type="button" onClick={() => { setMoreOpen(false); void copyTitle(manga.title); }}><Copy aria-hidden="true" />Copy title</button>}
+                    <button type="button" onClick={() => { setMoreOpen(false); void copyTitle(manga.title); }}><Copy aria-hidden="true" />Copy title</button>
                     {sourceUrl && <>
                       <a className={secondaryAction} aria-label={t("open_book_source")} href={sourceUrl} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("open_book_source")}</a>
                       <button type="button" onClick={async () => {
@@ -408,10 +407,10 @@ export default function MangaDetailPage() {
                       <BookShortcutAction key={`${policyBackend.key}:${manga.id}`} id={manga.id} title={manga.title} />
                     </Suspense>}
                   </div>
-                </LibraryToolbarPanel>}
+                </LibraryToolbarPanel>
             </div>
 
-            {!isTauri() && reading && !isChaptersLoading && <ReadingAvailability backend={policyBackend}
+            {reading && !isChaptersLoading && <ReadingAvailability backend={policyBackend}
               copies={offlineChapters} mangaId={parsedMangaId} title={manga.title} chapter={reading} sequence={continuation.eligible} />}
             {firstUnreadChapter && position && <small className="folio-position">{position}</small>}
               </div>

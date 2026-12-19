@@ -5,7 +5,7 @@ import { create } from "zustand";
 type Keys = KeyboardEventHandler<HTMLDivElement>;
 type Slot = { node: HTMLDivElement; keys: Keys };
 
-// Move only the controls into the active Web dialog. The shell keeps its one
+// Move only the controls into the active Settings dialog. The shell keeps its one
 // owner for each job, including confirmations and polling across navigation.
 const useSlot = create<Slot | null>(() => null);
 

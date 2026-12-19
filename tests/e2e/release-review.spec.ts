@@ -6,10 +6,10 @@ const sample=[
   "- A quieter reading room: Reduce motion across reader controls.",
   "- More: <strong>this is plain text</strong>",
 ].join("\n");
-async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample){
+async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,language="en"){
   await page.route("**/api/graphql",r=>r.abort());
-  await page.addInitScript(({themeMode,version,body})=>{
-    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",connectionStatus:"connected",themeMode,colorPalette:themeMode==="dark"?"ember":"moonstone"}}));
+  await page.addInitScript(({themeMode,version,body,language})=>{
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{language,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",connectionStatus:"connected",themeMode,colorPalette:themeMode==="dark"?"ember":"moonstone"}}));
     let token=0;
     Object.assign(window,{
       __TAURI_INTERNALS__:{
@@ -32,7 +32,7 @@ async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample){
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
     });
-  },{themeMode,version,body});
+  },{themeMode,version,body,language});
   await page.goto("/library");
 }
 const offer=(page:Page)=>page.getByRole("button",{name:"Update",exact:true});
@@ -139,3 +139,40 @@ test("short screens preserve changelog access and keyboard actions in reduced mo
   await page.keyboard.press("Escape");
   await expect(offer(page)).toBeFocused();
 });
+
+for(const [lang,open,heading] of [
+  ["de","Aktualisieren","Ein Update ist da"],
+  ["es","Actualizar","Hay una actualización"],
+  ["fr","Mettre à jour","Mise à jour disponible"],
+  ["it","Aggiorna","Aggiornamento disponibile"],
+  ["ja","更新","新しいバージョンがあります"],
+  ["ko","업데이트","새 버전이 있습니다"],
+  ["pt","Atualizar","Atualização disponível"],
+  ["ru","Обновить","Доступно обновление"],
+  ["zh","更新","有新版本可用"],
+]) {
+  test("localized release actions stay readable on tablet in "+lang,async({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    await desktop(page,"light","2.0.0",sample,lang);
+    await page.getByRole("button",{name:open,exact:true}).click();
+    const review=page.getByRole("dialog",{name:heading,exact:true});
+    await expect(review).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready);
+    const actions=review.locator("footer button");
+    await expect(actions).toHaveCount(3);
+    for(const button of await actions.all()){
+      await expect(button).toBeInViewport({ratio:1});
+      expect(await button.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+    }
+    expect(await review.locator(".release-scroll").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThan(2);
+    await expect(review).not.toContainText("offer_");
+    await page.screenshot({path:info.outputPath("release-"+lang+".png"),animations:"disabled"});
+    await actions.first().press("Enter");
+    await expect(review.locator("footer [role=status]")).toContainText("2.0.0");
+    await page.keyboard.press("Escape");
+    await expect(actions.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(review).toHaveCount(0);
+    expect(await page.evaluate(()=>sessionStorage.getItem("updater"))).toBeNull();
+  });
+}

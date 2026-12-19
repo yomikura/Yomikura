@@ -35,7 +35,12 @@ export function SettingsSearch({ onSelect, inputRef }: { inputRef?: React.Ref<HT
   };
 
   return (
-    <div className="relative w-full max-w-sm" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }}>
+    <div className="relative w-full max-w-sm" onBlur={({currentTarget, relatedTarget}) => {
+      // A notification confirmation borrows focus. "Stay here" restores
+      // the active result as well as the search text.
+      if (currentTarget.contains(relatedTarget) || relatedTarget?.closest("[data-yomi-confirm]")) return;
+      close();
+    }}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
       <input ref={inputRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined} aria-activedescendant={results[active] ? optionId(active) : undefined}

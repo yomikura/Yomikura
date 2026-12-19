@@ -1,4 +1,4 @@
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { MoreHorizontal } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -57,7 +57,7 @@ export function ChapterRowFrame({ name, selected, selecting, read, bookmarked, b
     onPointerMoveCapture={event => {
       const p = start.current;
       if (p && Math.hypot(p.x - event.clientX, p.y - event.clientY) > 10) stopHold();
-    }} aria-busy={busy} className={`yomi-chapter-row ${selected ? "is-selected" : ""} ${open ? "has-open-menu" : ""}`} onContextMenu={(event) => { if (!selecting && (!busy || !isTauri())) { event.preventDefault(); stopHold(); start.current = undefined; setOpen(true); } }} onKeyDown={(event) => { if (!selecting && (event.key === "ContextMenu" || event.shiftKey && event.key === "F10")) { event.preventDefault(); setOpen(true); } }}
+    }} aria-busy={busy} className={`yomi-chapter-row ${selected ? "is-selected" : ""} ${open ? "has-open-menu" : ""}`} onContextMenu={(event) => { if (!selecting) { event.preventDefault(); stopHold(); start.current = undefined; setOpen(true); } }} onKeyDown={(event) => { if (!selecting && (event.key === "ContextMenu" || event.shiftKey && event.key === "F10")) { event.preventDefault(); setOpen(true); } }}
     onPointerDown={(event) => { if (event.isPrimary && event.pointerType === "touch" && !selecting && !busy && !(event.target as Element).closest("button,input")) start.current = { x: event.clientX, y: event.clientY, id: event.pointerId }; }}
     onPointerMove={(event) => { const initial = start.current; if (!initial || initial.id !== event.pointerId) return; const x = event.clientX - initial.x, y = event.clientY - initial.y; if (swipe(x) !== "off" && Math.abs(x) > 25 && Math.abs(x) > Math.abs(y) * 1.5) { event.currentTarget.setPointerCapture(event.pointerId); setDrag(Math.max(-100, Math.min(100, x))); } }}
     onPointerUp={(event) => { const initial = start.current; start.current = undefined; setDrag(0); if (!initial || initial.id !== event.pointerId) return; const x = event.clientX - initial.x, y = event.clientY - initial.y; if (Math.abs(x) >= 75 && Math.abs(x) > Math.abs(y) * 1.5) { suppressClick.current = Date.now() + 400; if (busy || selecting) return; const action = swipe(x); if (action === "read") onRead(); else if (action === "bookmark") onBookmark(); else if (action === "select") onSelect(); } }}

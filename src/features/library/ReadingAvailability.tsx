@@ -1,3 +1,4 @@
+import { isTauri } from "../../stores/useSettingsStore";
 import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HardDrive, Server, X } from "lucide-react";
@@ -49,7 +50,8 @@ export function ReadingAvailability(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [limit, setLimit] = useState(0);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const desktop = isTauri();
   const copies = matchingCopies(props);
   const here = copies.some(copy => matches(copy, chapter));
   const run = here && props.sequence ? savedRun(copies,chapter,props.sequence) : [];
@@ -58,23 +60,23 @@ export function ReadingAvailability(props: Props) {
   return <>
     <button className="room-availability" type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
       {here || !chapter.isDownloaded ? <HardDrive aria-hidden="true" /> : <Server aria-hidden="true" />}
-      {through || (t(here ? "saved_browser" : chapter.isDownloaded ? "saved_remote" : "saved_others"))}
+      {through || (t(here ? (desktop ? "chapter_saved_on_device" : "saved_browser") : chapter.isDownloaded ? "saved_remote" : "saved_others"))}
     </button>
     {createPortal(<dialog className="room-inventory" ref={dialog} aria-labelledby={heading} onClose={() => setLimit(0)}
       onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
       <div>
-        <header><h2 id={heading}>Reading availability</h2>
+        <header><h2 id={heading}>{t("inventory_title")}</h2>
           <button type="button" className="yomi-icon-button" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></button>
         </header>
         <strong><bdi>{title}</bdi></strong>
-        {through && <p>{through} · {run.length} {t("reader_chapter_picker")}</p>}
-        <p>{chapter.name} · {here ? "Saved here" : "No matching browser copy"}{chapter.isDownloaded && " · Saved on server"}</p>
-        <p>Server copies need a connection. Clearing this site’s data can remove browser copies.</p>
+        {through && <p>{through} · {run.length.toLocaleString(language)} {t("reader_chapter_picker")}</p>}
+        <p><bdi>{chapter.name}</bdi> · {t(here ? "inventory_here" : "inventory_missing")}{chapter.isDownloaded && " · "+t("chapter_downloaded_on_server")}</p>
+        <p>{t("inventory_online")}{!desktop && " "+t("inventory_site")}</p>
         {!!copies.length && <details open={limit > 0} onToggle={event => setLimit(event.currentTarget.open ? 50 : 0)}>
-          <summary>{copies.length} listed in this browser</summary>
+          <summary>{t(desktop ? "on_device" : "saved_browser")} · {copies.length.toLocaleString(language)}</summary>
           {limit > 0 && <ul>{copies.sort((a,b) => a.chapterNumber - b.chapterNumber).slice(0, limit).map(c =>
             <li key={c.cacheKey}>{c.name}{c.scanlator && " · " + c.scanlator}</li>)}</ul>}
-          {limit > 0 && limit < copies.length && <button type="button" className="yomi-button yomi-button-secondary" onClick={() => setLimit(limit + 50)}>Show more chapters</button>}
+          {limit > 0 && limit < copies.length && <button type="button" className="yomi-button yomi-button-secondary" onClick={() => setLimit(limit + 50)}>{t("inventory_more")}</button>}
         </details>}
         <Link className="yomi-button yomi-button-secondary" onClick={() => dialog.current?.close()} to="/downloads">{t("downloads")}</Link>
       </div>

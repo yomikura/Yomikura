@@ -72,9 +72,9 @@ function App() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const backdrop = location.pathname.startsWith("/settings") ? location.state?.settingsBackdrop as Location | undefined : undefined;
-  // Direct web links have no previous screen. Retain the shell's connection
+  // Direct Settings links have no previous screen. Retain the shell's connection
   // lifecycle without mounting a second Settings tree or loading a library.
-  const directSettings = !isTauri() && /^\/settings(?:\/[^/]+)?\/?$/i.test(location.pathname) && !backdrop;
+  const directSettings = /^\/settings(?:\/[^/]+)?\/?$/i.test(location.pathname) && !backdrop;
   const windowed = !!backdrop || directSettings;
   const workspace = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

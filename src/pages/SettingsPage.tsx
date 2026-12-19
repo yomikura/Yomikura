@@ -94,8 +94,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     showIndex(true);
     requestAnimationFrame(() => (find ? search.current : document.getElementById("settings-tab-" + activeTab))?.focus());
   }
-  const floating = windowed || !isTauri();
-  const modal = useModalFocus(floating, close);
+  const modal = useModalFocus(true, close);
   const content = useRef<HTMLDivElement>(null);
   const { section } = useParams<{ section?: string }>();
   const storageOwner = useProgressBackend();
@@ -487,7 +486,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
         <header><img src={`identity/logo-${palette}.webp`} alt="" /><h1>{t("settings")}</h1>
           <button type="button" className="prefs-mobile yomi-icon-button" aria-label={t("close")} onClick={close}><X /></button>
         </header>
-        {!isTauri() && profiles.length > 1 && <div className="room-profile"><ProfileSwitcher /></div>}
+        {profiles.length > 1 && <div className="room-profile"><ProfileSwitcher /></div>}
         <SettingsSearch inputRef={search} onSelect={openSetting} />
         <nav className="yomi-settings-tabs" aria-label={t("settings")}>
           {SETTINGS_TABS.map(tab => {
@@ -512,7 +511,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
         <button type="button" className="yomi-icon-button" aria-label={t("close")} onClick={close}><X aria-hidden="true" /></button>
       </header>
       <div ref={content} className="yomi-settings-content">
-        {!isTauri() && <SettingsActivitySlot onKeyDown={modal.onKeyDown} />}
+        <SettingsActivitySlot onKeyDown={modal.onKeyDown} />
         {activeTab === "connection" && <div className="mb-4"><SettingsStatusPanel connectionStatus={connectionStatus} mockMode={mockMode} /></div>}
         <div className="space-y-6">
           {activeTab === "connection" && (
@@ -848,9 +847,9 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       </div>
     </section>
   );
-  return floating ? <div className="yomi-settings-backdrop" data-direct={!windowed || undefined} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+  return <div className="yomi-settings-backdrop" data-direct={!windowed || undefined} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <div {...modal} className="yomi-settings-window" role="dialog" aria-modal="true" aria-label={t("settings")}>{preferences}</div>
-  </div> : <div className="yomi-settings-window prefs-direct">{preferences}</div>;
+  </div>;
 }
 
 export default SettingsPage;

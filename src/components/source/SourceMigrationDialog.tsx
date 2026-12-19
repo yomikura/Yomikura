@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import "./migrationReview.css";
 import { queryVariants, rankCandidates, titleKey } from "./migrationSearch";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
@@ -41,6 +42,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
   const opened=useRef(scope);
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
   const queryClient = useQueryClient();
+  const {t}=useTranslation();
   const [phase, setPhase] = useState<Phase>("search");
   const [sourceId, setSourceId] = useState(initialTargetSource);
   const [query, setQuery] = useState(mangaTitle);
@@ -158,7 +160,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
       }}>
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/5 pb-4">
-        {phase==="review" && onEditions && <button type="button" className="yomi-button yomi-button-secondary me-3" onClick={onEditions}>Back to editions</button>}
+        {phase==="review" && onEditions && <button type="button" className="yomi-button yomi-button-secondary me-3" onClick={onEditions}>{t("edition_back")}</button>}
         <div className="min-w-0 flex-1"><h2 id={titleId} className="text-base font-bold text-white room-migration-title">Source migration</h2><p id={detailId} className={phase==="review"?"sr-only":"mt-1 text-xs text-slate-400 break-words"}>{mangaTitle} · {sourceName}</p></div>
         <button type="button" aria-label="Close source migration" disabled={busy} onClick={close} className="yomi-icon-button"><X className="h-5 w-5" /></button>
       </div>

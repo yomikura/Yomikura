@@ -4,7 +4,7 @@ import { Link2Off, Loader2, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { editTrackerRecord, synchronizeLinkedTrackersNow, trackerExternalUrl, trackingErrorMessage, unlinkTrackerRecord, type BoundTrackerRecord } from "../../api/suwayomi/trackingActions";
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import {useDesktopAuthRevision} from "../../api/suwayomi/desktopAuth";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -62,13 +62,13 @@ function BookTrackers({ backend, mangaId, mangaTitle }: { backend: ProgressBacke
           {!loggedIn ? <Link to="/settings/advanced#tracker-accounts" className="text-xs text-yomi-jade underline">{tracker.isTokenExpired ? "Sign in again" : "Tracker settings"}</Link>
             : record ? <span className="rounded bg-yomi-jade/10 px-2 py-0.5 text-xs font-semibold text-yomi-jade">Linked</span> : (
               <button type="button" aria-label={`Link ${tracker.name}`} disabled={busy}
-                hidden={searching && !isTauri()} onClick={event => {
+                hidden={searching} onClick={event => {
                   searchTrigger.current = event.currentTarget;
                   setSearchingTracker(tracker.id);
                   setEditing(undefined);
                   setErrorMsg("");
-                }} className={isTauri() ? "yomi-button yomi-button-primary" : "yomi-button yomi-button-secondary"}>
-                {isTauri() ? "Link Track" : "Link"}
+                }} className="yomi-button yomi-button-secondary">
+                Link
               </button>
             )}
         </div>
@@ -81,7 +81,7 @@ function BookTrackers({ backend, mangaId, mangaTitle }: { backend: ProgressBacke
         {!record && loggedIn && searching && <TrackerWorkSearch key={`${backend.key}:${mangaId}:${tracker.id}`} backend={backend} mangaId={mangaId} mangaTitle={mangaTitle} trackerId={tracker.id} supportsPrivate={tracker.supportsPrivateTracking} onClose={() => {
           const trigger = searchTrigger.current;
           setSearchingTracker(undefined);
-          if (!isTauri()) requestAnimationFrame(() => trigger?.isConnected && trigger.focus({ preventScroll: true }));
+          requestAnimationFrame(() => trigger?.isConnected && trigger.focus({ preventScroll: true }));
         }} onLinked={() => { setSearchingTracker(undefined); setErrorMsg(""); void refresh();  }} />}
       </section>;
     })}</div>

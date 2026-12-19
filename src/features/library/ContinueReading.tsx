@@ -12,7 +12,7 @@ import { ChapterOrderBy, SortOrder } from "../../api/graphql/generated/graphql";
 import { progressBackend } from "../../api/suwayomi/backendIdentity";
 import { readProgressHistory } from "../../api/suwayomi/progressSync";
 import { getProgressHeads } from "../../api/suwayomi/progressStorage";
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { historyCutoffs, historyTitleKey } from "../history/historyModel";
 import { loadReadingSequence } from "../reader/readingSequence";
 import { bookPolicy } from "../manga/chapterPolicy";
@@ -95,7 +95,7 @@ export function ContinueReading({ compact, toggle, books, offline = false, cache
         <Link to={details} title={title}>{title}</Link>
         <p><span title={item.chapterName}>{item.chapterName}</span><span>Page {page}{total && ` of ${total}`}</span></p>
         {total && <div className="yomi-progress-line" aria-hidden="true"><span style={{ width: `${unfinishedBarWidth(page, total)}%` }} /></div>}
-        {!isTauri() && !compact && !needsConnection && <ReadingAvailability backend={backend} copies={copies}
+        {!compact && !needsConnection && <ReadingAvailability backend={backend} copies={copies}
           mangaId={item.mangaId} title={item.title} chapter={{ id: item.chapterId, name: item.chapterName, pageCount: item.pageCount }} />}
         {needsConnection && <p className="yomi-continue-availability">This chapter isn’t saved on this device. Reconnect to continue here.</p>}
       </div>

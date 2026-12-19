@@ -1,3 +1,4 @@
+import { useTranslation } from "../hooks/useTranslation";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Sparkles, X, Server } from "lucide-react";
@@ -10,6 +11,7 @@ import { AppUpdateError } from "./AppUpdateError";
 
 const ReleaseReview=lazy(()=>import("./ReleaseReview"));
 export function UpdateNotificationBanner() {
+  const {t}=useTranslation();
   const {scope,managed,latestVersion,hasUpdate} = useServerRelease();
   const { update: appUpdate, error, block, installing, refresh, deferred } = useDesktopAppUpdate();
   const [hiddenRelease, hideRelease] = useState("");
@@ -41,7 +43,7 @@ export function UpdateNotificationBanner() {
     >
       {!dismissed && (appUpdate || error) && (
         <div className="flex items-center justify-between gap-3">
-          {appUpdate ? <span>Yomikura v{APP_VERSION} → <strong>v{appUpdate.version}</strong> available</span> : <span>Application updates</span>}
+          {appUpdate ? <span>{t("offer_available")} · Yomikura v{APP_VERSION} → <strong>v{appUpdate.version}</strong></span> : <span>Application updates</span>}
           <div className="flex items-center gap-2">
             {appUpdate ? <button
               type="button"
@@ -51,7 +53,7 @@ export function UpdateNotificationBanner() {
               className="yomi-button yomi-button-primary"
             >
               <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-              {installing ? "Installing…" : "Update"}
+              {installing ? t("offer_busy") : t("offer_open")}
             </button> : <button type="button" className="underline" onClick={() => void refresh()}>Retry update check</button>}
             <button type="button" disabled={installing} onClick={() => setHiddenOffer(error ?? appUpdate)} aria-label="Dismiss" className="yomi-icon-button">
               <X className="h-4 w-4" />

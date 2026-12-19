@@ -307,11 +307,10 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
           ))}
           <ActivityButton labelled />
         </nav>
-        {navigation.quick && isTauri() && <QuickButton open={openQuick} />}
         <div className="yomi-sidebar-footer">
           <SidebarCompanion />
           <IncognitoSwitch />
-          {!isTauri() && navigation.quick ? (
+          {navigation.quick ? (
             <div className="room-utilities">
               <ShellNavLink item={settingsNav} />
               <button type="button" className="yomi-icon-button" aria-label="Quick Open" aria-haspopup="dialog"
@@ -883,7 +882,7 @@ export function WelcomeOnboarding({
           <div className="room-brand"><BrandLogo />Yomikura</div>
           {step !== "complete" && step !== "opening" && !showCompletion &&
             <button type="button" aria-label="Try demo · Explore Demo Library" disabled={busy} onClick={() => {
-              if (!inTauri && previewPaper) setThemeMode("light");
+              if (previewPaper) setThemeMode("light");
               setMockMode(true);
             }}>
               <BookOpen aria-hidden="true" />Try demo

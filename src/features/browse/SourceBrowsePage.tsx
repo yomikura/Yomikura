@@ -14,7 +14,7 @@ import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { classifySourceProblem } from "../../api/suwayomi/errors";
 import { SourceRecoveryPanel } from "../../components/source/SourceRecoveryPanel";
 import { useFeedback } from "../../components/ui/FeedbackProvider";
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { activeCatalogFilterCount, buildCatalogFilterModel, CatalogFilterError, catalogFilterChanges, normalizeCatalogFilters, restoreCatalogFilters, serializeCatalogFilters, type FilterValues } from "./catalogFilters";
 import { CatalogFilterForm } from "./CatalogFilterForm";
 import { buildSourceBrowsePath, readSourceBrowseQuery } from "./sourceBrowseRoute";
@@ -148,7 +148,6 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
     if (pageNumber > 1) next.set("page", String(pageNumber)); else next.delete("page");
     setParams(next);
   };
-  const web = !isTauri();
   const sourceActions = <>
           {!!alternatives.length && <ThemedSelect aria-label="Switch source" className="yomi-field max-w-48" value={sourceId}
             onValueChange={id => { if (id !== sourceId) navigate("/browse/" + encodeURIComponent(id)); }}>
@@ -161,10 +160,9 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
             action={async () => { await catalog.refetch({ throwOnError: true }); notify("Catalog refreshed.", "success"); }} />
   </>;
   const listings = source?.supportsLatest && !query.trim() && !hasEnvelope && (
-    <div role="group" aria-label="Catalog order" className={web ? "yomi-toolbar-segment min-w-40" : "contents"}>
+    <div role="group" aria-label="Catalog order" className="yomi-toolbar-segment min-w-40">
       {(["popular", "latest"] as const).map(item => (
-        <button type="button" key={item} onClick={() => setListing(item)} aria-pressed={listing === item}
-          className={web ? undefined : listing === item ? "yomi-button yomi-button-primary" : secondary}>
+        <button type="button" key={item} onClick={() => setListing(item)} aria-pressed={listing === item}>
           {item === "popular" ? "Popular" : "Latest"}
         </button>
       ))}
@@ -173,8 +171,8 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
   return <div className="room-catalog min-h-screen bg-transparent pb-24">
     <div className="z-20 mb-6 border-b border-white/5 bg-ink-950/40 px-4 py-4 backdrop-blur-xl sm:px-6 lg:sticky lg:top-0">
       <div className="mx-auto flex max-w-7xl flex-col gap-4">
-        <div className={web ? "flex flex-wrap items-center gap-2" : "flex items-center justify-between gap-3"}><div className="flex min-w-0 items-center gap-3"><Link to="/browse" aria-label="Back to sources" className={web ? "yomi-utility-button" : "rounded-full p-2 text-slate-300 hover:bg-white/10"}><ArrowLeft className="h-5 w-5" /></Link><h1 className={web ? "yomi-workspace-title truncate" : "truncate text-xl font-bold text-white"}>{sourceName}</h1></div>
-          {web && sourceActions}
+        <div className="flex flex-wrap items-center gap-2"><div className="flex min-w-0 items-center gap-3"><Link to="/browse" aria-label="Back to sources" className="yomi-utility-button"><ArrowLeft className="h-5 w-5" /></Link><h1 className="yomi-workspace-title truncate">{sourceName}</h1></div>
+          {sourceActions}
           {(query.trim() || hasEnvelope) && (libraryKey
             ? <button type="button" disabled={isPinned || !ready} onClick={() => void pin()} className="yomi-button yomi-button-secondary shrink-0"><Pin />{isPinned ? "Pinned" : "Pin Search"}</button>
             : <SettingsLink to="/settings/connection" className="yomi-text-link shrink-0 text-sm">Connect to pin searches</SettingsLink>)}
@@ -186,7 +184,7 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
           navigate(buildSourceBrowsePath(sourceId, input, nextFilters));
         }}><label className="relative min-w-0 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" /><input aria-label="Search manga in source" placeholder="Search manga in source..." className="yomi-field w-full !pl-10" value={input} onChange={(event) => setInput(event.target.value)} /></label><button type="submit" className={secondary}>Search</button></form>
         <div className="flex flex-wrap items-center gap-2">
-          {web ? listings : sourceActions}
+          {listings}
           {libraryKey && connected && <button className={secondary}
             onClick={() => setReview({view, defaults:true, books:[]})}>Default collection</button>}
           {libraryKey && ready && !catalog.isError && eligible.length > 0 && <button className={secondary}
@@ -195,7 +193,6 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
           <button type="button" disabled={metadata.isLoading || !!model && !model.nodes.length} aria-expanded={!!editor} onClick={() => editor ? setEditor(undefined) : openFilters()} className={secondary}><SlidersHorizontal />{metadata.isError ? "Retry filters" : hasEnvelope ? `Filters applied${activeCount ? ` (${activeCount})` : ""}` : "Filters"}</button>
           {hasEnvelope && <button type="button" onClick={clear} className="text-xs text-yomi-jade underline">Clear filters</button>}
           {model && !model.nodes.length && <span className="text-xs text-slate-400">This source has no catalog filters.</span>}
-          {!web && listings}
         </div>
         {editor && model && <>{editor.signature !== model.signature && <p role="status" className="text-xs text-amber-200">The available filters changed. Review the provided defaults before applying.</p>}<CatalogFilterForm key={`${sourceId}:${model.signature}`} model={model} initialValues={editor.signature === model.signature ? editor.values : model.defaults} onApply={apply} onCancel={() => setEditor(undefined)} /></>}
       </div>

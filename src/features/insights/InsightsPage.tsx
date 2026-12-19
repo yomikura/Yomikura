@@ -1,7 +1,7 @@
 import {useDesktopAuthRevision} from "../../api/suwayomi/desktopAuth";
 import {BookLink,useBookListView} from "../../app/BookNavigation";
 import "./readingStats.css";
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -55,9 +55,8 @@ function LibraryInsights({ backend, calendar, embedded, account }: { account:str
       <button type="button" className="yomi-icon-button shrink-0" disabled={library.isFetching} aria-label="Refresh library insights" onClick={() => void library.refetch()}><RefreshCw aria-hidden="true" className={library.isFetching ? "animate-spin" : ""} /></button>
     </header>
     {!embedded && <nav className="mb-6 flex gap-5 text-sm" aria-label="Reading insights"><Link className="yomi-text-link" aria-current={calendar ? "page" : undefined} to="/upcoming">Release calendar</Link><Link className="yomi-text-link" aria-current={!calendar ? "page" : undefined} to="/statistics">{t("statistics")}</Link></nav>}
-    {isTauri() && time}
     {library.isPending ? <p role="status">Opening your library…</p> : library.isError ? <div className="yomi-surface p-6" role="alert"><p>The complete library couldn’t be loaded. Your books and progress are safe.</p><button className="yomi-button yomi-button-secondary mt-4" onClick={() => void library.refetch()}>Retry library insights</button></div> : library.data.kind === "calendar" ? <ReleaseCalendar books={library.data.books} sdk={sdk} backendKey={backend.key} account={JSON.stringify([backend.libraryId,account])} /> : <ReadingStatistics books={library.data.books} backend={backend} />}
-    {!isTauri() && time}
+    {time}
   </div>;
 }
 function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backend: Backend }) {
@@ -93,12 +92,6 @@ function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backen
   const format = (n: number | string) => typeof n === "number" ? n.toLocaleString(language) : n;
   const metric = ([label, value]: Count) => <div key={label}><dt>{label}</dt><dd>{format(value)}</dd></div>;
   const explanation = <>The Reading and Completed counts match those collections in Library. Completed &amp; caught up counts finished series with every listed chapter read. Saved counts are chapters, including alternate translations. Device and server copies may overlap.</>;
-
-  if (isTauri()) return <>
-    <dl className="yomi-statistics-grid">{[...shelves, ...chapters, ...saved, tracking].map(metric)}</dl>
-    <p className="mt-5 text-xs leading-6 text-slate-400">{snapshot ? "Showing the last saved library counts." : "Counts reflect the complete library."} {explanation}</p>
-    {genres.length > 0 && <section className="yomi-surface mt-8 p-6" aria-labelledby="genres-title"><h2 id="genres-title" className="font-display text-2xl text-slate-100">The worlds you return to</h2><div className="mt-5 space-y-4">{genres.map(([name, count]) => <div key={name}><div className="mb-2 flex justify-between gap-4 text-sm text-slate-300"><span>{name}</span><span>{format(count)} {count === 1 ? "book" : "books"}</span></div><div className="h-1 rounded bg-white/10"><div className="h-full rounded bg-yomi-jade" style={{ width: `${count / Math.max(1, books.length) * 100}%` }} /></div></div>)}</div></section>}
-  </>;
 
   const bar = ([label, value]: [string, number]) => <div key={label}>
     <dt>{label}</dt>

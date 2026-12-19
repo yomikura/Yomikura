@@ -450,7 +450,7 @@ export default function LibraryPage() {
   const shelfPosition = JSON.stringify([shelfKey, grouping, activeCategoryId, searchQuery, metadata, filterChoices,
     sortMode, sortDescending, libraryViewMode, experience.incognito]);
   const selectShelf = (id: string | number | null) => {
-    if (!isTauri() && String(id ?? "") !== String(activeCategoryId ?? "")) {
+    if (String(id ?? "") !== String(activeCategoryId ?? "")) {
       const positions = shelves.current;
       if (!experience.incognito) positions.set(shelfPosition,window.scrollY);
       if (positions.size > 60) positions.delete(positions.keys().next().value!);
@@ -588,7 +588,7 @@ export default function LibraryPage() {
       />
 
 
-      {!isTauri() && !isSelectMode && (activeFilterCount > 0 || metadataActive) &&
+      {!isSelectMode && (activeFilterCount > 0 || metadataActive) &&
         <div className="room-filter-list" role="group" aria-label="Active library filters">
           {libraryFilterChoices.map(([field, label, include, exclude]) => {
             const choice = filterChoices[field];

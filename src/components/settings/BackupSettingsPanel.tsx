@@ -181,14 +181,14 @@ export function BackupSettingsPanel({
           {t("create_backup")}
         </button>
 
-        <label className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-3 font-semibold text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer transition disabled:opacity-50">
+        <label className="yomi-button yomi-button-secondary flex-1 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
           {restoringBackup ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
           {t("upload_restore_backup")}
           <input
             type="file"
             accept=".tachibk"
             onChange={handleFileChange}
-            className="hidden"
+            className="sr-only"
             disabled={backupUnavailable}
           />
         </label>

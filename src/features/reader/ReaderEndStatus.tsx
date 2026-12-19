@@ -1,5 +1,4 @@
 import { ArrowRight, BookOpen, CircleAlert, Info, Loader2, RefreshCw } from "lucide-react";
-import { isTauri } from "../../stores/useSettingsStore";
 import { Link } from "react-router-dom";
 import type { ReaderEndState } from "./readerEndState";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -36,13 +35,12 @@ export function ReaderEndStatus({ chapterName, mangaId, state, finished, pagesRe
     : messages[state];
   const gap = state === "next" && pagesReady && !pagesFailed && gapCount > 0;
   const busy = checking || state === "checking";
-  const desktop = isTauri();
-  return <section className="yomi-reader-end mx-auto w-full max-w-2xl px-6 py-12 text-left" style={desktop ? { minHeight: "var(--reader-end-height, 320px)" } : undefined} aria-label={language === "en" ? "Chapter end" : t("chapter_end")} onClick={(event) => event.stopPropagation()}>
+  return <section className="yomi-reader-end mx-auto w-full max-w-2xl px-6 py-12 text-left" aria-label={language === "en" ? "Chapter end" : t("chapter_end")} onClick={(event) => event.stopPropagation()}>
     <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">{t(finished && pagesReady && !pagesFailed ? "chapter_end_finished" : "chapter_end")}</p>
     <h2 className="mb-6 break-words font-display text-2xl text-slate-100">{chapterName}</h2>
     <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-ink-900 p-4" role="status">
       {pagesFailed ? <CircleAlert aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" /> : busy ? <Loader2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-slate-300" /> : <Info aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[rgb(var(--yomi-signature))]" />}
-      <div><p className="font-medium text-slate-100">{gap ? t(gapCount === 1 ? "chapter_missing_one" : "chapter_missing_many", { count: gapCount }) : t(title)}</p><p className={!desktop && state === "caught-up" && pagesReady && !pagesFailed ? "sr-only" : "mt-2 text-sm leading-6 text-slate-300"}>{t(detail)}</p></div>
+      <div><p className="font-medium text-slate-100">{gap ? t(gapCount === 1 ? "chapter_missing_one" : "chapter_missing_many", { count: gapCount }) : t(title)}</p><p className={state === "caught-up" && pagesReady && !pagesFailed ? "sr-only" : "mt-2 text-sm leading-6 text-slate-300"}>{t(detail)}</p></div>
     </div>
     <div className="mt-5 flex flex-wrap gap-3">
       {state === "next" && onNext && pagesReady && !pagesFailed && <button type="button" className="yomi-button yomi-button-primary" onClick={onNext}>{t("continue_reading")}<ArrowRight aria-hidden="true" /></button>}

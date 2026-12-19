@@ -600,6 +600,57 @@ mod tests {
         }
     }
     #[test]
+    fn reading_actions_belong_to_their_offer_and_do_not_leak_into_private_alerts() {
+        for (kind, action, label, destination) in [
+            (Kind::Chapters, "seen", "Mark as seen", "updates"),
+            (Kind::DownloadDone, "read", "Read now", "downloads"),
+        ] {
+            let id = uuid::Uuid::new_v4();
+            let extra = Extra {
+                token: Some(id),
+                action: Some(action.into()),
+                count: Some(12),
+                books: Some(5),
+                ..Default::default()
+            };
+            let cover = Some("file:///local/cover&art.png");
+            let xml = kind.rich_xml(false, false, None, &extra, cover);
+            assert!(xml.contains(&format!(r#"content="{label}" arguments="{action}""#)));
+            assert!(xml.contains("file:///local/cover&amp;art.png"));
+            assert!(!xml.contains(&id.to_string()));
+            if action == "seen" {
+                assert!(xml.contains("12 new chapters across 5 books."));
+            }
+            let target = kind.target(false, false, &extra, action).unwrap();
+            assert_eq!(
+                serde_json::to_value(target).unwrap(),
+                serde_json::json!({"alertaction":{"action":action,"token":id.to_string()}})
+            );
+            for args in ["", "view"] {
+                assert!(matches!(
+                    kind.target(false, false, &extra, args),
+                    Some(Destination::Notification(route)) if route == destination
+                ));
+            }
+            for other in ["pause", "read", "seen", "https://example.invalid/"] {
+                if other != action {
+                    assert!(kind.target(false, false, &extra, other).is_none());
+                }
+            }
+            let private = kind.rich_xml(false, true, None, &extra, cover);
+            assert!(private.contains("Open Yomikura"));
+            for detail in [label, "file:///", "12 new chapters", "5 books"] {
+                assert!(!private.contains(detail));
+            }
+            assert!(kind.target(false, true, &extra, action).is_none());
+            assert!(kind.target(true, false, &extra, action).is_none());
+            assert!(kind
+                .target(false, false, &Extra::default(), action)
+                .is_none());
+        }
+    }
+
+    #[test]
     fn progress_and_result_share_a_slot_and_fixed_route() {
         for server in [false, true] {
             let (slot, _, _) = Kind::DownloadProgress.content(server);

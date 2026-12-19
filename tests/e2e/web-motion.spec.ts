@@ -1,3 +1,4 @@
+import {desktopPreview} from "./fixtures/desktopPreview";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 async function enter(page: Page, preference: "app" | "system" | "normal") {
@@ -258,33 +259,9 @@ test("preference switch thumbs stay inside the track before and after a keyboard
   await expect(toggle).toBeChecked({ checked: initial });
 });
 
-// Render the Desktop-only branches with a stubbed IPC boundary. The actual
-// Windows host has a separate qualification pass.
 for (const [width,height,themeMode] of [[1440,900,"dark"],[1024,768,"light"]] as const) {
   test("Desktop reader settings and History align at "+width+"px with simulated IPC",async({page},info)=>{
-    await page.setViewportSize({width,height});
-    await page.emulateMedia({reducedMotion:"reduce"});
-    await page.route("**/api/graphql",r=>r.abort());
-    await page.addInitScript(mode=>{
-      localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
-        mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",
-        connectionStatus:"connected",themeMode:mode,colorPalette:mode==="light"?"forest":"ember"
-      }}));
-      let token=0;
-      Object.assign(window,{
-        __TAURI_INTERNALS__:{
-          metadata:{currentWindow:{label:"main"},currentWebview:{label:"main"}},
-          transformCallback:()=>++token,unregisterCallback(){},
-          async invoke(cmd:string){
-            if(cmd==="get_desktop_preferences")return {preferences:{protectContent:false,requireUnlock:false,closeToTray:false},locked:false};
-            if(cmd==="plugin:event|listen")return ++token;
-            if(cmd==="notification_permission")return "default";
-            return null;
-          }
-        },
-        __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
-      });
-    },themeMode);
+    await desktopPreview(page,width,height,themeMode);
     await page.goto("/settings/reader");
     await expect(page.locator(".prefs-platform")).toContainText("Desktop");
     const first=page.locator("#reader-infinite-reading");
@@ -362,3 +339,106 @@ for (const mode of ["normal", "system", "app"] as const) {
     await expect(demo).toHaveAttribute("aria-checked","true");
   });
 }
+
+for (const [width,height,theme] of [[1440,900,"dark"],[1024,768,"light"]] as const) {
+  test("Desktop reading room interactions at "+width+"px with simulated IPC", async({page},info)=>{
+    await desktopPreview(page,width,height,theme);
+    const capture=async(name:string)=>{
+      await page.evaluate(()=>document.fonts.ready);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThan(2);
+      await page.screenshot({path:info.outputPath("desktop-"+name+".png"), animations:"disabled"});
+    };
+    await page.goto("/settings/statistics");
+    await expect(page.locator(".prefs-platform")).toContainText("Desktop");
+    await expect(page.locator(".reading-ring")).toHaveAccessibleName(/of chapters read/);
+    const settings=page.getByRole("dialog",{name:"Settings",exact:true});
+    await expect(settings).toBeVisible();
+    const backdrop=page.locator(".yomi-settings-backdrop");
+    await expect(backdrop).toHaveCSS("width", width+"px");
+    const rect=await settings.boundingBox();
+    expect(Math.abs(rect!.x + rect!.width/2 - width/2)).toBeLessThan(2);
+    await capture("stats");
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await expect(page).toHaveURL(/\/library$/);
+    const tools=page.locator(".room-utilities");
+    const quick=tools.getByRole("button",{name:"Quick Open"});
+    await expect(quick).toBeVisible();
+    await quick.click();
+    await expect(page.getByRole("dialog",{name:"Quick Open"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(quick).toBeFocused();
+    await page.goto("/updates");
+    const tabs=page.locator(".feed-tabs button");
+    await expect(tabs).toHaveCount(4);
+    const filter=page.locator(".feed-filters");
+    await filter.press("Enter");
+    await expect(page.locator(".room-release-panel")).toBeVisible();
+    await filter.press("Enter");
+    await expect(filter).toHaveAttribute("aria-expanded","false");
+    const unseen=page.locator(".feed-toggle input");
+    const before=await unseen.isChecked();
+    await unseen.press("Space");
+    await expect(unseen).toBeChecked({checked:!before});
+    await unseen.press("Space");
+    await capture("updates");
+    await page.goto("/manga/10002");
+    const find=page.locator(".room-chapter-find");
+    await find.press("Enter");
+    const search=page.locator(".yomi-chapter-filter-row input");
+    await expect(search).toBeFocused();
+    await search.fill("Journey");
+    await search.press("Escape");
+    await expect(find).toBeFocused();
+    await expect(page.getByText("Journey",{exact:true})).toBeVisible();
+    await capture("book");
+    await page.getByRole("button",{name:"More book actions"}).click();
+    await expect(page.getByRole("button",{name:"Copy title"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.goto("/library");
+    const activity=page.getByRole("button",{name:"Activity",exact:true});
+    await activity.press("Enter");
+    await expect(page.getByRole("dialog",{name:"Activity"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(activity).toBeFocused();
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const nav=page.getByRole("navigation",{name:"Primary navigation"});
+    const updates=nav.getByRole("link",{name:"Updates",exact:true});
+    await updates.click();
+    await expect(updates).toHaveAttribute("aria-current","page");
+    await expect.poll(()=>marker(updates)).toBe("room-settle");
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await expect.poll(()=>marker(updates)).toBe("none");
+  });
+}
+
+test("Desktop distinguishes local copies and preserves the compact reader ending",async({page},info)=>{
+  await desktopPreview(page,1024,768,"light");
+  await page.goto("/manga/10002");
+  await page.getByRole("button",{name:"Save Chapter 1: The Journey Begins for offline reading"}).click();
+  const saved=page.getByRole("button",{name:"Saved on this device",exact:true});
+  await expect(saved).toBeVisible({timeout:15000});
+  await saved.press("Enter");
+  const panel=page.getByRole("dialog",{name:"Reading availability"});
+  await expect(panel).toContainText("Saved here");
+  await expect(panel).not.toContainText(/browser|site.s data/i);
+  await panel.locator("summary").press("Enter");
+  await expect(panel.locator("li")).toHaveCount(1);
+  await page.screenshot({path:info.outputPath("desktop-availability.png")});
+  await page.keyboard.press("Escape");
+  await expect(saved).toBeFocused();
+  await page.goto("/reader/20002");
+  const ending=page.getByRole("region",{name:"Chapter end",exact:true});
+  await expect(ending).toBeVisible();
+  await expect(page.getByRole("region",{name:"Reading surface"})).toHaveAttribute("aria-busy","false");
+  await page.mouse.move(470,350);
+  await page.mouse.wheel(0,100000);
+  await expect(ending).toBeInViewport({ratio:.99});
+  const bounds=await ending.boundingBox();
+  expect(bounds!.height).toBeLessThan(175);
+  expect(bounds!.width).toBeLessThanOrEqual(448);
+  const seek=page.locator(".yomi-reader-seek");
+  await expect(seek).toBeVisible();
+  expect(bounds!.y + bounds!.height).toBeLessThan((await seek.boundingBox())!.y);
+  await page.screenshot({path:info.outputPath("desktop-ending.png")});
+});

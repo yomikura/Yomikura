@@ -5,7 +5,6 @@
   box-shadow:0 28px 100px #0006;color:var(--text-strong);animation:yomi-dialog-enter 180ms var(--ease-out);
   container-type:inline-size;
 }
-.prefs-direct{width:min(calc(100% - 32px),1100px);height:min(824px,calc(100dvh - 88px));margin:24px auto;box-shadow:0 10px 32px #0001}
 .yomi-settings{
   display:grid;grid-template-columns:clamp(204px,23cqw,248px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
   height:100%;min-height:0;--accent:rgb(var(--yomi-signature));--wash:rgba(var(--yomi-signature),.12);
@@ -96,8 +95,6 @@
 @media(max-width:760px){
  .yomi-settings-backdrop{padding:0}
  .yomi-settings-window{border:0;border-radius:0}
- .prefs-direct{width:100%;height:calc(100dvh - 76px - env(safe-area-inset-bottom));margin:0}
- .prefs-direct .yomi-settings-content{padding-bottom:96px;scroll-padding-bottom:80px}
 }
 
 @media(min-width:761px) and (max-height:860px){

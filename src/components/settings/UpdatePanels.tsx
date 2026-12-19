@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { SettingsLink } from "../SettingsLink";
 import { lazy, Suspense, useState } from "react";
 import { useServerRelease } from "../../hooks/useServerRelease";
@@ -10,6 +11,7 @@ import { AppUpdateError } from "../AppUpdateError";
 
 const ReleaseReview=lazy(()=>import("../ReleaseReview"));
 export function TauriUpdaterRow() {
+  const {t}=useTranslation();
   const {update:updateInfo,error,block,checked,checking,installing,refresh,install,progress}=useDesktopAppUpdate();
   const [review,show]=useState<typeof updateInfo>(null);
   const percent=progress?.total && !progress.finished ? Math.min(100,Math.floor(progress.loaded/progress.total*100)) : null;
@@ -30,7 +32,7 @@ export function TauriUpdaterRow() {
       {updateInfo && <div className="rounded-lg border border-white/5 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-200">Update Available: v{updateInfo.version}</span>
-          <button className="yomi-text-link text-sm" type="button" aria-haspopup="dialog" onClick={()=>show(updateInfo)}>What’s new</button>
+          <button className="yomi-text-link text-sm" type="button" aria-haspopup="dialog" onClick={()=>show(updateInfo)}>{t("offer_new")}</button>
         </div>
         {review===updateInfo && <Suspense fallback={null}><ReleaseReview close={()=>show(null)}/></Suspense>}
         <button onClick={() => void install()} disabled={installing} className="w-full flex items-center justify-center gap-2 rounded-lg bg-yomi-jade py-2 px-4 text-xs font-bold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50">

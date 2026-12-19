@@ -1,4 +1,4 @@
-/* Reading-room rhythm. All new chrome is opt-in at the web host boundary.
+/* Reading-room rhythm. Shared by the browser and the Desktop webview.
    Never make a state change depend on the end of an animation. */
 :root {
   --room-press: 80ms;

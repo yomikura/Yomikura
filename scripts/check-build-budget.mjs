@@ -105,7 +105,9 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  readingTranslationPerLanguageBytes: 38 * 1024 + 256,
+  // Release, Activity, transfer and offline availability use 37 additional
+  // messages. Only the selected language is loaded.
+  readingTranslationPerLanguageBytes: 38 * 1024 + 256 + 2560,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   largestJavaScriptBytes: 369 * 1024 + checkpointBytes + releaseShellBytes,

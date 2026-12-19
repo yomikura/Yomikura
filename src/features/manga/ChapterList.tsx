@@ -268,14 +268,14 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
               onClick={() => changePolicy({ filter: key })}>
               {t(label)} <small>{counts[key]}</small>
             </button>)}
-          {!isTauri() && <button type="button" ref={searchTrigger} className="room-chapter-find" aria-label={t("search_chapters")} data-tooltip=""
+          <button type="button" ref={searchTrigger} className="room-chapter-find" aria-label={t("search_chapters")} data-tooltip=""
             aria-expanded={finding || advanced} aria-pressed={finding || !!query}
             onClick={() => { setFinding(!finding && !advanced); setAdvanced(false); }}>
             <Search aria-hidden="true" />
-          </button>}
+          </button>
           <button type="button" aria-label="Chapter search and filters" data-tooltip="" aria-expanded={advanced}
             aria-pressed={advanced || compound || !!query || scanlator !== "all" || !!preferred.length} onClick={() => { setFinding(false); setAdvanced(!advanced); }}>
-            {isTauri() ? <Search aria-hidden="true"/> : <SlidersHorizontal aria-hidden="true" />}
+            <SlidersHorizontal aria-hidden="true" />
           </button>
         </div>
         {!advanced && !finding && (query || scanlator !== "all") && <button type="button" className="yomi-text-link text-xs" onClick={() => setAdvanced(true)}>{[query, scanlator !== "all" && scanlator].filter(Boolean).join(" · ")}</button>}
@@ -290,17 +290,14 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
               }
             }} onChange={(event) => setQuery(event.target.value)} placeholder={t("search_chapters") + "…"} /></label>
           {advanced && <>
-          {isTauri() && <ThemedSelect disabled={bulkBusy} className="yomi-field" aria-label={t("chapter_filter_status")} value={filter} onValueChange={(value) => changePolicy({ filter: value as ChapterFilter })}>
-            {chapterFilters.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
-          </ThemedSelect>}
           <button type="button" disabled={bulkBusy} className={secondaryButton} aria-pressed={policy.descending} onClick={() => changePolicy({ descending: !policy.descending })}>{t(policy.descending ? "chapter_descending" : "chapter_ascending")}</button>
           </>}
         </div>}
         {advanced && <><div className="yomi-chapter-advanced"><ThemedSelect disabled={bulkBusy} className="yomi-field !w-auto" aria-label={t("chapter_reading_order")} value={policy.sort} onValueChange={(value) => changePolicy({ sort: value as typeof policy.sort })}><option value="number">{t("chapter_number")}</option><option value="source">{t("chapter_source_order")}</option><option value="date">{t("publication_date")}</option></ThemedSelect>
           <ThemedSelect disabled={bulkBusy || unknown} className="!w-auto" aria-label={t("chapter_filter_scanlator")} value={scanlator} onValueChange={(value) => changePolicy({ scanlator: value })}><option value="all">{t("all_scanlators")}</option>{scanlators.map((name) => <option key={name} value={name}>{name}</option>)}</ThemedSelect>
         </div>
-        <details className="room-conditions" open={isTauri() || compound || undefined}>
-          <summary className={isTauri() ? "hidden" : undefined}>Additional conditions</summary>
+        <details className="room-conditions" open={compound || undefined}>
+          <summary>Additional conditions</summary>
           <div className="yomi-chapter-advanced pb-2">
           {["Read","Bookmarked","Downloaded"].map((label,i) => <label key={label} className="text-xs text-slate-400">
             {label}<ThemedSelect className="yomi-field" aria-label={label + " condition"} disabled={bulkBusy} value={traits[i]}

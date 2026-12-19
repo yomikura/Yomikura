@@ -1,3 +1,4 @@
+import { useTranslation } from "../hooks/useTranslation";
 import {useState,useEffect,useRef} from "react";
 import {createPortal} from "react-dom";
 import {ArrowRight, Clock3, ChevronDown, Download, ExternalLink, FileText, X} from "lucide-react";
@@ -11,6 +12,7 @@ import {AppUpdateError} from "./AppUpdateError";
 import "./releaseReview.css";
 
 export default function ReleaseReview({close}:{close:()=>void}){
+  const {t}=useTranslation();
   const {update,installing,install,progress,block,error,postpone}=useDesktopAppUpdate();
   const [confirmSkip,requestSkip]=useState(false);
   const [unsaved,report]=useState(false);
@@ -46,29 +48,29 @@ export default function ReleaseReview({close}:{close:()=>void}){
   return createPortal(
     <div className="yomi-dialog-backdrop release-shade" onKeyDown={e=>e.stopPropagation()} onMouseDown={e=>{if(e.target===e.currentTarget)back()}}>
       <div {...modal} role="dialog" aria-modal="true" aria-labelledby="release-title" className="release-review">
-        <button ref={closeButton} className="yomi-icon-button release-close" type="button" aria-label="Close update details" onClick={back}><X/></button>
+        <button ref={closeButton} className="yomi-icon-button release-close" type="button" aria-label={t("offer_close")} onClick={back}><X/></button>
         <div className="release-scroll">
           <header className="release-paint">
             <img className="release-night" src={companion?picture:"identity/journal.webp"} alt=""/>
             <img className="release-day" src={companion?"identity/sanctuary-"+theme+"-day.webp":"identity/first-shelf-day.webp"} alt=""/>
             <div>
               <span>Yomikura · Desktop</span>
-              <h2 id="release-title">An update awaits</h2>
+              <h2 id="release-title">{t("offer_heading")}</h2>
               <p><bdi>v{APP_VERSION}</bdi> <ArrowRight aria-label="to"/> <strong><bdi>v{version}</bdi></strong></p>
             </div>
           </header>
           <div className="release-copy">
-            <h3>{rows.length?"What’s new":notes?"Release notes":"Before you update"}</h3>
+            <h3>{rows.length?t("offer_new"):notes?t("offer_notes"):t("offer_before")}</h3>
             {rows.length>0 && <ul>{rows.map(({title,detail},index)=><li key={index}>
               <span className="release-art" aria-hidden="true"/>
               <div><strong>{title}</strong>{detail && <p>{detail}</p>}</div>
             </li>)}</ul>}
             {notes && (rows.length?<details>
-              <summary tabIndex={0}><FileText/>Release notes<ChevronDown/></summary><p className="release-prose">{notes}</p>
+              <summary tabIndex={0}><FileText/>{t("offer_notes")}<ChevronDown/></summary><p className="release-prose">{notes}</p>
             </details>:<p className="release-prose">{notes}</p>)}
-            {!notes && <p>The release feed didn’t include notes. You can read the announcement on the official releases page.</p>}
-            <a href="https://github.com/Yumekaz/Yomikura/releases" target="_blank" rel="noopener noreferrer" className="yomi-text-link">Official releases <ExternalLink/></a>
-            <p>Yomikura saves active downloads before installation and restarts after the update. Finish any library restore first.</p>
+            {!notes && <p>{t("offer_empty")}</p>}
+            <a href="https://github.com/Yumekaz/Yomikura/releases" target="_blank" rel="noopener noreferrer" className="yomi-text-link">{t("offer_official")} <ExternalLink/></a>
+            <p>{t("offer_handoff")}</p>
             {(block || error) && <div ref={problem} tabIndex={-1}>
               {block && <p role="alert">{UPDATE_BLOCK_MESSAGES[block]}</p>}
               {error && <AppUpdateError error={error}/>}
@@ -76,16 +78,16 @@ export default function ReleaseReview({close}:{close:()=>void}){
           </div>
         </div>
         <footer>
-          {unsaved && <p role="alert">This device couldn’t save your reminder. You can still close this window.</p>}
+          {unsaved && <p role="alert">{t("offer_reminder_error")}</p>}
           {installing?<div className="release-progress" role="status">
-            <span>{progress?.finished?"Preparing installation…":pct===undefined?"Preparing update…":"Downloading · "+pct+"%"}</span>
-            <progress max={100} value={progress?.finished?undefined:pct} aria-label="Update progress"/>
-          </div>:confirmSkip?<><p role="status">Skip v{version}? You can still check manually in Settings → About.</p>
-            <button ref={cancel} className="yomi-button yomi-button-secondary" onClick={back}>Cancel</button>
-            <button className="yomi-button yomi-button-primary" onClick={()=>later("skip")}>Skip v{version}</button></>:<>
-            <button ref={skip} className="release-skip" onClick={()=>requestSkip(true)}>Skip this version</button>
-            <button className="yomi-button yomi-button-secondary" onClick={()=>later("tomorrow")}><Clock3/>Remind me tomorrow</button>
-            <button className="yomi-button yomi-button-primary" onClick={()=>void install()}><Download/>Download &amp; restart</button>
+            <span>{progress?.finished?t("offer_prepare_install"):pct===undefined?t("offer_preparing"):t("update_download_active")+" · "+pct+"%"}</span>
+            <progress max={100} value={progress?.finished?undefined:pct} aria-label={t("offer_progress")}/>
+          </div>:confirmSkip?<><p role="status">{t("offer_confirm",{version})}</p>
+            <button ref={cancel} className="yomi-button yomi-button-secondary" onClick={back}>{t("cancel")}</button>
+            <button className="yomi-button yomi-button-primary" onClick={()=>later("skip")}>{t("offer_skip",{version})}</button></>:<>
+            <button ref={skip} className="release-skip" onClick={()=>requestSkip(true)}>{t("offer_skip_version")}</button>
+            <button className="yomi-button yomi-button-secondary" onClick={()=>later("tomorrow")}><Clock3/>{t("offer_tomorrow")}</button>
+            <button className="yomi-button yomi-button-primary" onClick={()=>void install()}><Download/>{t("offer_restart")}</button>
           </>}
         </footer>
       </div>

@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({ check: vi.fn(), invoke: vi.fn(), relaunch: vi.
 vi.mock("@tauri-apps/plugin-updater", () => ({ Update: class { constructor(offer: object) { return offer; } } }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: mocks.relaunch }));
 vi.mock("@tauri-apps/api/core", async (original) => ({ ...await original<typeof import("@tauri-apps/api/core")>(), invoke: (command: string, ...args: unknown[]) => command === "check_stable_desktop_update" ? mocks.check(...args) : mocks.invoke(command, ...args) }));
-vi.mock("../../stores/useSettingsStore", () => ({ useSettingsStore: vi.fn() }));
+vi.mock("../../stores/useSettingsStore", () => ({
+  useSettingsStore: (select: (settings: { language: string }) => unknown) => select({ language: "en" }),
+}));
 vi.mock("../../stores/useDownloadStore", () => ({
   useDownloadStore: { getState: () => ({ pauseForShutdown: mocks.pause, restoreDownloadJobs: mocks.resume }) },
 }));

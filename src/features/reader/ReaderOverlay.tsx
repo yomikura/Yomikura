@@ -3,7 +3,7 @@ import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Undo2, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Sliders, Play, Pause, BookOpen, Maximize, Minimize, Keyboard, LayoutPanelTop, X } from "lucide-react";
-import { FitMode, PageSpread, ReaderMode, type ImageFilters, isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { FitMode, PageSpread, ReaderMode, type ImageFilters, useSettingsStore } from "../../stores/useSettingsStore";
 import { useReaderImageSource } from "./useReaderImageSource";
 import { ProgressSyncStatus } from "../../components/ProgressSyncStatus";
 import { StripPageGap } from "../../components/settings/StripPageGap";
@@ -220,7 +220,7 @@ export function ReaderOverlay({
       <input type="checkbox" checked={pageLayout[key]} onChange={e=>changeLayout({[key]:e.target.checked})}/></label>;
   const shownPage = seekPreview ?? currentPage;
   const returnTitle = returnPage === undefined ? "" : t("jump_back", {page:returnPage + 1});
-  const toolLabel = (tab: ReaderPanel) => tab === "scroll" && !strip && !isTauri() ? "Timed page turns" : t(panelLabels[tab]);
+  const toolLabel = (tab: ReaderPanel) => tab === "scroll" && !strip ? t("reader_timed") : t(panelLabels[tab]);
   const panelLabel = activeSubTab ? toolLabel(activeSubTab) : "";
 
   return (
@@ -419,7 +419,7 @@ export function ReaderOverlay({
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col">
-                    <span className={optionLabel}>{strip ? t("reader_auto_scroll") : isTauri() ? "Timed page turns" : "Automatic playback"}</span>
+                    <span className={optionLabel}>{strip ? t("reader_auto_scroll") : t("reader_timed")}</span>
                     <span className="text-xs text-slate-500">{strip ? t("reader_auto_scroll_hint") : "Stops at the end of this chapter"}</span>
                   </div>
                   <button
@@ -473,7 +473,7 @@ export function ReaderOverlay({
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => { onJumpToPage(idx); if (!isTauri()) closePanel(); }}
+                    onClick={() => { onJumpToPage(idx); closePanel(); }}
                     aria-label={t("reader_go_to_page", { page: idx + 1 })}
                     aria-current={isCurrent ? "page" : undefined}
                     className={`relative h-14 w-10 flex-shrink-0 overflow-hidden rounded border transition-[border-color,opacity] duration-150 ${

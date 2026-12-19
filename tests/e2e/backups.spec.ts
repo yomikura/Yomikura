@@ -462,3 +462,31 @@ test("a failed device backup raises one discreet notification without exposing t
   await expect.poll(()=>page.evaluate(async()=>(await (await navigator.serviceWorker.ready).getNotifications())
     .map(n=>[n.tag,n.body]))).toEqual([["yomikura.backup","Open Yomikura to review activity."]]);
 });
+
+test("Escape dismisses only the restore choices and returns to the file control without uploading",async({context,page})=>{
+  const state=await connectFixture(context);
+  await page.goto("/settings/backup");
+  const settings=page.getByRole("dialog",{name:"Settings",exact:true});
+  const file=settings.locator('input[accept=".tachibk"]');
+  await expect(file).toBeEnabled();
+  await file.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(file).toBeFocused();
+  await expect(file.locator("..")).toHaveCSS("outline-style","solid");
+  await file.setInputFiles({name:"cancel.tachibk",mimeType:"application/gzip",buffer:archive});
+  const picker=page.getByRole("dialog",{name:"Choose what to restore"});
+  const books=picker.getByRole("checkbox").first();
+  await books.press("Space");
+  await expect(books).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/backup$/);
+  await expect(file).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  expect(state.restores).toBe(0);
+  expect(state.exports).toBe(0);
+  expect(state.validations).toBe(0);
+});

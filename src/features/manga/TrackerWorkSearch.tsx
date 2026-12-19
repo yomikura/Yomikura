@@ -1,4 +1,3 @@
-import { isTauri } from "../../stores/useSettingsStore";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 import { LibraryCover } from "../../components/library/LibraryCover";
@@ -41,13 +40,13 @@ export function TrackerWorkSearch({ backend, mangaId, mangaTitle, trackerId, sup
     finally { if (request === generation.current) setBusy(null); }
   };
   return <div className="mt-4 space-y-3 border-t border-white/10 pt-4" aria-busy={!!busy} onKeyDown={event => {
-    if (event.key !== "Escape" || event.nativeEvent.isComposing || isTauri()) return;
+    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
     event.stopPropagation();
     event.preventDefault();
     if (busy !== "bind") cancel();
   }}>
     <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-      <label className="block text-xs text-slate-300">Search tracker works<input className="yomi-field mt-2 w-full" value={query} autoFocus={!isTauri()} onChange={event => {
+      <label className="block text-xs text-slate-300">Search tracker works<input className="yomi-field mt-2 w-full" value={query} autoFocus onChange={event => {
         setQuery(event.target.value);
         // The confirmation must always belong to the currently displayed query.
         setSelected(undefined);

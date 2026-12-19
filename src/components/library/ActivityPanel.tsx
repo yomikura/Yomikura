@@ -75,9 +75,9 @@ export default function ActivityPanel({close}: {close: () => void}) {
       </section>}
       {!backend?.isDemo && !privateMode && (backup==="running" || backup==="error") &&
         <section><Link className="yomi-text-link" to="/settings/backup" onClick={close}>
-          {backup==="running"?"Backup in progress":"Review backup failure"}
+          {backup==="running"?t("activity_backup"):t("activity_failure")}
         </Link></section>}
-      <footer><Link className="yomi-text-link" style={{marginInlineEnd:"auto"}} to="/settings/library#system-notifications" onClick={close}>Notifications</Link><Link to="/updates" className="yomi-button yomi-button-secondary" onClick={close}>{t("updates")}</Link>
+      <footer><Link className="yomi-text-link" style={{marginInlineEnd:"auto"}} to="/settings/library#system-notifications" onClick={close}>{t("activity_notifications")}</Link><Link to="/updates" className="yomi-button yomi-button-secondary" onClick={close}>{t("updates")}</Link>
         <Link to={queue.length && !jobs.length ? "/downloads#server" : "/downloads"} className="yomi-button yomi-button-primary" onClick={close}>{t("downloads")}</Link></footer>
     </div>
   </dialog>;

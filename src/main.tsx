@@ -24,14 +24,12 @@ try {
 
 const runningInTauri = "__TAURI_INTERNALS__" in window;
 
-if (!runningInTauri) {
-  document.documentElement.classList.add("web-room");
-  // Optional movement must never hold up startup or offline navigation.
-  void import("./app/webMotion").then(({ installWebMotion }) => {
-    const dispose = installWebMotion();
-    import.meta.hot?.dispose(dispose);
-  }).catch(() => undefined);
-}
+// Both hosts share presentation. Lifecycle and service workers stay separate.
+document.documentElement.classList.add("web-room");
+void import("./app/webMotion").then(({ installWebMotion }) => {
+  const dispose = installWebMotion();
+  import.meta.hot?.dispose(dispose);
+}).catch(() => undefined);
 
 if (runningInTauri) {
   void import("./app/desktopQuit").then(({registerQuitCheckpoint}) => registerQuitCheckpoint())

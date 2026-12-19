@@ -7,7 +7,7 @@
 .release-paint .release-day,.light-theme .release-paint .release-night{display:none}
 .light-theme .release-paint .release-day{display:block}
 .release-paint::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 78%,var(--ink-950));z-index:-1}
-.release-paint div{max-width:60%;overflow-wrap:anywhere}
+.release-paint div{max-width:60%;overflow-wrap:anywhere;text-wrap:balance;hyphens:auto}
 .release-paint span{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:var(--room-accent)}
 .release-paint h2,.release-copy h3{font:570 clamp(32px,3.6vw,46px)/1.18 var(--font-display);letter-spacing:-.045em;margin:12px 0}
 .release-paint p{display:flex;align-items:center;gap:14px;font-variant-numeric:tabular-nums;font-size:20px;flex-wrap:wrap}
@@ -32,7 +32,7 @@
 .release-copy .release-prose{white-space:pre-wrap;padding:6px 0 18px;color:var(--text)}
 .release-review footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;padding:16px var(--pad);border-top:1px solid var(--line);background:var(--ink-900)}
 .release-review footer p,.release-progress{width:100%}
-.release-review footer button{min-height:42px}
+.release-review footer button{min-height:42px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .release-skip{color:var(--text-muted);margin-inline-end:auto;font-size:14px}
 .release-skip:hover{color:var(--text-strong);text-decoration:underline}
 .release-progress progress{display:block;width:100%;height:8px;accent-color:var(--room-accent);margin-top:8px}

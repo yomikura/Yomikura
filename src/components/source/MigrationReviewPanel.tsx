@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import {useMemo,useState} from "react";
 import { ArrowRight, Copy, ArrowRightLeft } from "lucide-react";
 import {useChapterGroups} from "../../features/manga/useChapterGroups";
@@ -14,6 +15,7 @@ export function MigrationReviewPanel({ sourceName,targetName,review, selected, o
   onShowEntry: () => void;
   approveLabel?: string;
 }) {
+  const {t}=useTranslation();
   const [exceptions,showExceptions]=useState(false);
   const rows=useMemo(()=>review.rows.map(row=>({...row,id:row.source.id})),[review]);
   const issues=useMemo(()=>rows.filter(row=>row.status!=="matched" || row.positionSkipped),[rows]);
@@ -26,19 +28,19 @@ export function MigrationReviewPanel({ sourceName,targetName,review, selected, o
   const unresolved=review.prior.some(row=>row.stage==="Removing original");
   const canCopy = !unresolved && (!review.prior.length || data.reconcile) && (data.chapters || data.categories) && (!data.chapters || matches > 0 && review.target.chapters.length > 0 && selected.size > 0);
   return <div className="transfer-review space-y-4">
-    <h3 className="transfer-heading" aria-label={"Review: "+review.source.title+" → "+review.target.title}>Compare editions</h3>
+    <h3 className="transfer-heading" aria-label={"Review: "+review.source.title+" → "+review.target.title}>{t("edition_compare")}</h3>
     <div className="transfer-pair">
-      <div><small>Original</small><strong><bdi>{review.source.title}</bdi></strong>
+      <div><small>{t("edition_original")}</small><strong><bdi>{review.source.title}</bdi></strong>
         <span>{sourceName||"Source unavailable"} · {review.source.chapters.length} {review.source.chapters.length===1?"chapter":"chapters"}</span></div>
       <ArrowRight aria-hidden="true"/>
-      <div><small>Destination</small><strong><bdi>{review.target.title}</bdi></strong>
+      <div><small>{t("edition_target")}</small><strong><bdi>{review.target.title}</bdi></strong>
         <span>{targetName||"Source unavailable"} · {review.target.chapters.length} {review.target.chapters.length===1?"chapter":"chapters"}</span></div>
     </div>
     <div className="transfer-summary">
       <span>{matches} matched · {unmatched} unmatched · {ambiguous} ambiguous</span>
       <span role="status">{data.chapters?selected.size+" selected":"Chapter transfer off"}</span>
     </div>
-    <fieldset className="rounded-xl border border-white/10 p-4"><legend className="px-1 text-sm font-semibold text-slate-200">Select data to include</legend><div className="flex flex-wrap gap-6 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="checkbox" checked={data.chapters} onChange={(event) => onData({ ...data, chapters: event.target.checked })} />Chapters</label><label className="flex items-center gap-2"><input type="checkbox" checked={data.categories} onChange={(event) => onData({ ...data, categories: event.target.checked })} />Categories</label></div><p className="mt-3 text-xs text-slate-400">Chapter data includes read status, bookmarks and safely matched reading positions. Categories are merged with the destination.</p></fieldset>
+    <fieldset className="rounded-xl border border-white/10 p-4"><legend className="px-1 text-sm font-semibold text-slate-200">{t("edition_data")}</legend><div className="flex flex-wrap gap-6 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="checkbox" checked={data.chapters} onChange={(event) => onData({ ...data, chapters: event.target.checked })} />Chapters</label><label className="flex items-center gap-2"><input type="checkbox" checked={data.categories} onChange={(event) => onData({ ...data, categories: event.target.checked })} />Categories</label></div><p className="mt-3 text-xs text-slate-400">Chapter data includes read status, bookmarks and safely matched reading positions. Categories are merged with the destination.</p></fieldset>
     {review.backend.libraryId && (review.layout || (!!review.deviceIds.length && data.chapters) || !!links.length) && <fieldset className="space-y-3 rounded-xl border border-white/10 p-4 text-sm">
       <legend>Optional copies</legend>
       {review.layout && <label className="block"><input type="checkbox" checked={!!data.layout} onChange={e=>onData({...data,layout:e.target.checked})}/> Copy saved reader layout · {review.layout.readerMode??"Default mode"} (excludes automatic downloads)</label>}
@@ -62,7 +64,7 @@ export function MigrationReviewPanel({ sourceName,targetName,review, selected, o
     {data.chapters && <div className="transfer-map space-y-2" role="group" aria-label="Chapter mapping">
       <div className="transfer-summary"><h4>Chapter mapping</h4>
         {!!issues.length && <button type="button" className="yomi-button yomi-button-secondary"
-          aria-pressed={filtered} onClick={()=>showExceptions(!filtered)}>{filtered?"Show all":"Needs review ("+issues.length+")"}</button>}
+          aria-pressed={filtered} onClick={()=>showExceptions(!filtered)}>{filtered?t("edition_all"):t("edition_issues",{count:issues.length})}</button>}
       </div>
       {filtered && <p className="text-xs">Showing only unmatched or ambiguous chapters and skipped positions. Your other selections still apply.</p>}
       {pager}

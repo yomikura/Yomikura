@@ -80,7 +80,6 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const privacy=useSettingsStore(s=>s.experience.incognito || s.experience.privacyCurtain);
   const [openFilters,setOpenFilters]=useState(false);
   const [unseenOnly,setUnseenOnly]=useState(false);
-  const web = !isTauri();
   const [seenNotice, setSeenNotice] = useState("");
   useEffect(() => {
     if (!seenNotice) return;
@@ -242,7 +241,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       const merged=seenReleases(stored);
       for(const {chapter} of [...fresh].reverse())merged.add(discoveryId(chapter));
       storeLocal(seenKey,[...merged].slice(-5000));
-      if (web) setSeenNotice(t(filtered || feed.hasNextPage ? "feed_marked" : "feed_caught_up"));
+      setSeenNotice(t(filtered || feed.hasNextPage ? "feed_marked" : "feed_caught_up"));
     };
     try { if(navigator.locks) await navigator.locks.request(seenKey,save); else await save(); }
     catch {notify("Could not save seen chapters.","error");}
@@ -390,19 +389,19 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   ].filter(Boolean).join(" · ");
   const feedFilter = (Icon: LucideIcon, label: string, pressed: boolean, change: () => void) =>
     <button disabled={busy} aria-pressed={pressed} onClick={change}>
-      {web && <Icon size={16} aria-hidden="true" />}{label}
+      <Icon size={16} aria-hidden="true" />{label}
     </button>;
   const bulkAction = (action: ChapterAction, label: string, count = selected.length) =>
     <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !count}
       onClick={() => void apply(action)}>{action === "bookmark" && <Bookmark aria-hidden="true" />}{label}</button>;
-  const refresh = <button aria-label={t("feed_refresh")} data-tooltip="" className={web ? "yomi-icon-button" : "yomi-text-link"}
+  const refresh = <button aria-label={t("feed_refresh")} data-tooltip="" className="yomi-icon-button"
     disabled={busy || feed.isFetching} onClick={() => void feed.refetch()}>
-    {web ? <RefreshCw aria-hidden="true" className={feed.isFetching ? "animate-spin" : ""} /> : "Refresh feed"}
+    <RefreshCw aria-hidden="true" className={feed.isFetching ? "animate-spin" : ""} />
   </button>;
-  const unseen = <input type="checkbox" role={web ? "switch" : undefined} disabled={busy}
+  const unseen = <input type="checkbox" role="switch" disabled={busy}
     checked={unseenOnly} onChange={event => setUnseenOnly(event.target.checked)} />;
   const selectionButton = (visible.length > 0 || selecting) && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy}
-        onClick={() => { selection.clear(); setSelecting(!selecting); }}>{web && <SquareCheck aria-hidden="true" />}{t(selecting ? "done_selecting" : "select_chapters")}</button>;
+        onClick={() => { selection.clear(); setSelecting(!selecting); }}><SquareCheck aria-hidden="true" />{t(selecting ? "done_selecting" : "select_chapters")}</button>;
   const filterSelect = (label: string, value: string, change: (value: string) => void, choices: Record<string, string>) =>
     <ThemedSelect aria-label={label} disabled={busy} value={value} onValueChange={change}>
       {Object.entries(choices).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
@@ -434,7 +433,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
           : t(mode === "discovered" ? "updates_discovered_hint" : "updates_published_hint")}</p>
     </div>
     <div className="journal-tools">
-      <div className={web ? "feed-tabs" : "journal-tabs"}>
+      <div className="feed-tabs">
         {feedFilter(Menu, language === "en" ? "All" : t("all_chapters"), !marked && reading === "all" && download === "all",
           () => setView({ reading: "all", marked: false, download: "all" }))}
         {feedFilter(BookOpen, t("unread"), reading === "unread",
@@ -443,43 +442,38 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         {feedFilter(Download, language === "en" ? "On device" : t("on_device"), download === "device",
           () => setView({ download: download === "device" ? "all" : "device" }))}
       </div>
-      <div className={web ? "feed-search" : "contents"}>
+      <div className="feed-search">
         <label className="yomi-search"><Search aria-hidden="true" /><input type="search" aria-label={language === "en" ? "Search titles" : t("search_library")} placeholder={language === "en" ? "Search titles…" : t("search") + "…"} disabled={busy} value={search} onChange={event => setView({ search: event.target.value })} /></label>
-        {web && refresh}
+        {refresh}
       </div>
     </div>
-    {!web && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>
-      {viewControls}
-      {selectionButton}
-    </div>}
-    <div className={web ? "feed-actions" : "mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"}>
-      <div className={web ? undefined : "contents"}>
-      <button className={web ? "feed-filters" : "yomi-text-link"} disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
-        {web && <SlidersHorizontal size={16} aria-hidden="true" />}
-        {t("feed_filters")}{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length) : ""}
-        {web && <ChevronDown size={16} aria-hidden="true" />}
-      </button>
-      {!web && refresh}
-      {seenKey && mode==="discovered" && <label className={web ? "feed-toggle flex items-center gap-2" : "flex items-center gap-2"}>
-          <span className="yomi-switch">{unseen}<span /></span>
-          {t("feed_unseen")}
-        </label>}
+    <div className="feed-actions">
+      <div>
+        <button className="feed-filters" disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {t("feed_filters")}{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length) : ""}
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        {seenKey && mode==="discovered" && <label className="feed-toggle flex items-center gap-2">
+            <span className="yomi-switch">{unseen}<span /></span>
+            {t("feed_unseen")}
+          </label>}
       </div>
-      <div className={web ? undefined : "contents"}>
-        {seenKey && mode==="discovered" && <button className={web ? "yomi-button feed-seen" : "yomi-text-link"}
+      <div>
+        {seenKey && mode==="discovered" && <button className="yomi-button feed-seen"
           disabled={busy || !scope.valid || !fresh.length || feed.isFetching || !canAct || feed.isError}
           onClick={()=>void markSeen()}>
-          {web ? <><CheckCheck aria-hidden="true" /><span aria-live="polite">
+          <CheckCheck aria-hidden="true" /><span aria-live="polite">
             {fresh.length ? t("feed_mark_count",{count:fresh.length}) : seenNotice || t("feed_mark")}
-          </span></> : `Mark listed as seen (${fresh.length})`}
+          </span>
         </button>}
-        {web && selectionButton}
+        {selectionButton}
       </div>
     </div>
-    {web && !openFilters && hiddenScope && <button className="room-scope" onClick={() => setOpenFilters(true)}>{hiddenScope}</button>}
+    {!openFilters && hiddenScope && <button className="room-scope" onClick={() => setOpenFilters(true)}>{hiddenScope}</button>}
     {staleRules && !collections.isFetching && <p className="mb-3 text-sm" role="alert">Release filters need review. Reconnect or reset the filters to continue.</p>}
     {openFilters && <fieldset disabled={busy} className="yomi-surface room-release-panel mb-5 space-y-3 p-4 text-sm">
-      {web && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>{viewControls}</div>}
+      <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>{viewControls}</div>
       <p>{scope.key && !privacy && scope.raw!=="unavailable" ? "Collections and scanlator choices also filter chapter notices and the unread badge on this device." : "Temporary filters for this feed."} Exclusions win.</p>
       <label className="flex items-center gap-2"><input type="checkbox" checked={rules.respectGroups} onChange={e=>updateRules({...rules,respectGroups:e.target.checked})}/>Use each book’s scanlator filter</label>
       <div className="flex flex-wrap items-center gap-2">

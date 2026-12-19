@@ -333,7 +333,9 @@ html.reduce-motion .yomi-sidebar * { transition-delay: 0s !important; }
 .yomi-button-danger { border: 1px solid rgba(var(--yomi-signature), .4); }
 .yomi-empty-state { display: flex; min-height: 70vh; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; text-align: center; }
 .yomi-empty-state p { max-width: 430px; margin-bottom: 22px; }
-html:has(.yomi-settings-backdrop) { overflow: hidden; scrollbar-gutter: stable; }
+/* The fixed backdrop must span the viewport, including the area normally
+   occupied by a Windows scrollbar. Only the inner settings panes scroll. */
+html:has(.yomi-settings-backdrop) { overflow: hidden; scrollbar-gutter: auto; }
 .yomi-settings-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: clamp(8px, 3vw, 38px); background: #0c0908b8; }
 .yomi-settings-status { display: grid; align-items: center; gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: rgba(var(--surface-rgb), .72); }
 .yomi-settings-status-title, .yomi-settings-status-item { min-width: 0; padding: 11px 14px; }
