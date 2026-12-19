@@ -188,14 +188,18 @@
 .web-room .journal-art strong { font-size: clamp(29px, 2.6vw, 40px); margin: 5px 0; }
 .web-room .journal-art p { font-size:13px; }
 .web-room .yomi-history .yomi-page-header .yomi-icon-button { margin-inline-start:auto; }
-.web-room .journal-tools { margin: 16px 0 10px; gap: 8px; }
-.web-room .room-feed-actions { gap: 6px 14px; border-bottom: 1px solid var(--line); padding-block-end: 10px; font-size: 13px; }
-.web-room .room-feed-actions > :is(button,label) { min-height: 36px; }
-.web-room .room-feed-actions label { cursor:pointer; }
-.web-room .room-feed-actions .yomi-button { margin-inline-start:auto; font-size:13px; }
-.web-room .room-feed-actions .yomi-text-link[aria-expanded] { font-weight:600; }
-.web-room .room-feed-actions .yomi-icon-button { border-color:transparent; background: transparent; }
-.web-room .room-feed-actions .yomi-icon-button svg { width:16px; height:16px; }
+.web-room .journal-tools { margin:16px 0 10px; gap:8px; border-bottom:1px solid var(--line); }
+/* These filters combine. Draw an underline for each active choice. */
+.feed-tabs { display:flex; flex-wrap:wrap; column-gap:18px; margin-inline-end:auto; }
+.feed-tabs button, .feed-filters { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:550; color:var(--text); }
+.feed-filters { min-height:38px; }
+.feed-tabs button { min-height:48px; background:linear-gradient(currentColor,currentColor) center bottom/0 2px no-repeat; }
+.feed-tabs button[aria-pressed=true] { background-size:100% 2px; }
+.feed-tabs button:is(:hover,[aria-pressed=true]), .feed-filters:is(:hover,[aria-expanded=true]) { color:var(--room-accent); }
+.feed-filters[aria-expanded=true] svg:last-child { rotate:180deg; }
+.feed-toggle { min-height:36px; margin-inline-end:auto; font-size:13px; cursor:pointer; }
+.feed-toggle::before { content:""; height:18px; margin-inline:5px 8px; border-inline-start:1px solid var(--line-strong); }
+.feed-seen:enabled:hover { background:var(--ink-800); }
 .web-room .room-release-panel { min-width:0; border:1px solid var(--line); border-radius:16px; }
 .web-room .room-release-panel .yomi-updates-filters { grid-template-columns: repeat(auto-fit,minmax(min(100%,165px),1fr)); }
 .room-scope {
@@ -210,7 +214,7 @@
 .web-room .yomi-update-book-heading { background: transparent; padding: 16px 4px; }
 .web-room .yomi-update-book-heading:has(+div:not([hidden])) { background:var(--ink-900); padding-inline:10px; border-radius:12px 12px 0 0; }
 .web-room .yomi-update-book-actions button[aria-expanded=true] { color: var(--room-accent); }
-.web-room .yomi-update-book-actions a.yomi-button { background:var(--room-wash); color:var(--room-accent); border:1px solid transparent; }
+.web-room .yomi-update-book-actions a.yomi-button, .feed-seen { background:var(--room-wash); color:var(--room-accent); border:1px solid transparent; }
 .web-room .yomi-update-cover { width:65px; border-radius:4px 10px 10px 4px; }
 .web-room .yomi-history .journal-tools { padding-block-end:12px; margin-bottom:16px; }
 .web-room .dq .dq-scene { margin-block-start: 14px; padding: 20px 26px; }
@@ -235,10 +239,11 @@
   .web-room .journal-art strong { font-size:25px; margin-block:3px; }
   .web-room .journal-art p { font-size:12px; max-width:90%; }
   .web-room .journal-tools { margin-block:10px 8px; }
+  .feed-tabs { width:100%; column-gap:12px; }
+  .web-room .yomi-updates .yomi-search { flex:1; min-width:0; }
   .web-room .journal-tabs { gap:2px; }
-  .web-room .journal-tabs button { padding-inline:8px; min-height:38px; }
-  .web-room .room-feed-actions { gap:2px 11px; font-size:12px; margin-bottom:10px; padding-bottom:6px; }
-  .web-room .room-feed-actions .yomi-button { padding-inline:10px; font-size:12px; }
+  .web-room .journal-tabs button { padding-inline:8px; }
+
   .web-room .yomi-update-book-heading { padding:12px 2px; gap:9px; }
   .web-room .yomi-update-cover { width:54px; }
   .web-room .yomi-update-book-actions { gap:8px; }
@@ -256,6 +261,8 @@
 @keyframes room-line { from { scale:.3 1; opacity:.45; } }
 @keyframes room-confirm { 40% { box-shadow:0 0 0 4px var(--room-wash); } }
 @media (prefers-reduced-motion:no-preference) {
+  .feed-tabs button { transition:background-size var(--room-feedback) var(--room-ease), color var(--room-feedback); }
+  .feed-filters svg:last-child { transition:rotate var(--room-feedback) var(--room-ease); }
   /* The sidebar keeps its own width and padding transitions. */
   .web-room .yomi-primary-nav [data-nav-destination=history] { --nav-icon-gesture:rotate(-24deg); --nav-icon-settle:rotate(3deg); --nav-icon-rest:none; }
   .web-room .yomi-primary-nav [data-nav-destination=discover] { --nav-icon-gesture:rotate(26deg); --nav-icon-settle:rotate(-3deg); --nav-icon-rest:none; }
@@ -275,7 +282,7 @@
   .web-room:not(.reduce-motion) .yomi-reader-chrome[aria-hidden=true] .yomi-reader-top { translate:0 -5px; }
 }
 @media (hover:hover) and (pointer:fine) {
-  .web-room :is(.room-utilities .yomi-icon-button,.room-feed-actions .yomi-icon-button,.yomi-shelf-collection>button):hover { color:var(--room-accent); background:var(--room-wash); }
+  .web-room :is(.room-utilities .yomi-icon-button,.yomi-shelf-collection>button):hover { color:var(--room-accent); background:var(--room-wash); }
   .room-availability:hover { background:#282221; }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -307,7 +314,7 @@
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   .web-room:not(.reduce-motion) .yomi-library-card:hover :is(.yomi-book-cover,.yomi-card-cover-actions) { transform:translateY(-3px); }
 }
-.web-room .yomi-updates .journal-tools { margin-bottom:4px; }
+
 .web-room .room-conditions summary:focus-visible { outline-offset:-2px; }
 .room-inventory summary { cursor:pointer; }
 .web-room .yomi-sidebar .room-utilities .yomi-icon-button { border-color:transparent; color:var(--text-muted); }
@@ -336,7 +343,6 @@
 }
 @media (max-width:420px) {
   .web-room .folio-tabs button { gap:2px; padding-inline:4px; }
-  .web-room .room-feed-actions { column-gap:9px; }
 
 }
 @media (prefers-reduced-motion:no-preference) {

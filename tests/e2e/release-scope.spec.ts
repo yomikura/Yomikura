@@ -58,18 +58,18 @@ async function fixture(page:Page,opts:{quiet?:boolean;filtered?:boolean;incognit
 test("scoped arrivals cross a hidden first page and separate seen, unread and equal-time discoveries",async({page})=>{
   const state=await fixture(page,{filtered:true,badge:true});
   await page.goto("/updates");
-  await expect(button(page,"Mark listed as seen (1)")).toBeEnabled();
+  await expect(button(page,"Mark 1 as seen")).toBeEnabled();
   await expect(page.getByRole("article")).toHaveCount(1);
   await expect(notice(page)).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem("badge"))).toBe("1");
-  await button(page,"Mark listed as seen (1)").click();
-  await expect(button(page,"Mark listed as seen (0)")).toBeVisible();
+  await button(page,"Mark 1 as seen").click();
+  await expect(button(page,"Marked as seen")).toBeDisabled();
   await expect(page.getByRole("article")).toContainText("1 unread");
   await page.getByLabel("Unseen only").check();
   await expect(page.getByRole("article")).toHaveCount(0);
   state.newer=true;
   await button(page,"Refresh feed").click();
-  await expect(button(page,"Mark listed as seen (1)")).toBeEnabled();
+  await expect(button(page,"Mark 1 as seen")).toBeEnabled();
   await expect(page.getByRole("article")).toContainText("Episode 4");
   expect(await page.evaluate(()=>sessionStorage.getItem("badge"))).toBe("1");
   expect(state.mutations).toEqual([]);
@@ -174,7 +174,7 @@ test("an unrelated manual arrival cannot replace a read quiet-hours candidate",a
 test("a replaced library cannot receive a delayed mark-seen action",async({page})=>{
   const state=await fixture(page,{filtered:true});
   await page.goto("/updates");
-  const mark=button(page,"Mark listed as seen (1)");
+  const mark=button(page,"Mark 1 as seen");
   await expect(mark).toBeEnabled();
   state.marker="22222222-2222-4222-8222-222222222222";
   await mark.click();

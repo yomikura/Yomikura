@@ -88,6 +88,37 @@ test("reading availability follows a real browser save into Continue and Downloa
   await expect(page.locator(".saved-chapter").first()).toBeVisible();
 });
 
+test("Updates combines quick filters and confirms only the listed releases", async ({page}) => {
+  await demo(page);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/updates");
+  const button = (name: string) => page.getByRole("button", {name, exact:true});
+  const unseen = page.getByRole("switch", {name:"Unseen only"});
+  await expect(button("Mark 2 as seen")).toBeEnabled();
+  await button("Unread").press("Space");
+  await button("Bookmarked").press("Enter");
+  for (const name of ["Unread", "Bookmarked"]) {
+    await expect(button(name)).toHaveAttribute("aria-pressed", "true");
+    await expect(button(name)).toHaveCSS("background-size", "100% 2px");
+  }
+  await button("All").click();
+  const search = page.getByRole("searchbox", {name:"Search titles"});
+  await search.fill("Paper Garden");
+  await button("Mark 1 as seen").click();
+  await expect(button("Marked as seen")).toBeDisabled();
+  await expect(page.getByRole("article")).toContainText("1 unread");
+  await search.clear();
+  await unseen.press("Space");
+  await expect(unseen).toBeChecked();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("article")).toContainText("Moonlit Courier");
+  await unseen.press("Space");
+  await button("Mark 1 as seen").click();
+  await expect(button("All caught up")).toBeDisabled();
+  await expect(button("Mark as seen")).toBeDisabled();
+  await expect(page.getByRole("article")).toHaveCount(2);
+});
+
 for (const width of [320,390,768,1360]) {
   test(`grouped arrivals at ${width}px keep chapter counts and direct actions`, async ({page}) => {
     await demo(page);

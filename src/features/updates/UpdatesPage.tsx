@@ -7,7 +7,7 @@ import { useBookListView } from "../../app/BookNavigation";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, CalendarDays, Search, Check, CircleArrowDown, Clock3, Loader2, RefreshCw } from "lucide-react";
+import { Bookmark, CalendarDays, Search, Check, CircleArrowDown, Clock3, Loader2, RefreshCw, Menu, BookOpen, Download, CheckCheck, SquareCheck, SlidersHorizontal, ChevronDown, type LucideIcon } from "lucide-react";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { ChapterOrderBy, DownloadState, SortOrder } from "../../api/graphql/generated/graphql";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -79,6 +79,13 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const privacy=useSettingsStore(s=>s.experience.incognito || s.experience.privacyCurtain);
   const [openFilters,setOpenFilters]=useState(false);
   const [unseenOnly,setUnseenOnly]=useState(false);
+  const web = !isTauri();
+  const [seenNotice, setSeenNotice] = useState("");
+  useEffect(() => {
+    if (!seenNotice) return;
+    const timer = window.setTimeout(() => setSeenNotice(""), 2200);
+    return () => window.clearTimeout(timer);
+  }, [seenNotice]);
   const [temporary,setTemporary]=useState<Scope>();
   useEffect(()=>setTemporary(undefined),[privacy]);
   const rules=temporary ?? scope.scope;
@@ -234,6 +241,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       const merged=seenReleases(stored);
       for(const {chapter} of [...fresh].reverse())merged.add(discoveryId(chapter));
       storeLocal(seenKey,[...merged].slice(-5000));
+      if (web) setSeenNotice(filtered || feed.hasNextPage ? "Marked as seen" : "All caught up");
     };
     try { if(navigator.locks) await navigator.locks.request(seenKey,save); else await save(); }
     catch {notify("Could not save seen chapters.","error");}
@@ -378,19 +386,32 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     download === "none" && t("not_downloaded"),
     rules.respectGroups && "Scanlator filter",
   ].filter(Boolean).join(" · ");
+  const feedFilter = (Icon: LucideIcon, label: string, pressed: boolean, change: () => void) =>
+    <button disabled={busy} aria-pressed={pressed} onClick={change}>
+      {web && <Icon size={16} aria-hidden="true" />}{label}
+    </button>;
+  const bulkAction = (action: ChapterAction, label: string, count = selected.length) =>
+    <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !count}
+      onClick={() => void apply(action)}>{action === "bookmark" && <Bookmark aria-hidden="true" />}{label}</button>;
+  const refresh = <button aria-label="Refresh feed" data-tooltip="" className={web ? "yomi-icon-button" : "yomi-text-link"}
+    disabled={busy || feed.isFetching} onClick={() => void feed.refetch()}>
+    {web ? <RefreshCw aria-hidden="true" className={feed.isFetching ? "animate-spin" : ""} /> : "Refresh feed"}
+  </button>;
+  const unseen = <input type="checkbox" role={web ? "switch" : undefined} disabled={busy}
+    checked={unseenOnly} onChange={event => setUnseenOnly(event.target.checked)} />;
   const selectionButton = (visible.length > 0 || selecting) && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy}
-        onClick={() => { selection.clear(); setSelecting(!selecting); }}>{t(selecting ? "done_selecting" : "select_chapters")}</button>;
+        onClick={() => { selection.clear(); setSelecting(!selecting); }}>{web && <SquareCheck aria-hidden="true" />}{t(selecting ? "done_selecting" : "select_chapters")}</button>;
+  const filterSelect = (label: string, value: string, change: (value: string) => void, choices: Record<string, string>) =>
+    <ThemedSelect aria-label={label} disabled={busy} value={value} onValueChange={change}>
+      {Object.entries(choices).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    </ThemedSelect>;
   const viewControls = <>
-      <ThemedSelect aria-label={t("update_date")} disabled={busy} value={mode} onValueChange={(value) => { selection.clear(); setView({ mode: value as UpdateDateMode }); }}>
-        <option value="discovered">{t("discovery_date")}</option><option value="published">{t("publication_date")}</option>
-      </ThemedSelect>
-      <ThemedSelect aria-label={t("reading_status")} disabled={busy} value={reading} onValueChange={(value) => setView({ reading: value as ReadingFilter })}>
-        <option value="all">{t("any_reading_status")}</option><option value="unread">{t("unread")}</option><option value="read">{t("read_status")}</option>
-      </ThemedSelect>
-      <ThemedSelect aria-label={t("download_status")} disabled={busy} value={download} onValueChange={(value) => setView({ download: value as DownloadFilter })}>
-        <option value="all">{t("any_download_status")}</option><option value="device">{t("on_device")}</option>
-        <option value="server">{t("on_server")}</option><option value="none">{t("not_downloaded")}</option>
-      </ThemedSelect>
+    {filterSelect(t("update_date"), mode, value => { selection.clear(); setView({ mode: value as UpdateDateMode }); },
+      { discovered: t("discovery_date"), published: t("publication_date") })}
+    {filterSelect(t("reading_status"), reading, value => setView({ reading: value as ReadingFilter }),
+      { all: t("any_reading_status"), unread: t("unread"), read: t("read_status") })}
+    {filterSelect(t("download_status"), download, value => setView({ download: value as DownloadFilter }),
+      { all: t("any_download_status"), device: t("on_device"), server: t("on_server"), none: t("not_downloaded") })}
   </>;
 
   return <div className="yomi-workspace yomi-updates">
@@ -411,34 +432,48 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
           : t(mode === "discovered" ? "updates_discovered_hint" : "updates_published_hint")}</p>
     </div>
     <div className="journal-tools">
-      <div className="journal-tabs">
-        <button disabled={busy} aria-pressed={!marked && reading === "all" && download === "all"} onClick={() => setView({ reading: "all", marked: false, download: "all" })}>{language === "en" ? "All" : t("all_chapters")}</button>
-        <button disabled={busy} aria-pressed={reading === "unread"} onClick={() => setView({ reading: reading === "unread" ? "all" : "unread" })}>{t("unread")}</button>
-        <button disabled={busy} aria-pressed={marked} onClick={() => setView({ marked: !marked })}>{t("chapter_bookmarked")}</button>
-        <button disabled={busy} aria-pressed={download === "device"} onClick={() => setView({ download: download === "device" ? "all" : "device" })}>{language === "en" ? "On device" : t("on_device")}</button>
+      <div className={web ? "feed-tabs" : "journal-tabs"}>
+        {feedFilter(Menu, language === "en" ? "All" : t("all_chapters"), !marked && reading === "all" && download === "all",
+          () => setView({ reading: "all", marked: false, download: "all" }))}
+        {feedFilter(BookOpen, t("unread"), reading === "unread",
+          () => setView({ reading: reading === "unread" ? "all" : "unread" }))}
+        {feedFilter(Bookmark, t("chapter_bookmarked"), marked, () => setView({ marked: !marked }))}
+        {feedFilter(Download, language === "en" ? "On device" : t("on_device"), download === "device",
+          () => setView({ download: download === "device" ? "all" : "device" }))}
       </div>
       <label className="yomi-search"><Search aria-hidden="true" /><input type="search" aria-label={language === "en" ? "Search titles" : t("search_library")} placeholder={language === "en" ? "Search titles…" : t("search_library")} disabled={busy} value={search} onChange={event => setView({ search: event.target.value })} /></label>
+      {web && refresh}
     </div>
-    {isTauri() && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>
+    {!web && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>
       {viewControls}
       {selectionButton}
     </div>}
-    <div className="room-feed-actions mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-      <button className="yomi-text-link" disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
+    <div className={web ? "mb-4 flex flex-wrap items-center gap-2.5" : "mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"}>
+      <button className={web ? "feed-filters" : "yomi-text-link"} disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
+        {web && <SlidersHorizontal size={16} aria-hidden="true" />}
         Release filters{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length) : ""}
+        {web && <ChevronDown size={16} aria-hidden="true" />}
       </button>
-      <button aria-label="Refresh feed" data-tooltip="" className={isTauri() ? "yomi-text-link" : "yomi-icon-button"} disabled={busy || feed.isFetching} onClick={()=>void feed.refetch()}>{isTauri() ? "Refresh feed" : <RefreshCw aria-hidden="true" className={feed.isFetching ? "animate-spin" : ""} />}</button>
+      {!web && refresh}
       {seenKey && mode==="discovered" && <>
-        <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={unseenOnly} onChange={e=>setUnseenOnly(e.target.checked)}/>Unseen only</label>
-        <button className="yomi-text-link" disabled={busy || !scope.valid || !fresh.length || feed.isFetching || !canAct || feed.isError}
-          onClick={()=>void markSeen()}>Mark listed as seen ({fresh.length})</button>
+        <label className={web ? "feed-toggle flex items-center gap-2" : "flex items-center gap-2"}>
+          {web ? <span className="yomi-switch">{unseen}<span /></span> : unseen}
+          Unseen only
+        </label>
+        <button className={web ? "yomi-button feed-seen" : "yomi-text-link"}
+          disabled={busy || !scope.valid || !fresh.length || feed.isFetching || !canAct || feed.isError}
+          onClick={()=>void markSeen()}>
+          {web ? <><CheckCheck aria-hidden="true" /><span aria-live="polite">
+            {fresh.length ? `Mark ${fresh.length} as seen` : seenNotice || "Mark as seen"}
+          </span></> : `Mark listed as seen (${fresh.length})`}
+        </button>
       </>}
-      {!isTauri() && selectionButton}
+      {web && selectionButton}
     </div>
-    {!isTauri() && !openFilters && hiddenScope && <button className="room-scope" onClick={() => setOpenFilters(true)}>{hiddenScope}</button>}
+    {web && !openFilters && hiddenScope && <button className="room-scope" onClick={() => setOpenFilters(true)}>{hiddenScope}</button>}
     {staleRules && !collections.isFetching && <p className="mb-3 text-sm" role="alert">Release filters need review. Reconnect or reset the filters to continue.</p>}
     {openFilters && <fieldset disabled={busy} className="yomi-surface room-release-panel mb-5 space-y-3 p-4 text-sm">
-      {!isTauri() && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>{viewControls}</div>}
+      {web && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>{viewControls}</div>}
       <p>{scope.key && !privacy && scope.raw!=="unavailable" ? "Collections and scanlator choices also filter chapter notices and the unread badge on this device." : "Temporary filters for this feed."} Exclusions win.</p>
       <label className="flex items-center gap-2"><input type="checkbox" checked={rules.respectGroups} onChange={e=>updateRules({...rules,respectGroups:e.target.checked})}/>Use each book’s scanlator filter</label>
       <div className="flex flex-wrap items-center gap-2">
@@ -459,11 +494,11 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     {selecting && <div className="yomi-surface mb-5 flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Selected update actions">
       <p className="w-full text-sm" role="status">{selected.length} visible selected{hidden > 0 && ` · ${hidden} hidden by filters`}</p>
       <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || !visible.length} onClick={selection.toggleVisible}>{selection.allVisible ? "Deselect visible" : "Select visible"}</button>
-      <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !selected.length} onClick={() => void apply("read")}>{t("mark_read")}</button>
-      <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !selected.length} onClick={() => void apply("unread")}>{t("mark_unread")}</button>
-      <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !selected.length} onClick={() => void apply("bookmark")}><Bookmark aria-hidden="true" />{t("bookmark_chapter")}</button>
-      {canSaveOnDevice && <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !deviceTargets.length} onClick={() => void apply("device")}>{t("save_on_device")}</button>}
-      {!storesOnDevice && <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !serverTargets.length} onClick={() => void apply("server")}>{t("download_on_server")}</button>}
+      {bulkAction("read", t("mark_read"))}
+      {bulkAction("unread", t("mark_unread"))}
+      {bulkAction("bookmark", t("bookmark_chapter"))}
+      {canSaveOnDevice && bulkAction("device", t("save_on_device"), deviceTargets.length)}
+      {!storesOnDevice && bulkAction("server", t("download_on_server"), serverTargets.length)}
       {busy && <span role="status" className="text-sm">Applying changes…</span>}
       {!canAct && <p className="text-sm">Connect to your library to apply chapter actions.</p>}
     </div>}

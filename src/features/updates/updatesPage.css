@@ -107,9 +107,12 @@
   button.yomi-update-download:enabled:hover { color: rgb(var(--yomi-signature)); background: rgba(var(--yomi-signature), .09); }
 }
 @media (max-width: 760px) {
-  .yomi-updates .yomi-workspace-head { align-items: flex-start; }
+  .yomi-updates .yomi-workspace-head { flex-flow: row wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .yomi-updates-header-actions { flex: 1 1 auto; justify-content: flex-end; gap: 6px; }
+  .yomi-updates-header-actions > a, .yomi-updates-header-actions .yomi-button-primary { min-width: 40px; min-height: 40px; padding: 0 10px; }
+  .yomi-updates-header-actions > a span, .yomi-updates-header-actions .yomi-button-primary:not(:disabled) span { display: none; }
   .yomi-updates-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .yomi-updates-filters .yomi-select-trigger { gap: 6px; padding: 6px 10px; }
+  .yomi-updates-filters .yomi-select-trigger { gap: 6px; padding: 6px 10px; font-size: 12px; }
   .yomi-updates-filters .yomi-select-trigger > span:first-child { white-space: normal; overflow-wrap: anywhere; }
   .yomi-update-book-heading { grid-template-columns: auto minmax(0, 1fr); gap: 9px 12px; }
   .yomi-update-book-actions { grid-column: 1 / -1; justify-content: space-between; }
@@ -122,10 +125,10 @@
   .yomi-update-chapter-actions time { max-width: 60px; text-align: end; }
 }
 
-@media (max-width: 760px) {
-  .yomi-updates .yomi-workspace-head { flex-flow: row wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
-  .yomi-updates-header-actions { flex: 1 1 auto; justify-content: flex-end; gap: 6px; }
-  .yomi-updates-header-actions > a, .yomi-updates-header-actions .yomi-button-primary { min-width: 40px; min-height: 40px; padding: 0 10px; }
-  .yomi-updates-header-actions > a span, .yomi-updates-header-actions .yomi-button-primary:not(:disabled) span { display: none; }
-  .yomi-updates-filters .yomi-select-trigger { font-size: 12px; }
+
+/* The selection button follows Filters directly in private or publication-date views. */
+.feed-filters + button { margin-inline-start:auto; }
+@media (forced-colors: active) {
+  .feed-toggle input { opacity:1; }
+  .feed-toggle .yomi-switch > span { display:none; }
 }
