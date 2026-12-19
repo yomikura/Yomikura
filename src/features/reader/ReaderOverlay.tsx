@@ -53,10 +53,12 @@ function LayoutChoices<T extends string>({ label, value, onChange, options }: {
   );
 }
 
-function ChapterLink({ id, previous, onContinue }: { id?: number; previous?: boolean; onContinue?: () => void }) {
+function ChapterLink({ id, previous, onContinue, name, rtl }: {
+  id?: number; previous?: boolean; onContinue?: () => void; name?: string; rtl: boolean;
+}) {
   const { t } = useTranslation();
-  const contents = previous ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />;
-  const title = t(previous ? "reader_previous_chapter" : "reader_end_next");
+  const contents = !!previous !== rtl ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />;
+  const title = t(previous ? "reader_previous_chapter" : "reader_end_next") + (name ? " · " + name : "");
   if (id && onContinue) return <button type="button" data-tooltip={title} aria-label={t("reader_next_short")} className="yomi-reader-control" onClick={onContinue}>{contents}</button>;
   return id
     ? <Link to={`/reader/${id}`} data-tooltip={title} aria-label={t(previous ? "reader_previous_short" : "reader_next_short")} className="yomi-reader-control">{contents}</Link>
@@ -75,7 +77,9 @@ interface ReaderOverlayProps {
   chapterName: string;
   mangaTitle: string;
   chapterPicker: ChapterPickerProps;
-  railOnLeft: boolean;
+  navigator?: {left:boolean; height:number; top:number; bottom:number};
+  previousName?:string;
+  nextName?:string;
   currentPage: number;
   totalPages: number;
   previewRadius: number;
@@ -107,7 +111,7 @@ interface ReaderOverlayProps {
   hasOverride: boolean;
   onToggleOverride: () => void;
   buildPageUrl: (pageIndex: number) => string;
-  onJumpToPage: (pageIndex: number) => void;
+  onJumpToPage: (pageIndex: number, instant?: boolean) => void;
   returnChapter?:{name:string;page:number;onReturn:()=>void};
   returnPage?: number;
   onReturn?: () => void;
@@ -129,7 +133,7 @@ export function ReaderOverlay({
   chapterName,
   mangaTitle,
   chapterPicker,
-  railOnLeft,
+  navigator, previousName, nextName,
   currentPage,
   totalPages,
   previewRadius,
@@ -168,6 +172,10 @@ export function ReaderOverlay({
   const [hover, setHover] = useState<number>();
   const [thumbnail, setThumbnail] = useState<number>();
   const seeking = useRef(false);
+  const cancelled = useRef(false);
+  const rtl = readerMode === "RTL";
+  const vertical = !!navigator;
+  const reverse = rtl && !vertical;
   const peek = show && !activeSubTab ? seekPreview ?? hover : undefined;
   useLayoutEffect(() => {
     setThumbnail(undefined);
@@ -175,14 +183,18 @@ export function ReaderOverlay({
     const timer = window.setTimeout(() => setThumbnail(peek), 140);
     return () => window.clearTimeout(timer);
   }, [peek, chapterName, totalPages]);
-  useLayoutEffect(() => { setHover(undefined); }, [show, activeSubTab, chapterName, totalPages]);
+  useLayoutEffect(() => {
+    setHover(undefined);
+    seeking.current = false;
+    setSeekPreview(null);
+  }, [show, activeSubTab, chapterPicker.activeChapterId, readerMode, totalPages, vertical]);
   const panelId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const controls = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (controls.current) controls.current.inert = !show;
     if (show && activeSubTab) panel.current?.focus({ preventScroll: true });
-    if (!show) { setToolsOpen(false); setActiveSubTab(undefined); seeking.current = false; setSeekPreview(null); }
+    if (!show) { setToolsOpen(false); setActiveSubTab(undefined); }
   }, [show, activeSubTab]);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const togglePanel = (tab: ReaderPanel, trigger: HTMLButtonElement) => {
@@ -197,7 +209,8 @@ export function ReaderOverlay({
     const wasSeeking = seeking.current;
     seeking.current = false;
     setSeekPreview(null);
-    if (wasSeeking && page !== undefined && page !== currentPage) onJumpToPage(page);
+    cancelled.current = wasSeeking && page === undefined;
+    if (wasSeeking && page !== undefined && page !== currentPage) onJumpToPage(page, vertical);
   };
   // The seekbar reaches every page. Limit mounted thumbnail buttons for long chapters.
   const firstPreview = totalPages > 80 ? Math.max(1, currentPage - 4) : 0;
@@ -224,8 +237,54 @@ export function ReaderOverlay({
   const toolLabel = (tab: ReaderPanel) => tab === "scroll" && !strip ? t("reader_timed") : t(panelLabels[tab]);
   const panelLabel = activeSubTab ? toolLabel(activeSubTab) : "";
 
+  const position = (page:number) => ({
+    [vertical ? "top" : "left"]: `calc(7.5px + (100% - 15px) * ${(reverse ? totalPages - 1 - page : page) / (totalPages - 1)})`,
+  });
+  const slider = totalPages > 1 && <div className="folio-slider">
+    {returnPage !== undefined && <i aria-hidden="true" className="reader-origin"
+      style={position(returnPage)}/>}
+    {peek !== undefined && peek < totalPages && <div aria-hidden="true" className="folio-peek" style={position(peek)}>
+      {thumbnail === peek && Math.abs(peek - currentPage) <= previewRadius && <ReaderThumbnail key={peek} url={buildPageUrl(peek)} number={peek + 1} />}
+      <span>{t("page_number", { page: peek + 1 })}</span>
+    </div>}
+    <input type="range"
+      onPointerMove={event => {
+        if (event.pointerType !== "mouse" || seeking.current) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        const offset = vertical ? event.clientY - rect.top : event.clientX - rect.left;
+        const length = vertical ? rect.height : rect.width;
+        const ratio = Math.max(0, Math.min(1, (offset - 7.5) / Math.max(1, length - 15)));
+        setHover(Math.round((reverse ? 1 - ratio : ratio) * (totalPages - 1)));
+      }}
+      onPointerLeave={() => setHover(undefined)} aria-label={t(vertical ? "reader_vertical_navigator" : "reader_position")}
+      aria-orientation={vertical ? "vertical" : "horizontal"}
+      aria-valuetext={t("page_position", { page: shownPage + 1, total: totalPages })}
+      min={0} max={totalPages - 1} value={shownPage} dir={reverse ? "rtl" : "ltr"}
+      style={{ "--reader-progress": `${100 * shownPage / (totalPages - 1)}%`, "--reader-progress-side": vertical ? "bottom" : reverse ? "left" : "right" } as CSSProperties}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        setHover(undefined);
+        cancelled.current = false;
+        seeking.current = true;
+      }}
+      onKeyDown={event => {
+        if (event.key === "Escape" && seeking.current) {
+          event.stopPropagation();
+          settleSeek();
+        } else cancelled.current = false;
+      }}
+      onPointerUp={(event) => settleSeek(event.currentTarget.valueAsNumber)}
+      onPointerCancel={() => settleSeek()}
+      onBlur={() => settleSeek()}
+      onChange={(event) => {
+        const page = event.currentTarget.valueAsNumber;
+        if (seeking.current) setSeekPreview(page);
+        else if (!cancelled.current) onJumpToPage(page, vertical);
+      }} />
+  </div>;
+
   return (
-    <div ref={controls} className="yomi-reader-chrome" data-rail-left={railOnLeft || undefined} aria-hidden={show ? undefined : true}
+    <div ref={controls} className="yomi-reader-chrome" data-rail-left={navigator && !navigator.left || undefined} aria-hidden={show ? undefined : true}
       onKeyDown={(event) => {
         if (!activeSubTab || event.defaultPrevented) return;
         if (event.key === "Escape") { event.stopPropagation(); closePanel(); }
@@ -254,8 +313,15 @@ export function ReaderOverlay({
       </div>
 
       <div ref={onFooterRef} className="yomi-reader-bottom yomi-reader-dock">
-        <div className="yomi-reader-seek">
-          <ChapterLink id={prevChapterId} previous />
+        {navigator && show && <div className={`yomi-reader-seek folio-side${navigator.left ? " on-left" : ""}`}
+          style={{top:`calc(50% + ${(navigator.top - navigator.bottom) / 2}px)`,
+            height:`min(${navigator.height}dvh, max(64px, calc(100dvh - ${navigator.top + navigator.bottom + 16}px)))`}}>
+          <span aria-hidden="true">{shownPage + 1}</span>
+          {slider}
+          <span aria-hidden="true">{totalPages}</span>
+        </div>}
+        <div className="yomi-reader-seek" dir="ltr" data-reverse={rtl || undefined}>
+          <ChapterLink id={prevChapterId} name={previousName} rtl={rtl} previous />
           {returnChapter && <button type="button" className="yomi-reader-control reader-return"
             aria-label={t("jump_back",{page:returnChapter.page+1})+" · "+returnChapter.name} data-tooltip="" onClick={returnChapter.onReturn}>
             <Undo2 aria-hidden="true"/><bdi className="max-w-32 truncate">{returnChapter.name}</bdi>
@@ -264,33 +330,7 @@ export function ReaderOverlay({
             aria-label={returnTitle} data-tooltip="" onClick={onReturn}>
             <Undo2 aria-hidden="true"/><span>{returnPage+1}</span>
           </button>}
-          {totalPages > 1 && <div className="folio-slider">
-            {returnPage !== undefined && <i aria-hidden="true" className="reader-origin"
-              style={{left:`calc(7.5px + (100% - 15px) * ${(readerMode === "RTL" ? totalPages - 1 - returnPage : returnPage) / (totalPages - 1)})`}}/>}
-            {peek !== undefined && peek < totalPages && <div aria-hidden="true" className="folio-peek" style={{ left: (readerMode === "RTL" ? 1 - peek / (totalPages - 1) : peek / (totalPages - 1)) * 100 + "%" }}>
-              {thumbnail === peek && Math.abs(peek - currentPage) <= previewRadius && <ReaderThumbnail key={peek} url={buildPageUrl(peek)} number={peek + 1} />}
-              <span>{t("page_number", { page: peek + 1 })}</span>
-            </div>}
-          <input type="range"
-            onPointerMove={event => {
-              if (event.pointerType !== "mouse" || seeking.current) return;
-              const rect = event.currentTarget.getBoundingClientRect();
-              const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left - 7.5) / Math.max(1, rect.width - 15)));
-              setHover(Math.round((readerMode === "RTL" ? 1 - ratio : ratio) * (totalPages - 1)));
-            }}
-            onPointerLeave={() => setHover(undefined)} aria-label={t("reader_position")}
-            aria-valuetext={t("page_position", { page: shownPage + 1, total: totalPages })}
-            min={0} max={totalPages - 1} value={shownPage} dir={readerMode === "RTL" ? "rtl" : "ltr"}
-            style={{ "--reader-progress": `${100 * shownPage / (totalPages - 1)}%`, "--reader-progress-side": readerMode === "RTL" ? "left" : "right" } as CSSProperties}
-            onPointerDown={() => { setHover(undefined); seeking.current = true; }}
-            onPointerUp={(event) => settleSeek(event.currentTarget.valueAsNumber)}
-            onPointerCancel={() => settleSeek()}
-            onBlur={() => settleSeek()}
-            onChange={(event) => {
-              const page = event.currentTarget.valueAsNumber;
-              if (seeking.current) setSeekPreview(page);
-              else onJumpToPage(page);
-            }} /></div>}
+          {!vertical && slider}
           <button type="button" className="yomi-reader-control yomi-reader-page-count" data-reader-page-previews={currentPage + 1} aria-expanded={activeSubTab === "pages"}
             aria-controls={activeSubTab === "pages" ? panelId : undefined} data-tooltip={t("reader_page_previews")}
             onClick={(event) => togglePanel("pages", event.currentTarget)}>
@@ -298,7 +338,7 @@ export function ReaderOverlay({
             <span className="sr-only">{t("reader_pages_total", { page: shownPage + 1, total: totalPages })}</span>
             <span aria-hidden="true">{shownPage + 1} <span>/ {totalPages}</span></span>
           </button>
-          <ChapterLink id={nextChapterId} onContinue={onNext} />
+          <ChapterLink id={nextChapterId} name={nextName} rtl={rtl} onContinue={onNext} />
         </div>
         <div className="yomi-reader-rail" data-open={toolsOpen || undefined} role="group" aria-label={t("reader_controls")}>
           {readerTools.map(([tab, Icon]) => <button key={tab} type="button" className="yomi-reader-control" aria-expanded={activeSubTab === tab}

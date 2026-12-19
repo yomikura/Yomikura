@@ -1016,9 +1016,6 @@ html.reduce-motion :is(.yomi-book-cover, .yomi-card-cover-actions, .yomi-card-re
 .yomi-reader-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .yomi-reader-setting-row .yomi-select-trigger { width: auto; min-width: 144px; max-width: 55%; }
 .yomi-reader-menu-label { display: block; padding: 7px 12px; font-size: 10px; color: var(--text-muted); }
-.yomi-reader-vertical-nav { position: fixed; z-index: 55; right: max(8px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: 36px; padding: 10px 5px; border-radius: 10px; background: #000b; color: #fff; font-size: 10px; font-variant-numeric: tabular-nums; }
-.yomi-reader-vertical-nav.on-left { right: auto; left: max(8px, env(safe-area-inset-left)); }
-.yomi-reader-vertical-nav input { writing-mode: vertical-lr; direction: ltr; flex: 1; min-height: 0; width: 26px; accent-color: rgb(var(--yomi-signature)); }
 .yomi-reader-eink-refresh { position: fixed; inset: 0; z-index: 100; background: #fff; pointer-events: none; }
 .yomi-reader-preferences { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--ink-900); }
 .yomi-reader-preferences > h2 { font-size: 18px; font-weight: 600; color: var(--text-strong); }

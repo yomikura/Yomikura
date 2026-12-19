@@ -727,3 +727,76 @@ test("swapped spreads align to the requested gutter without changing the saved c
   expect(state.writes).toHaveLength(writes);
   expect(state.chapter).toMatchObject({isRead:false,lastPageRead:1});
 });
+
+for (const left of [true, false]) test("vertical timeline previews before a single jump, side left="+left, async ({page},info)=>{
+  await page.setViewportSize(left ? {width:1024,height:768} : {width:1440,height:900});
+  const {writes}=await fixture(page,{count:11, reader:{verticalNavigator:true,navigatorLeft:left,navigatorHeight:90}});
+  await page.goto("/reader/12");
+  const slider=page.getByRole("slider",{name:"Vertical page navigator",exact:true});
+  const first=images(page).getByRole("img",{name:"Page 1",exact:true});
+  await expect(first).toHaveCSS("opacity","1");
+  await expect(page.getByRole("slider")).toHaveCount(1);
+  const box=(await slider.boundingBox())!;
+  const rail=(await page.locator(".yomi-reader-rail").boundingBox())!;
+  expect(box.height).toBeGreaterThan(300);
+  expect(box.x<rail.x).toBe(left);
+  const move=(fraction:number)=>page.mouse.move(box.x+box.width/2,box.y+7.5+(box.height-15)*fraction,{steps:5});
+  await move(.1);
+  const peek=page.locator(".folio-peek");
+  await expect(peek).toContainText("Page 2");
+  await expect(peek.locator("img")).toHaveCSS("width","76px");
+  await expect(peek).toBeInViewport({ratio:1});
+  await expect(slider).toHaveValue("0");
+  await page.mouse.down();
+  await move(.7);
+  await expect(peek).toContainText("Page 8");
+  await expect(first).toBeVisible();
+  expect(writes.some(w=>w.lastPageRead)).toBe(false);
+  await page.screenshot({path:info.outputPath("vertical-"+(left?"left":"right")+".png"),animations:"disabled"});
+  await page.mouse.up();
+  await expect(images(page).getByRole("img",{name:"Page 8",exact:true})).toBeVisible();
+  await expect(slider).toHaveValue("7");
+  expect(writes.every(w=>!w.lastPageRead || w.lastPageRead===7)).toBe(true);
+  await expect(page.locator(".reader-origin")).toBeInViewport();
+  await page.getByRole("button",{name:"Return to page 1",exact:true}).click();
+  await expect(first).toBeVisible();
+  await expect(slider).toHaveValue("0");
+  await move(.1);
+  await page.mouse.down();
+  await move(.6);
+  if (left) await slider.dispatchEvent("pointercancel");
+  else await page.keyboard.press("Escape");
+  await move(.8);
+  await page.mouse.up();
+  await expect(first).toBeVisible();
+  await expect(slider).toHaveValue("0");
+  await slider.press("End");
+  await expect(slider).toHaveValue("10");
+});
+
+for(const mode of ["RTL","LTR"]) test("chapter controls follow the timeline in "+mode,async({page})=>{
+  await fixture(page,{mode});
+  await page.goto("/reader/12");
+  const slider=page.getByRole("slider",{name:"Reading position",exact:true});
+  const next=page.getByRole("link",{name:"Next",exact:true});
+  await expect(next).toHaveAttribute("data-tooltip","Next chapter · Chapter 2");
+  await expect(next).toHaveAttribute("href","/reader/13");
+  const track=(await slider.boundingBox())!;
+  const target=(await next.boundingBox())!;
+  expect(target.x<track.x).toBe(mode==="RTL");
+  await slider.hover({position:{x:mode==="RTL"?8:track.width-8,y:15}});
+  await expect(page.locator(".folio-peek")).toContainText("Page 3");
+  await expect(slider).toHaveValue("0");
+  await slider.press(mode==="RTL"?"ArrowLeft":"ArrowRight");
+  await expect(slider).toHaveValue("1");
+});
+
+test("single page chapters keep a compact chapter dock with no empty track",async({page})=>{
+  await fixture(page,{count:1,reader:{verticalNavigator:true}});
+  await page.goto("/reader/12");
+  const dock=page.locator(".yomi-reader-seek");
+  await expect(dock).toBeVisible();
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  expect((await dock.boundingBox())!.width).toBeLessThan(260);
+  await expect(dock.getByRole("link",{name:"Next",exact:true})).toBeVisible();
+});

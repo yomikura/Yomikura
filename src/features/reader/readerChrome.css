@@ -69,13 +69,25 @@
 }
 .yomi-reader-seek { display: flex; align-items: center; gap: 8px; width: min(100%, clamp(560px, 53vw, 644px)); height: 48px; padding: 4px 7px; border-radius: 24px; }
 .yomi-reader-seek .yomi-reader-control { border-radius: 50%; }
+.yomi-reader-seek[data-reverse] { flex-direction:row-reverse; }
+.yomi-reader-seek:not(:has(.folio-slider)) { width:auto; max-width:100%; }
+.folio-side {
+  position:fixed; right:max(var(--reader-edge),env(safe-area-inset-right)); translate:0 -50%;
+  flex-direction:column; width:44px; padding:12px 5px; gap:6px; font-size:12px; font-weight:600;
+}
+.folio-side.on-left { right:auto; left:max(var(--reader-edge),env(safe-area-inset-left)); }
+.folio-side .folio-slider { min-height:0; width:100%; flex-direction:column; }
+.folio-side input { writing-mode:vertical-lr; min-height:0; }
+.folio-side .reader-origin { left:calc(50% + 7px); translate:0 -50%; }
+.folio-side .folio-peek { bottom:auto; right:calc(100% + 18px); transform:translateY(-50%); }
+.folio-side.on-left .folio-peek { right:auto; left:calc(100% + 18px); }
 .yomi-reader-page-count { width: auto; min-width: 52px; padding-inline: 8px; white-space: nowrap; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .yomi-reader-page-count span span { color: var(--text-muted); font-weight: 500; }
-.yomi-reader-seek input { flex: 1; min-width: 0; height: 32px; appearance: none; cursor: pointer; touch-action: none; background: transparent; border-radius: 5px; }
-.yomi-reader-seek input::-webkit-slider-runnable-track { height: 5px; border-radius: 8px; background: linear-gradient(to var(--reader-progress-side), rgb(var(--yomi-signature)) var(--reader-progress), var(--ink-800) var(--reader-progress)); }
-.yomi-reader-seek input::-webkit-slider-thumb { width: 15px; height: 15px; margin-top: -5px; border: 2px solid var(--ink-900); border-radius: 50%; background: rgb(var(--yomi-signature)); appearance: none; }
-.yomi-reader-seek input::-moz-range-track { height: 5px; border-radius: 8px; background: var(--ink-800); }
-.yomi-reader-seek input::-moz-range-progress { height: 5px; border-radius: 8px; background: rgb(var(--yomi-signature)); }
+.yomi-reader-seek input { --unread-track:color-mix(in srgb,var(--text-muted) 84%,var(--ink-900)); flex: 1; min-width: 0; height: 32px; appearance: none; cursor: pointer; touch-action: none; background: transparent; border-radius: 5px; }
+.yomi-reader-seek input::-webkit-slider-runnable-track { block-size: 5px; border-radius: 8px; background: linear-gradient(to var(--reader-progress-side), rgb(var(--yomi-signature)) var(--reader-progress), var(--unread-track) var(--reader-progress)); }
+.yomi-reader-seek input::-webkit-slider-thumb { width: 15px; height: 15px; margin-block-start: -5px; border: 2px solid var(--ink-900); border-radius: 50%; background: rgb(var(--yomi-signature)); appearance: none; }
+.yomi-reader-seek input::-moz-range-track { block-size: 5px; border-radius: 8px; background: var(--unread-track); }
+.yomi-reader-seek input::-moz-range-progress { block-size: 5px; border-radius: 8px; background: rgb(var(--yomi-signature)); }
 .yomi-reader-seek input::-moz-range-thumb { width: 11px; height: 11px; border: 2px solid var(--ink-900); border-radius: 50%; background: rgb(var(--yomi-signature)); }
 
 .yomi-reader-rail {
@@ -153,7 +165,7 @@
 .yomi-reader-top{background:linear-gradient(#09080ad9,transparent);padding-bottom:22px}
 .folio-slider{position:relative;display:flex;flex:1;min-width:0}
 .folio-slider input{width:100%}
-.folio-peek{position:absolute;bottom:calc(100% + 18px);transform:translateX(-50%);background:var(--ink-900);border:1px solid var(--line-strong);box-shadow:0 8px 22px #0006;padding:5px;border-radius:12px;text-align:center;pointer-events:none;white-space:nowrap;font-size:12px}
+.folio-peek{position:absolute;width:max-content;bottom:calc(100% + 18px);transform:translateX(-50%);background:var(--ink-900);border:1px solid var(--line-strong);box-shadow:0 8px 22px #0006;padding:5px;border-radius:12px;text-align:center;pointer-events:none;white-space:nowrap;font-size:12px}
 .folio-peek img{width:76px;height:108px;object-fit:contain;border-radius:8px;margin-bottom:4px}
 @media(max-width:640px){.yomi-reader-seek{gap:2px}.yomi-reader-title strong{font-size:12px}.folio-peek img{width:54px;height:75px}}
 

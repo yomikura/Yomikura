@@ -18,7 +18,7 @@ async function chooseMode(page: Page, mode: string) {
 }
 const picture = (chapter: number, index: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${height}"><rect width="600" height="${height}" fill="${chapter === 12 ? "#264653" : "#563d55"}"/><text x="35" y="100" font-size="30" fill="white">Chapter ${chapter} / Page ${index + 1}</text></svg>`;
 
-async function fixture(page: Page, options: { flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; infinite?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
+async function fixture(page: Page, options: { vertical?: boolean; flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; infinite?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
   const records = new Map([
     [12, { name: "First chapter", number: 1, heights: options.single ? [400] : options.tallPages ? [400, 3200, 2400, 3000] : [400, 900, 700, 500], page: options.saved ?? 0, read: false, bookmarked: false }],
     [13, { name: "Second chapter", number: 2, heights: [500, 1000], page: 0, read: false, bookmarked: false }],
@@ -33,10 +33,10 @@ async function fixture(page: Page, options: { flow?: "LTR" | "RTL"; pause?: bool
   const metadataFetches: number[] = [];
   let allowNext = !options.failNext;
   let online = !options.offline;
-  await page.addInitScript(({ backend, paged, fitWidth, libraryMarker, flow, pause, infinite }) => { localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: libraryMarker } })); if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ state: {
-    serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: flow ?? (paged ? "LTR" : "WEBTOON"), experience: {reader:{continuous:!!flow,pauseBetweenChapters:pause}}, fitMode: fitWidth ? "FIT_WIDTH" : "FIT_SCREEN", autoDownloadCount: 0,
+  await page.addInitScript(({ backend, paged, fitWidth, libraryMarker, flow, pause, infinite, vertical }) => { localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: libraryMarker } })); if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ state: {
+    serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: flow ?? (paged ? "LTR" : "WEBTOON"), experience: {reader:{verticalNavigator:vertical,continuous:!!flow,pauseBetweenChapters:pause}}, fitMode: fitWidth ? "FIT_WIDTH" : "FIT_SCREEN", autoDownloadCount: 0,
     autoDeleteReadChapters: false, infiniteChapterReading: infinite, pageTransition: "none",
-  }, version: 0 })); }, { backend, flow:options.flow, pause:options.pause, infinite:options.infinite??true, paged: options.paged ?? false, fitWidth: options.fitWidth ?? false, libraryMarker });
+  }, version: 0 })); }, { backend, flow:options.flow, pause:options.pause, infinite:options.infinite??true, paged: options.paged ?? false, fitWidth: options.fitWidth ?? false, libraryMarker, vertical:options.vertical });
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend || !online) return route.abort("connectionrefused");
     const { query, variables = {}, operationName } = route.request().postDataJSON();
@@ -1122,4 +1122,29 @@ for(const infinite of [false,true])test("a short strip return waits for delibera
     await expect(page).toHaveURL(/\/reader\/13$/);
     await expect.poll(()=>data.writes.slice(before).some(w=>w.id===13)).toBe(true);
   }
+});
+
+test("dragging the side navigator only saves the released page and keeps the chapter boundary",async({page})=>{
+  const data=await fixture(page,{vertical:true,tallPages:true,infinite:false});
+  const slider=page.getByRole("slider",{name:"Vertical page navigator",exact:true});
+  await expect(readingSurface(page)).toHaveAttribute("aria-busy","false");
+  await expect(slider).toHaveValue("0");
+  const box=(await slider.boundingBox())!;
+  const move=(fraction:number)=>page.mouse.move(box.x+box.width/2,box.y+7.5+(box.height-15)*fraction,{steps:8});
+  await move(0);
+  await page.mouse.down();
+  await move(1);
+  await expect(page.locator(".folio-peek")).toContainText("Page 4");
+  await expect(fullPage(page,12,0)).toBeInViewport();
+  await move(2/3);
+  await expect(page.locator(".folio-peek")).toContainText("Page 3");
+  await page.mouse.up();
+  await expect(fullPage(page,12,2)).toBeInViewport();
+  await expect.poll(()=>data.writes.some(w=>w.id===12 && w.patch.lastPageRead===2)).toBe(true);
+  expect(data.writes.every(w=>w.id===12 && !w.patch.isRead && [0,2].includes(w.patch.lastPageRead))).toBe(true);
+  const next=page.getByRole("link",{name:"Next",exact:true});
+  await expect(next).toHaveAttribute("data-tooltip","Next chapter · Second chapter");
+  await next.press("Enter");
+  await expect(page).toHaveURL(/\/reader\/13$/);
+  await expect(page.getByRole("link",{name:"Prev",exact:true})).toHaveAttribute("data-tooltip","Previous chapter · First chapter");
 });

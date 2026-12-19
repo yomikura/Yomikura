@@ -46,7 +46,7 @@ import { atPageEdge, useVerticalPager } from "./useVerticalPager";
 import { FIT_MODES, MAX_STRIP_PAGE_GAP, scrollsPagedImage } from "../../stores/readerExperience";
 
 const canTapReadingSurface = (target: EventTarget) => target instanceof Element &&
-  !target.closest("button,a,input,textarea,select,summary,.yomi-reader-chrome,.yomi-reader-vertical-nav,[role=dialog],[role=alert],[role=listbox]");
+  !target.closest("button,a,input,textarea,select,summary,.yomi-reader-chrome,[role=dialog],[role=alert],[role=listbox]");
 const HorizontalStrip = lazy(() => import("./HorizontalStrip"));
 const ReaderSync=lazy(()=>import("./ReaderSync"));
 const ReaderChapterActions = lazy(() => import("./ReaderChapterActions"));
@@ -419,10 +419,12 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     return chapters;
   }, [readingSequence.data, connectionStatus, experience.downloadedOnly, activeChapter?.id]);
 
-  const { prevChapterId, nextChapterId } = useMemo(() => {
+  const { prevChapterId, nextChapterId, previousName, nextName } = useMemo(() => {
     if (!activeChapter || siblingChapters.length === 0) return {};
     const idx = siblingChapters.findIndex(c => c.id === activeChapter.id);
     return {
+      previousName: siblingChapters[idx - 1]?.name,
+      nextName: idx >= 0 ? siblingChapters[idx + 1]?.name : undefined,
       prevChapterId: idx > 0 ? siblingChapters[idx - 1].id : undefined,
       nextChapterId: idx >= 0 && idx < siblingChapters.length - 1 ? siblingChapters[idx + 1].id : undefined,
     };
@@ -1464,15 +1466,6 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       {isAutoScrolling && <button type="button" className="yomi-auto-stop" data-panel="scroll" onClick={pauseReading}>Pause {readerMode === "WEBTOON" ? "scrolling" : "page turns"}</button>}
       {experience.incognito && showOverlay && <p role="status" className="yomi-reader-capability-note">{t("reader_incognito")}</p>}
       <ReaderRefreshFlash enabled={readerPreferences.eInkFlash} position={`${activeChapter.id}:${currentPage}:${splitHalf}`} />
-      {readerPreferences.verticalNavigator && showOverlay && pages.length > 1 && <div
-        className={`yomi-reader-vertical-nav ${readerPreferences.navigatorLeft ? "on-left" : ""}`}
-        style={{ top: `calc(50% + ${(tapTop - tapBottom) / 2}px)`, height: `min(${readerPreferences.navigatorHeight}dvh, max(64px, calc(100dvh - ${tapTop + tapBottom + 16}px)))` }}>
-        <span aria-hidden="true">{currentPage + 1}</span>
-        <input type="range" aria-label={t("reader_vertical_navigator")} aria-orientation="vertical"
-          aria-valuetext={t("page_position", { page: currentPage + 1, total: pages.length })}
-          min={0} max={pages.length - 1} value={currentPage} onChange={(event) => jumpFromControls(event.currentTarget.valueAsNumber, true)} />
-        <span aria-hidden="true">{pages.length}</span>
-      </div>}
       {transitionTarget && <section className="yomi-chapter-transition" aria-label={t("reader_transition_region")}><h2>{t("reader_transition_ready")}</h2><p>{t("reader_transition_detail", { chapter: activeChapter.name })}</p><div><button className="yomi-button yomi-button-secondary" onClick={() => setTransitionTarget(undefined)}>{t("reader_stay_here")}</button><button className="yomi-button yomi-button-primary" onClick={() => { if (horizontal && currentPage === pages.length-1 && transitionTarget === nextChapterId) navigatePage(1,true); else if (activeGap && transitionTarget === nextChapterId) void confirmNextGap(); else navigate(`/reader/${transitionTarget}`); }}>{t("continue_reading")}</button></div></section>}
       {readerPreferences.showPageNumber && !showOverlay && <output className="yomi-reader-page-number" aria-label={t("reader_position")}>{currentPage + 1} / {pages.length}{splitWide ? ` · ${splitHalf + 1}/2` : ""}</output>}
       {showOverlay && (display.fullscreenFailed || display.wakeState === "unavailable") && <p className="yomi-reader-capability-note" role="status">{t(display.fullscreenFailed ? "reader_fullscreen_unavailable" : "reader_awake_unavailable")}</p>}
@@ -1505,7 +1498,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
           activeChapterId: activeChapter.id, currentPage, pending: readingSequence.isPending,
           failed: readingSequence.isError, onRetry: () => void readingSequence.refetch(),
         }}
-        railOnLeft={readerPreferences.verticalNavigator && !readerPreferences.navigatorLeft && pages.length > 1}
+        navigator={readerPreferences.verticalNavigator && pages.length > 1 ? {
+          left:readerPreferences.navigatorLeft, height:readerPreferences.navigatorHeight, top:tapTop, bottom:tapBottom,
+        } : undefined}
         currentPage={currentPage}
         previewRadius={Math.min(preloadCount, 2)}
         totalPages={pages.length}
@@ -1534,6 +1529,8 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         autoDownloadCount={effectiveAutoDownloadCount}
         onAutoDownloadCountChange={(autoDownloadCount) => changeTitleSetting({ autoDownloadCount })}
         nextChapterId={nextChapterId}
+        previousName={previousName}
+        nextName={nextName}
         onNext={horizontal && currentPage===pages.length-1 ? ()=>navigatePage(1) : activeGap ? () => void confirmNextGap() : undefined}
         prevChapterId={prevChapterId}
         hasOverride={hasOverride}
