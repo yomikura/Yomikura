@@ -30,6 +30,7 @@ export function useExtensionUpdates() {
   const outdated = useMemo(() => query.data?.extensions.nodes.filter((extension) => extension.isInstalled && extension.hasUpdate) ?? [], [query.data]);
   return {
     ...query,
+    queryKey,
     backend,
     outdated,
     canCheck: !!backend && (mockMode || connectionStatus === "connected" && !!backend.libraryId),

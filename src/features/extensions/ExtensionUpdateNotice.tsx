@@ -6,7 +6,7 @@ import { useExtensionUpdates } from "./useExtensionUpdates";
 export function ExtensionUpdatesBadge() {
   const { outdated, canCheck } = useExtensionUpdates();
   if (!canCheck || !outdated.length) return null;
-  return <span className="yomi-chip ml-auto tabular-nums" aria-label={`${outdated.length} extension updates available`}>{outdated.length}</span>;
+  return <span key={outdated.length} className="yomi-chip ml-auto tabular-nums extension-count" aria-label={`${outdated.length} extension updates available`}>{outdated.length}</span>;
 }
 
 export function ExtensionUpdateNotice() {
@@ -14,7 +14,7 @@ export function ExtensionUpdateNotice() {
   const { pathname } = useLocation();
   const [dismissed, setDismissed] = useState("");
   const updateKey = JSON.stringify([backendKey, outdated.map((extension) => `${extension.pkgName}:${extension.versionName}`).sort()]);
-  if (!canCheck || !outdated.length || dismissed === updateKey || pathname.startsWith("/reader/") || pathname.startsWith("/extensions")) return null;
+  if (!canCheck || !outdated.length || dismissed === updateKey || pathname.startsWith("/reader/") || pathname.startsWith("/extensions") || pathname.startsWith("/browse/extension")) return null;
   const names = outdated.slice(0, 3).map((extension) => extension.name).join(", ");
   return <div role="status" aria-label="Extension updates" className="yomi-commandbar my-3 flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
     <Puzzle aria-hidden="true" className="h-4 w-4 shrink-0 text-[rgb(var(--yomi-signature))]" />

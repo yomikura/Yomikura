@@ -1,0 +1,20 @@
+.extension-emblem { position:relative; display:grid; place-items:center; width:48px; height:48px }
+.extension-emblem .yomi-catalog-icon { transform-origin:center }
+.extension-emblem>svg { width:100%; height:100%; position:absolute; inset:0; color:var(--room-accent); pointer-events:none }
+.extension-emblem>svg circle { fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round }
+.extension-emblem>svg circle:first-child { opacity:.2 }
+.extension-emblem>svg circle+circle { stroke-dasharray:42 98 }
+.extension-emblem[data-step] .yomi-catalog-icon { transform:scale(.77); border-radius:45% }
+.extension-emblem[data-step="verify"] circle+circle { stroke-dasharray:7 8 }
+.extension-emblem[data-step="restore"] circle+circle { stroke-dasharray:35 15 }
+.extension-stage { display:inline-flex; color:var(--room-accent); font-size:12px; font-weight:600; overflow-wrap:anywhere }
+.extension-ready { margin:32px auto; display:grid; justify-items:center; gap:10px; text-align:center; max-width:440px; color:var(--text-muted) }
+.extension-ready h2 { font:550 28px/1.2 var(--font-display); color:var(--text-strong) }
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .extension-emblem .yomi-catalog-icon { transition:transform var(--room-feedback) var(--room-ease),border-radius var(--room-feedback) }
+  :root:not(.reduce-motion) .extension-emblem>svg { animation:extension-orbit 1.45s linear infinite }
+  :root:not(.reduce-motion) .extension-stage { animation:room-arrive var(--room-feedback) var(--room-ease) }
+}
+@keyframes extension-orbit { to{ transform:rotate(1turn) } }
+@media(prefers-reduced-motion:reduce){ .extension-emblem>svg.animate-spin { animation:none!important } }
+:root.reduce-motion .extension-emblem>svg.animate-spin { animation:none!important }

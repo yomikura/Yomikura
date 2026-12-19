@@ -804,3 +804,8 @@
   .extension-catalog .yomi-catalog-item {grid-template-columns:auto minmax(0,1fr)}
   .extension-controls {grid-column:1/-1;justify-content:flex-end}
 }
+.yomi-compact-navigation a:has(.extension-count){position:relative}
+.yomi-compact-navigation .extension-count{position:absolute;top:1px;inset-inline-start:calc(50% + 5px);font:600 10px/16px var(--font-sans,sans-serif);padding:0 4px;min-width:16px;text-align:center}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .extension-count{animation:room-arrive var(--room-feedback) var(--room-ease)}
+}

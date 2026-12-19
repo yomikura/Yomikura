@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  ext_stop: "Остановить после этого расширения",
+  ext_stopping: "Остановка после этого расширения",
+  ext_stopped: "Обновление остановлено",
+  ext_untouched: "Не запущено: {count}",
+  ext_queued: "В очереди",
+  ext_check: "Проверка версии",
+  ext_install: "Установка",
+  ext_update: "Обновление",
+  ext_uninstall: "Удаление",
+  ext_verify: "Проверка результата",
+  ext_restore: "Восстановление",
+  ext_current: "Расширения обновлены",
+  ext_asof: "На момент последней успешной проверки обновлений не было.",
+  ext_installed: "Установленные расширения",
   remember_shelf: "Запоминать последнюю коллекцию",
   remember_shelf_hint: "Открывать коллекцию при следующем запуске на этом устройстве. Поиск и прокрутка сохраняются только в этом окне.",
   keys_exit: "Показать управление или выйти",

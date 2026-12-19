@@ -96,7 +96,7 @@ const limits = {
   notesToolsBytes: 9 * 1024,
   // Includes review, duplicate evidence, verified progress and recovery chunks.
   migrationToolsBytes: 41 * 1024, // edition comparison and search restoration
-  extensionRoutesBytes: 33 * 1024,
+  extensionRoutesBytes: 35 * 1024,
   readerChapterActionsBytes: 4 * 1024,
   readerImagePreviewBytes: 3 * 1024,
   readerImageFiltersBytes: 3 * 1024,
@@ -115,7 +115,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 51 * 1024,
+  readingTranslationPerLanguageBytes: 52 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -276,7 +276,9 @@ try {
   const optionalBytes = (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const extensionStyles = sizes.find(({file})=>/^ExtensionsPage-[\w-]+\.css$/.test(path.basename(file)))?.bytes;
+  if(!extensionStyles || extensionStyles>2048)failures.push("Extension feedback styles must stay lazy and fit 2 KiB.");
+  const sharedBytes = totalBytes - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  ext_stop: "Detener tras esta extensión",
+  ext_stopping: "Se detendrá tras esta extensión",
+  ext_stopped: "Actualización detenida",
+  ext_untouched: "{count} sin iniciar",
+  ext_queued: "En cola",
+  ext_check: "Comprobando versión",
+  ext_install: "Instalando",
+  ext_update: "Actualizando",
+  ext_uninstall: "Eliminando",
+  ext_verify: "Verificando el cambio",
+  ext_restore: "Restaurando instalación",
+  ext_current: "Extensiones al día",
+  ext_asof: "No había actualizaciones pendientes en la última comprobación correcta.",
+  ext_installed: "Extensiones instaladas",
   remember_shelf: "Recordar la última colección",
   remember_shelf_hint: "Abrir esta colección al reiniciar en este dispositivo. La búsqueda y el desplazamiento se guardan solo en esta ventana.",
   keys_exit: "Mostrar controles o salir",

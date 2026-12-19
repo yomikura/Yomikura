@@ -99,3 +99,24 @@ it("preserves direct-read permission errors through the verification loop", asyn
   expect(read).toHaveBeenCalledTimes(2);
   expect(server.ToggleExtensionInstall).toHaveBeenCalledTimes(1);
 });
+
+it("distinguishes update and verification from recovery and tolerates a disconnected observer",async()=>{
+  const server=sdk();
+  server.ToggleExtensionInstall.mockImplementationOnce(async()=>server.set(snapshot("2",false,false)))
+    .mockImplementationOnce(async()=>server.set(snapshot("2",false)));
+  const steps:string[]=[];
+  const result=await performVerifiedExtensionAction(server,"fixture","update",{
+    pause:noWait,onStage(stage){steps.push(stage);if(stage==="restore")throw Error("Closed");},
+  });
+  expect(steps).toEqual(["check","update","verify","restore","verify"]);
+  expect(result.outcome).toBe("recovered");
+  expect(server.ToggleExtensionInstall).toHaveBeenCalledTimes(2);
+});
+
+it("never announces a write or verification for a package with no update",async()=>{
+  const server=sdk(snapshot("3",false));
+  const steps:string[]=[];
+  await performVerifiedExtensionAction(server,"fixture","update",{pause:noWait,onStage:stage=>steps.push(stage)});
+  expect(steps).toEqual(["check"]);
+  expect(server.ToggleExtensionInstall).not.toHaveBeenCalled();
+});

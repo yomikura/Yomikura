@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  ext_stop: "この拡張機能の後で停止",
+  ext_stopping: "この拡張機能の後で停止します",
+  ext_stopped: "更新を停止しました",
+  ext_untouched: "未処理 {count} 件",
+  ext_queued: "待機中",
+  ext_check: "バージョンを確認中",
+  ext_install: "インストール中",
+  ext_update: "更新中",
+  ext_uninstall: "削除中",
+  ext_verify: "結果を確認中",
+  ext_restore: "インストールを復元中",
+  ext_current: "拡張機能は最新です",
+  ext_asof: "前回の確認時に保留中の更新はありませんでした。",
+  ext_installed: "インストール済みの拡張機能",
   remember_shelf: "最後に選んだコレクションを記憶",
   remember_shelf_hint: "この端末で次回起動時に開きます。検索内容とスクロール位置はこのウィンドウ内でのみ保持されます。",
   keys_exit: "操作パネルを表示または終了",

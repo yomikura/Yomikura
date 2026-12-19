@@ -15,6 +15,7 @@ type ExtensionSdk = {
   }, headers?: undefined, signal?: AbortSignal): Promise<unknown>;
 };
 type Action = "install" | "uninstall" | "update";
+export type ExtensionStage = "check" | Action | "verify" | "restore";
 
 export type VerifiedExtensionResult = {
   extension: ExtensionSnapshot | null;
@@ -61,13 +62,18 @@ async function readExtension(sdk: ExtensionSdk, pkgName: string, allowMissing = 
 
 export async function performVerifiedExtensionAction(
   sdk: ExtensionSdk, pkgName: string, action: Action,
-  options?: { pause?: (milliseconds: number) => Promise<unknown>; isCurrent?: () => boolean },
+  options?: { pause?: (milliseconds: number) => Promise<unknown>; isCurrent?: () => boolean; onStage?: (stage: ExtensionStage) => void },
 ): Promise<VerifiedExtensionResult> {
   const pause = options?.pause ?? wait;
+  // Presentation must never interrupt installation or recovery.
+  const announce = (stage: ExtensionStage) => {
+    try { options?.onStage?.(stage); } catch { /* observer detached */ }
+  };
   const check = () => {
     if (options?.isCurrent?.() === false) throw new ExtensionVerificationError("The selected library changed. Reopen Extensions to review its installed packages.");
   };
   check();
+  announce("check");
   const before = await readExtension(sdk, pkgName, action === "uninstall").catch(error => {
     checkPermission(error);
     throw new ExtensionVerificationError("The installed state could not be read. Refresh the catalogue and retry.");
@@ -85,10 +91,12 @@ export async function performVerifiedExtensionAction(
   const sameStore = (extension: ExtensionSnapshot) => !store || extension.extensionStore?.indexUrl === store;
   const toggle = async (operation: Action) => {
     check();
+    announce(operation === action ? operation : "restore");
     await sdk.ToggleExtensionInstall({ input: { id: pkgName, patch: { [operation]: true } } }, undefined, AbortSignal.timeout(60000))
       .catch(checkPermission); // Reconcile interrupted responses, never retry a denied operation.
   };
   const verify = async (matches: (extension: ExtensionSnapshot | null) => boolean) => {
+    announce("verify");
     let last: ExtensionSnapshot | null | undefined;
     for (let attempt = 0; attempt < 6; attempt += 1) {
       check();

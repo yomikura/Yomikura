@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  ext_stop: "完成此扩展后停止",
+  ext_stopping: "将在此扩展完成后停止",
+  ext_stopped: "已停止更新",
+  ext_untouched: "尚未开始 {count} 个",
+  ext_queued: "排队中",
+  ext_check: "正在检查版本",
+  ext_install: "正在安装",
+  ext_update: "正在更新",
+  ext_uninstall: "正在移除",
+  ext_verify: "正在验证更改",
+  ext_restore: "正在恢复安装",
+  ext_current: "扩展已是最新版本",
+  ext_asof: "上次成功检查时没有待处理的更新。",
+  ext_installed: "已安装的扩展",
   remember_shelf: "记住上次选择的合集",
   remember_shelf_hint: "在此设备上重启应用时打开该合集。搜索和滚动位置仅保留在此窗口内。",
   keys_exit: "显示控制栏或退出",

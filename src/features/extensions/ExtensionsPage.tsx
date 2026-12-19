@@ -1,8 +1,11 @@
+import "./extensionStages.css";
+import {EmptySpirit} from "../../components/spirit/EmptySpirit";
+import type {ExtensionStage} from "./extensionLifecycle";
 import {useBookListView} from "../../app/BookNavigation";
 import { BatchStatus, Waiting } from "../../components/ui/Waiting";
 import { LibraryCover } from "../../components/library/LibraryCover";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -59,7 +62,7 @@ export default function ExtensionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location=useLocation();
   const view = searchParams.get("view") ?? "all";
-  const { data, isLoading, isError, refetch, outdated: outdatedExtensions, backend, canCheck, refreshCatalog: checkCatalog } = useExtensionUpdates();
+  const { data, isLoading, isFetching, isError, refetch, outdated: outdatedExtensions, queryKey, backend, canCheck, refreshCatalog: checkCatalog } = useExtensionUpdates();
 
 
   const sdk = useMemo(() => {
@@ -67,7 +70,27 @@ export default function ExtensionsPage() {
     return createGraphqlClient(`${cleanUrl}/api/graphql`, { libraryId: backend?.libraryId ?? null }, mockMode ? "demo" : "live");
   }, [serverBaseUrl, mockMode, backend?.libraryId]);
 
+  const [stages,setStages]=useState(new Map<string,ExtensionStage>());
+  const reportStage=(pkg:string)=>(stage:ExtensionStage)=>setStages(previous=>new Map(previous).set(pkg,stage));
+  // Reuse the verified readback while the next item is in flight. Avoid
+  // overwriting a newer catalogue or changing publisher metadata.
+  const reflectUpdate=(result:VerifiedExtensionResult)=>{
+    const row=result.extension;
+    if(!backend || !isSelectedLibrary(backend) || result.outcome!=="changed" || !row?.isInstalled)return;
+    const before=data?.extensions.nodes.find(item=>item.pkgName===row.pkgName);
+    if(!before || before.extensionStore?.indexUrl!==row.extensionStore?.indexUrl)return;
+    const from=String(before.versionCodeLong), to=String(row.versionCodeLong);
+    if(!/^\d{1,19}$/.test(from) || !/^\d{1,19}$/.test(to) || BigInt(to)<=BigInt(from))return;
+    queryClient.setQueryData<typeof data>(queryKey,old=>{
+      if(!old || !old.extensions.nodes.includes(before))return undefined;
+      const nodes=old.extensions.nodes.map(item=>item!==before ? item : {...item,
+        versionName:row.versionName,versionCodeLong:row.versionCodeLong,hasUpdate:row.hasUpdate});
+      return {...old,extensions:{...old.extensions,nodes}};
+    });
+  };
+
   const markExtensionBusy = (pkgName: string, action?: ExtensionAction["action"]) => {
+    if(!action)setStages(previous=>{const next=new Map(previous);next.delete(pkgName);return next});
     setActiveExtensionPkgs((current) => {
       const next = new Map(current);
       if (action) next.set(pkgName, action);
@@ -114,9 +137,12 @@ export default function ExtensionsPage() {
   });
 
   const { mutate: toggleInstall } = useMutation({
-    mutationFn: ({ pkgName, action }: ExtensionAction) => {
+    mutationFn: async ({ pkgName, action }: ExtensionAction) => {
       if (!backend || !canCheck || !isSelectedLibrary(backend)) throw new Error("Reconnect this library before changing its sources.");
-      return performVerifiedExtensionAction(sdk, pkgName, action, { isCurrent: () => isSelectedLibrary(backend) });
+      const result=await performVerifiedExtensionAction(sdk, pkgName, action, { isCurrent: () => isSelectedLibrary(backend),onStage:reportStage(pkgName) });
+      // Keep the catalogue snapshot from the start of this operation.
+      if(action==="update")try { reflectUpdate(result); } catch { /* catalogue refresh below */ }
+      return result;
     },
     onMutate: ({ pkgName, action }) => {
       markExtensionBusy(pkgName, action);
@@ -164,14 +190,22 @@ export default function ExtensionsPage() {
   }, [data]);
 
   const [checked, setChecked] = useState(0);
+  const stop=useRef(false);
+  const [stopping,setStopping]=useState(false);
   const { mutate: updateAllExtensions, isPending: updatingAll, variables: batch } = useMutation({
     mutationFn: async (extensionsToUpdate: typeof outdatedExtensions) => {
       const results: NonNullable<StatusMessage["results"]> = [];
       let updated = 0, unchanged = 0, recovered = 0, unverified = 0;
       for (const extension of extensionsToUpdate) {
+        // Never interrupt the server while it may be replacing a package.
+        // Stop only before the next independent request.
+        if(stop.current)break;
         try {
           if (!backend || !canCheck) throw new ExtensionVerificationError("Reconnect to this library before retrying.");
-          const result = await performVerifiedExtensionAction(sdk, extension.pkgName, "update", { isCurrent: () => isSelectedLibrary(backend) });
+          const result = await performVerifiedExtensionAction(sdk, extension.pkgName, "update", {
+            isCurrent: () => isSelectedLibrary(backend), onStage:reportStage(extension.pkgName),
+          });
+          try { reflectUpdate(result); } catch { /* catalogue refresh below */ }
           if (result.outcome === "changed") updated += 1;
           if (result.outcome === "unchanged") unchanged += 1;
           if (result.outcome === "recovered") recovered += 1;
@@ -183,9 +217,10 @@ export default function ExtensionsPage() {
         }
         setChecked(results.length);
       }
-      return { results, updated, unchanged, recovered, unverified };
+      return { results, updated, unchanged, recovered, unverified, remaining:extensionsToUpdate.length-results.length };
     },
     onMutate: (extensionsToUpdate) => {
+      stop.current=false;setStopping(false);
       setChecked(0);
       setStatusMessage(null);
       extensionsToUpdate.forEach((ext) => markExtensionBusy(ext.pkgName, "update"));
@@ -194,8 +229,8 @@ export default function ExtensionsPage() {
       const hasProblems = result.unverified > 0 || result.recovered > 0;
       setStatusMessage({
         kind: hasProblems ? "error" : "success",
-        title: hasProblems ? "Extension updates need attention" : "Extension updates checked",
-        detail: `${result.updated} updated · ${result.unchanged} unchanged · ${result.recovered} recovered · ${result.unverified} unverified`,
+        title: hasProblems ? "Extension updates need attention" : result.remaining ? t("ext_stopped") : "Extension updates checked",
+        detail: `${result.updated} updated · ${result.unchanged} unchanged · ${result.recovered} recovered · ${result.unverified} unverified` + (result.remaining?" · "+t("ext_untouched",{count:result.remaining}):""),
         results: result.results,
       });
       invalidateExtensionData();
@@ -265,13 +300,9 @@ export default function ExtensionsPage() {
                   onClick={() => updateAllExtensions(outdatedExtensions)}
                   disabled={updatingAll || activeExtensionPkgs.size > 0 || refreshingCatalog || !canCheck}
                   className="yomi-button yomi-button-secondary disabled:cursor-not-allowed disabled:opacity-60"
-                  aria-label={`Update all (${outdatedExtensions.length})`} data-tooltip="Update all outdated extensions without losing library data"
+                  aria-label={`Update all (${outdatedExtensions.length})`} data-tooltip={updatingAll?undefined:"Update all outdated extensions without losing library data"}
                 >
-                  {updatingAll ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4" />
-                  )}
+                  <RefreshCw aria-hidden="true" className="h-4 w-4" />
                   <span className="hidden sm:inline">
                     Update all ({outdatedExtensions.length})
                   </span>
@@ -370,6 +401,12 @@ export default function ExtensionsPage() {
       {/* Content */}
       <div className="max-w-6xl mx-auto p-4 sm:p-6">
         {updatingAll && !!batch?.length && <div className="mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          {batch[checked] && <p role="status" className="mb-1 text-sm"><bdi>{batch[checked].name}</bdi> · {t(`ext_${stages.get(batch[checked].pkgName)??"check"}`)}</p>}
+          {checked+1<batch.length && <button className="yomi-text-link text-sm" type="button"
+            aria-disabled={stopping} onClick={()=>{stop.current=true;setStopping(true)}}>
+            {t(stopping?"ext_stopping":"ext_stop")}</button>}
+          </div>
           <BatchStatus message="wait_extension_batch" done={checked} total={batch.length}/>
         </div>}
         {!updatingAll && outdatedExtensions.length > 0 && <section aria-label="Updates pending" className="yomi-commandbar mb-5 flex flex-wrap items-center justify-between gap-3 p-4"><div><h2 className="font-semibold text-slate-100">Updates pending</h2><p className="mt-1 text-sm text-slate-400">{outdatedExtensions.length} installed source {outdatedExtensions.length === 1 ? "has an update" : "extensions have updates"}. You choose when to install them.</p></div><p className="text-xs text-slate-400">Checks run automatically while Yomikura is open.</p></section>}
@@ -421,6 +458,16 @@ export default function ExtensionsPage() {
               Add Repository
             </Link>
           </div>
+        ) : view==="updates" && !outdatedExtensions.length && statusMessage?.kind!=="error" &&
+            !!data?.checkedAt && !data.refreshError && !refreshingCatalog && !isFetching && !updatingAll &&
+            !activeExtensionPkgs.size && canCheck && extensionCounts.installed>0 &&
+            extensions.every(item=>!item.isInstalled || !!item.extensionStore && !item.isObsolete) ? (
+          <div className="extension-ready">
+            <EmptySpirit scene="quiet"/>
+            <h2>{t("ext_current")}</h2>
+            <p>{t("ext_asof")}</p>
+            <button type="button" className="yomi-button yomi-button-secondary" onClick={()=>setSearchParams({view:"installed"},{replace:true})}>{t("ext_installed")}</button>
+          </div>
         ) : filteredExtensions.length === 0 ? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center gap-2 text-center text-slate-400">
             <p>No extensions match your filters.</p>
@@ -437,9 +484,15 @@ export default function ExtensionsPage() {
               const action = updatingAll
                 ? batch?.[checked]?.pkgName === ext.pkgName ? "update" : undefined
                 : activeExtensionPkgs.get(ext.pkgName);
+              const step=action ? stages.get(ext.pkgName)??"check" : undefined;
+              const queued=updatingAll && !step && isCardBusy && !stages.has(ext.pkgName);
 
               return (
                 <div key={ext.pkgName} className="yomi-catalog-item" aria-busy={!!action}>
+                  <div className="extension-emblem" data-step={step}>
+                    {step && <svg className="animate-spin" viewBox="0 0 48 48" aria-hidden="true">
+                      <circle cx="24" cy="24" r="22"/><circle cx="24" cy="24" r="22"/>
+                    </svg>}
                   <div className="yomi-catalog-icon">
                     {ext.iconUrl ? (
                       <LibraryCover cache={false} loading="lazy"
@@ -452,6 +505,7 @@ export default function ExtensionsPage() {
                       <Box className="h-6 w-6 text-slate-500" />
                     )}
                   </div>
+                  </div>
                   <div className="yomi-catalog-copy">
                     <div className="flex items-center gap-2">
                       <bdi className="font-semibold text-slate-200">{ext.name}</bdi>
@@ -463,6 +517,7 @@ export default function ExtensionsPage() {
                       <span className="uppercase">{ext.lang}</span>
                       <span>•</span>
                       <span>v{ext.versionName}</span>
+                      {(step || queued) && <span className="extension-stage" key={step}>{t(step ? `ext_${step}` : "ext_queued")}</span>}
                       {ext.contentWarning === "MIXED" && <span className="yomi-chip">Mixed content</span>}
                       {ext.isObsolete && <span className="yomi-chip">No longer listed</span>}
                     </div>
@@ -477,7 +532,7 @@ export default function ExtensionsPage() {
                       className="yomi-button yomi-button-secondary min-h-8 px-2.5 disabled:opacity-60"
                       data-tooltip="Update Extension"
                     >
-                      {action==="update" ? <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                      <RefreshCw aria-hidden="true" className="h-3 w-3" />
                       <span>{t("offer_open")}</span>
                     </button>
                   )}
@@ -495,7 +550,7 @@ export default function ExtensionsPage() {
                     data-tooltip={ext.isInstalled ? "Uninstall" : "Install"}
                     aria-label={ext.isInstalled ? `Uninstall ${ext.name}` : `Install ${ext.name}`}
                   >
-                    {action && action!=="update" ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : ext.isInstalled ? <Trash2 className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+                    {ext.isInstalled ? <Trash2 className="h-4 w-4" /> : <Download className="h-4 w-4" />}
                   </button>
                   </div>
                 </div>

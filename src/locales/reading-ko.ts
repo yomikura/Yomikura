@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  ext_stop: "이 확장 기능 이후 중지",
+  ext_stopping: "이 확장 기능 이후 중지 예정",
+  ext_stopped: "업데이트 중지됨",
+  ext_untouched: "미처리 {count}개",
+  ext_queued: "대기 중",
+  ext_check: "버전 확인 중",
+  ext_install: "설치 중",
+  ext_update: "업데이트 중",
+  ext_uninstall: "삭제 중",
+  ext_verify: "변경 확인 중",
+  ext_restore: "설치 복원 중",
+  ext_current: "확장 기능이 최신 상태입니다",
+  ext_asof: "마지막으로 확인했을 때 대기 중인 업데이트가 없었습니다.",
+  ext_installed: "설치된 확장 기능",
   remember_shelf: "마지막으로 선택한 컬렉션 기억",
   remember_shelf_hint: "이 기기에서 다시 시작할 때 컬렉션을 엽니다. 검색 및 스크롤 위치는 이 창에서만 유지됩니다.",
   keys_exit: "컨트롤 표시 또는 나가기",

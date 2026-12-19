@@ -1116,6 +1116,7 @@ function MobileNav({ openQuick }: { openQuick: () => void }) {
               aria-current={active ? "page" : undefined}
             >
               <SidebarNavIcon icon={Icon} selected={active} compact />
+              {item.path==="/browse/sources" && <ExtensionUpdatesBadge/>}
               {(navigation.labels || active) && <span className="max-w-full break-words">{label}</span>}
             </Link>
           );

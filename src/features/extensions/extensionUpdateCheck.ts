@@ -42,7 +42,7 @@ export async function checkExtensionUpdates(
         assertCurrent();
         if (!result.fetchExtensions) throw new Error("The library did not confirm its source update check.");
         checkedAt = now;
-      }
+      } else checkedAt = 0;
     } catch (error) {
       assertCurrent();
       refreshError = error instanceof Error ? error.message : "Source updates could not be checked.";
