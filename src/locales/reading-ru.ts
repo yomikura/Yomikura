@@ -3,7 +3,10 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "Проверить обновления",
   retain_cancelled: "Сохранять страницы после отмены",
-  retention_note: "Браузер хранит проверенные страницы 24 ч, до 100 МиБ на библиотеку. Очистка при открытой библиотеке. Отключение удаляет временные копии.",
+  retention_duration: "Срок хранения",
+  retention_budget: "Место на библиотеку",
+  retention_shorten: "При снижении лимита временные страницы могут исчезнуть сразу. Главы останутся.",
+  retention_note: "До {mib} МиБ на библиотеку на {hours} ч. Очистка при открытой библиотеке. Отключение удалит временные копии.",
   saved_browser: "Сохранено в браузере",
   saved_remote: "На сервере · Требуется сеть",
   saved_others: "Сохранены другие главы",

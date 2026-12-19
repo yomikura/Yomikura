@@ -3,7 +3,10 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "Buscar atualizações",
   retain_cancelled: "Manter páginas após cancelar",
-  retention_note: "Tente de novo em até 24 horas para reutilizar páginas verificadas neste navegador. Até 100 MiB por biblioteca. A limpeza ocorre com a biblioteca aberta. Desativar remove cópias temporárias.",
+  retention_duration: "Manter por",
+  retention_budget: "Espaço por biblioteca",
+  retention_shorten: "Limites menores podem remover páginas temporárias imediatamente. Os capítulos salvos serão mantidos.",
+  retention_note: "Tente de novo em até {hours} horas para reutilizar páginas verificadas neste navegador. Até {mib} MiB por biblioteca. A limpeza ocorre com a biblioteca aberta. Desativar remove cópias temporárias.",
   saved_browser: "Salvo neste navegador",
   saved_remote: "No servidor · Requer conexão",
   saved_others: "Outros capítulos salvos aqui",

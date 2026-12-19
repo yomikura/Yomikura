@@ -1,7 +1,10 @@
 export default {
   check_arrivals: "Check for updates",
   retain_cancelled: "Keep pages after cancelling",
-  retention_note: "Retry within 24 hours to reuse verified pages in this browser. Up to 100 MiB per library. Expired pages are cleaned up while this library is open. Turning this off clears temporary copies.",
+  retention_duration: "Keep for",
+  retention_budget: "Space per library",
+  retention_shorten: "Lower limits can remove temporary pages immediately. Saved chapters stay available.",
+  retention_note: "Retry within {hours} hours to reuse verified pages in this browser. Up to {mib} MiB per library. Expired pages are cleaned up while this library is open. Turning this off clears temporary copies.",
   saved_browser: "Saved in this browser",
   saved_remote: "On server · Connection required",
   saved_others: "Other chapters saved here",

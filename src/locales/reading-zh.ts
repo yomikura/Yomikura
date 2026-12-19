@@ -3,7 +3,10 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "检查更新",
   retain_cancelled: "取消后保留页面",
-  retention_note: "24 小时内重试可复用此浏览器中已验证的页面。每个书库上限 100 MiB。书库打开时会清理过期页面。关闭此选项会清除临时副本。",
+  retention_duration: "保留时长",
+  retention_budget: "每个书库的空间上限",
+  retention_shorten: "降低上限可能会立即删除临时页面，已保存的章节不受影响。",
+  retention_note: "{hours} 小时内重试可复用此浏览器中已验证的页面。每个书库上限 {mib} MiB。书库打开时会清理过期页面。关闭此选项会清除临时副本。",
   saved_browser: "已保存在此浏览器",
   saved_remote: "服务器上 · 需要联网",
   saved_others: "已保存其他章节",

@@ -613,12 +613,19 @@ it("a migration download cannot replace bytes published while it was queued",asy
   expect(await saved(owner)).toMatchObject({cachedAt:777});
 });
 
-for (const policy of ["reuse", "expired", "disabled", "private", "wrong library", "default", "changed pages", "damaged", "keep ahead", "interrupted cleanup", "explicit removal", "preference unavailable"] as const) {
+for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits", "expired", "disabled", "private", "wrong library", "default", "changed pages", "damaged", "keep ahead", "interrupted cleanup", "explicit removal", "preference unavailable"] as const) {
   it("isolates cancelled Web checkpoints · "+policy, async () => {
     mocks.native = false;
     vi.stubGlobal("isSecureContext", true);
     const owner = identifyLibrary();
     if (policy !== "default") localStorage.setItem(cache.retentionKey(owner), "1");
+    if(policy==="limits"){
+      localStorage.setItem(cache.retentionLimitsKey(owner),JSON.stringify({hours:-1,mib:1000}));
+      expect(cache.retentionLimits(owner)).toEqual({hours:24,mib:100});
+      localStorage.setItem(cache.retentionLimitsKey(owner),JSON.stringify({hours:6,mib:50}));
+      expect(cache.retentionLimits(owner)).toEqual({hours:6,mib:50});
+      expect(cache.retentionLimits({...owner,libraryId:"other"})).toEqual({hours:24,mib:100});
+    }
     let hold = true;
     const fetchPage = vi.fn(async (url:string, init?:RequestInit) => {
       if (hold && url === liveUrl(owner, 1)) return new Promise<Response>((_,reject)=>{
@@ -648,6 +655,43 @@ for (const policy of ["reuse", "expired", "disabled", "private", "wrong library"
     expect(job.status).toBe("failed");
     expect(job.cancelledUntil).toBeGreaterThan(Date.now());
     const url=job.checkpoint!.pages[0].url;
+    if(policy==="lower cap"){
+      // Exercise the budget at realistic recorded sizes without allocating two large blobs.
+      const db=await cache.openDB();
+      const tx=db.transaction("download-jobs","readwrite");
+      const write=tx.objectStore("download-jobs");
+      job.checkpoint!.pages[0].size=16*1024*1024;
+      write.put(job);
+      const newer=structuredClone(job);
+      newer.chapterId=13;
+      newer.jobKey=cache.getChapterCacheKey(owner.serverBaseUrl,13,false,owner.libraryId);
+      newer.updatedAt++;
+      newer.checkpoint!.pages[0].url=url+"-new";
+      write.put(newer);
+      await new Promise<void>((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)});
+      db.close();
+      localStorage.setItem(cache.retentionLimitsKey(owner),JSON.stringify({mib:25,hours:24}));
+      await cache.sweepCancelled(owner);
+      expect((await jobs()).map(row=>row.chapterId)).toEqual([13]);
+      expect(objects.has(url)).toBe(false);
+      return;
+    }
+    if(policy==="limits")expect(job.cancelledUntil!-job.updatedAt).toBe(6*3600000);
+    if(policy==="short expiry" || policy==="shorter"){
+      localStorage.setItem(cache.retentionLimitsKey(owner),JSON.stringify({hours:2,mib:25}));
+      if(policy==="short expiry"){
+        vi.spyOn(Date,"now").mockReturnValue(job.updatedAt+2*3600000);
+        await cache.sweepCancelled(owner);
+        expect(await jobs()).toHaveLength(0);
+        expect(objects.has(url)).toBe(false);
+        return;
+      }
+      await cache.sweepCancelled(owner);
+      expect((await jobs())[0].cancelledUntil).toBe(job.updatedAt+2*3600000);
+      localStorage.removeItem(cache.retentionLimitsKey(owner));
+      await cache.sweepCancelled(owner);
+      expect((await jobs())[0].cancelledUntil).toBe(job.updatedAt+2*3600000);
+    }
     await store.dispose();
     hold=false;
     fetchPage.mockClear();
@@ -695,7 +739,7 @@ for (const policy of ["reuse", "expired", "disabled", "private", "wrong library"
     if(policy==="damaged") objects.set(url,new Response("corrupt"));
     await store.getState().saveChapterToDevice(12,undefined,owner);
     await vi.waitFor(async()=>expect(await saved(owner)).toMatchObject({id:12}));
-    const reused=policy==="reuse" || policy==="wrong library" || policy==="keep ahead";
+    const reused=policy==="shorter" || policy==="limits" || policy==="reuse" || policy==="wrong library" || policy==="keep ahead";
     expect(fetchPage.mock.calls.map(([u])=>u)).toEqual(reused?[liveUrl(owner,1)]:[liveUrl(owner),liveUrl(owner,1)]);
     await cache.sweepCancelled(owner,true);
     await vi.waitFor(()=>expect(objects.size).toBe(2));

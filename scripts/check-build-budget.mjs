@@ -61,7 +61,8 @@ const limits = {
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
   settingsPageBytes: 191 * 1024,
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
-  historyAndDownloadsBytes: 49 * 1024,
+  // Includes the per-library checkpoint duration and storage controls.
+  historyAndDownloadsBytes: 50 * 1024,
   downloadsVisualBytes: 52 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
   libraryRoutesBytes: 123 * 1024,

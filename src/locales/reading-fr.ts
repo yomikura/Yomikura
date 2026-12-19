@@ -3,7 +3,10 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "Rechercher des mises à jour",
   retain_cancelled: "Conserver les pages après annulation",
-  retention_note: "Réessayez sous 24 h pour réutiliser les pages vérifiées dans ce navigateur. Limite de 100 Mio par bibliothèque. Nettoyage à l’ouverture de la bibliothèque. Désactiver efface les copies temporaires.",
+  retention_duration: "Durée de conservation",
+  retention_budget: "Espace par bibliothèque",
+  retention_shorten: "Réduire les limites peut supprimer immédiatement les pages temporaires. Les chapitres enregistrés restent disponibles.",
+  retention_note: "Réessayez sous {hours} h pour réutiliser les pages vérifiées dans ce navigateur. Limite de {mib} Mio par bibliothèque. Nettoyage à l’ouverture de la bibliothèque. Désactiver efface les copies temporaires.",
   saved_browser: "Enregistré dans ce navigateur",
   saved_remote: "Sur le serveur · Connexion requise",
   saved_others: "Autres chapitres enregistrés ici",

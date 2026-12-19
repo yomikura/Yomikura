@@ -197,8 +197,21 @@ export function keepsCancelled(owner: RetentionScope) {
   return retentionPreference(owner) === true;
 }
 
-const recoveryLifetime = 24 * 60 * 60 * 1000;
-const recoveryLimit = 100 * 1024 * 1024;
+export const retentionHours = [2,6,24] as const;
+export const retentionMiB = [25,50,100] as const;
+export const retentionLimitsKey=(owner:RetentionScope)=>retentionKey(owner)+":limits";
+
+export function retentionLimits(owner:RetentionScope) {
+  const fallback={hours:24,mib:100};
+  try{
+    const saved=JSON.parse(localStorage.getItem(retentionLimitsKey(owner))??"null");
+    return {hours:retentionHours.find(n=>n===saved?.hours)??fallback.hours,
+      mib:retentionMiB.find(n=>n===saved?.mib)??fallback.mib};
+  }catch{return fallback}
+}
+
+const expires=(job:DownloadJob,hours:number)=>
+  Math.min(job.cancelledUntil!, job.updatedAt + hours*3600000);
 const temporarySize = (job: DownloadJob) => (job.discardPages ?? Object.values(job.checkpoint?.pages ?? {}))
   .reduce((sum,page) => Number.isSafeInteger(page.size) && page.size > 0 ? sum + page.size : Infinity, 0);
 const belongs = (row: DownloadJob, owner: RetentionScope) =>
@@ -213,10 +226,23 @@ export async function sweepCancelled(owner: RetentionScope, clear = false) {
     const store = tx.objectStore(DOWNLOAD_JOB_STORE_NAME);
     const rows = await offlineRead<DownloadJob[]>(store.getAll());
     const expired: DownloadJob[] = [];
-    for (const job of rows) {
+    if(!clear && retentionPreference(owner)===undefined)return expired;
+    const {hours,mib}=retentionLimits(owner);
+    let remaining=mib*1024*1024;
+    // Preserve the most recent verified attempts first. Never extend a deadline.
+    for (const job of rows.filter(row=>row.cancelledUntil && belongs(row,owner)).sort((a,b)=>b.updatedAt-a.updatedAt)) {
       if (!job.cancelledUntil || !job.attempt || job.status !== "failed" || !belongs(job,owner) ||
           job.jobKey !== storedKey(owner.serverBaseUrl, job.chapterId, owner.isDemo, owner.libraryId)) continue;
-      if (!clear && !job.discardPages && job.cancelledUntil > Date.now() && retentionPreference(owner) !== false) continue;
+      const until=expires(job,hours);
+      const size=temporarySize(job);
+      if(!clear && !job.discardPages && until>Date.now() && size<=remaining && retentionPreference(owner)!==false){
+        remaining-=size;
+        if(until<job.cancelledUntil){
+          if(!owner.isDemo)assertDeviceDataAddress(owner.serverBaseUrl,owner.libraryId);
+          store.put({...job,cancelledUntil:until});
+        }
+        continue;
+      }
       if (!owner.isDemo) assertDeviceDataAddress(owner.serverBaseUrl, owner.libraryId);
       if (!job.discardPages) {
         job.discardPages = Object.values(job.checkpoint?.pages ?? {});
@@ -251,10 +277,11 @@ export async function retainCancelled(owner: RetentionScope, id: number, token: 
         !keepsCancelled(owner) || !job.checkpoint || !Object.keys(job.checkpoint.pages).length) return false;
     if (!owner.isDemo) assertDeviceDataAddress(owner.serverBaseUrl, owner.libraryId);
     const used = rows.filter(row => row.cancelledUntil && belongs(row,owner)).reduce((total,row) => total + temporarySize(row),0);
-    if (!(used + temporarySize(job) <= recoveryLimit)) return false;
+    const {hours,mib}=retentionLimits(owner);
+    if (!(used + temporarySize(job) <= mib*1024*1024)) return false;
     const now = Date.now();
     store.put({ ...job, status:"failed", userPaused:false, expected:undefined, error:undefined,
-      updatedAt:now, cancelledUntil:now + recoveryLifetime });
+      updatedAt:now, cancelledUntil:now + hours*3600000 });
     return true;
   });
 }
@@ -279,7 +306,7 @@ export async function saveDownloadJob(job: DownloadJobState, write?: JobWrite): 
     if (owned?.cancelledUntil) {
       if (!write?.claim || write.resumeFrom || write.resumePaused) throw new DownloadJobChangedError();
       if (write.automatic) throw new CancelledDownloadError();
-      if (owned.discardPages || owned.cancelledUntil <= Date.now() || !keepsCancelled({serverBaseUrl, isDemo, libraryId}))
+      if (owned.discardPages || expires(owned,retentionLimits({serverBaseUrl,isDemo,libraryId}).hours) <= Date.now() || !keepsCancelled({serverBaseUrl, isDemo, libraryId}))
         throw new DownloadJobChangedError();
     }
     // Paused rows also use the dormant failure state so older clients do not

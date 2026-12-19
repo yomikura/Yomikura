@@ -3,7 +3,10 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "更新を確認",
   retain_cancelled: "キャンセル後もページを保持",
-  retention_note: "24時間以内に再試行すると、このブラウザーで検証済みのページを再利用できます。ライブラリごとに最大100 MiB。期限切れのページはライブラリを開いている間に削除されます。オフにすると一時コピーを削除します。",
+  retention_duration: "保持期間",
+  retention_budget: "ライブラリごとの容量",
+  retention_shorten: "上限を下げると一時ページがすぐに削除されることがあります。保存済みの章は残ります。",
+  retention_note: "{hours}時間以内に再試行すると、このブラウザーで検証済みのページを再利用できます。ライブラリごとに最大{mib} MiB。期限切れのページはライブラリを開いている間に削除されます。オフにすると一時コピーを削除します。",
   saved_browser: "このブラウザーに保存済み",
   saved_remote: "サーバー上 · 接続が必要",
   saved_others: "他の話を保存済み",

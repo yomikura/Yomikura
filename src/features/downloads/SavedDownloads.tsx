@@ -1,8 +1,9 @@
-import { keepsCancelled, retentionKey, sweepCancelled, type RetentionScope } from "../../api/suwayomi/offlineCache";
+import {ThemedSelect} from "../../components/ui/ThemedSelect";
+import { retentionHours,retentionMiB,retentionLimits,retentionLimitsKey,keepsCancelled, retentionKey, sweepCancelled, type RetentionScope } from "../../api/suwayomi/offlineCache";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { libraryInventoryKey } from "../../api/suwayomi/backendIdentity";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, HardDrive, Pin, Trash2, Wrench, X } from "lucide-react";
@@ -24,26 +25,55 @@ type Book = { id: number | string; title: string; thumbnailUrl?: string | null }
 function CancelledPages({owner}: {owner: RetentionScope}) {
   const {t} = useTranslation();
   const [keep,setKeep] = useState(() => keepsCancelled(owner));
-  const [retry,setRetry] = useState<boolean>();
+  const [limits,setLimits]=useState(()=>retentionLimits(owner));
+  useEffect(()=>{
+    const sync=()=>{setKeep(keepsCancelled(owner));setLimits(retentionLimits(owner))};
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[owner]);
+  const [retry,setRetry] = useState<{enabled:boolean;patch?:Partial<typeof limits>}>();
   const [pending,setPending] = useState(false);
-  const change = async (enabled: boolean) => {
+  const change = async (enabled: boolean,patch?:Partial<typeof limits>) => {
+    if(pending)return;
     setPending(true);
     setRetry(undefined);
     try {
-      if (enabled) localStorage.setItem(retentionKey(owner), "1");
+      if(patch){
+        if(!keepsCancelled(owner)){setKeep(false);return}
+        localStorage.setItem(retentionLimitsKey(owner),JSON.stringify({...retentionLimits(owner),...patch}));
+        setLimits(retentionLimits(owner));
+      }else if (enabled) localStorage.setItem(retentionKey(owner), "1");
       else localStorage.removeItem(retentionKey(owner));
       setKeep(enabled);
       await sweepCancelled(owner, !enabled);
-    } catch { setRetry(enabled); }
+    } catch { setRetry({enabled,patch}); }
     finally { setPending(false); }
   };
-  return <div className="space-y-2">
-    <label className="flex cursor-pointer items-center gap-2">
-      <input type="checkbox" checked={keep} disabled={pending} onChange={event => void change(event.target.checked)} />
+  // Native disabled removes focus while Radix returns it from the popup.
+  const busy=pending?{ "aria-disabled":true, onPointerDown:(e:React.PointerEvent)=>e.preventDefault(),
+    onKeyDown:(e:React.KeyboardEvent)=>{if(e.key!=="Tab" && e.key!=="Escape")e.preventDefault()} }:{};
+  return <div className="storage-map recovery-settings" aria-busy={pending}>
+    <label className="flex w-fit cursor-pointer items-center gap-3 font-semibold">
+      <input type="checkbox" checked={keep} aria-disabled={pending} onChange={event => void change(event.target.checked)} />
       {t("retain_cancelled")}
     </label>
-    <p>{t("retention_note")}</p>
-    {retry !== undefined && <p role="alert">Storage change unconfirmed. <button className="yomi-text-link" onClick={()=>void change(retry)}>Retry</button></p>}
+    <p>{t("retention_note",{hours:limits.hours,mib:limits.mib})}</p>
+    {keep && <div className="recovery-fields">
+      <label className="yomi-preference-choice">{t("retention_duration")}
+        <ThemedSelect aria-label={t("retention_duration")} value={limits.hours} {...busy}
+          onValueChange={value=>void change(true,{hours:Number(value)})}>
+          {retentionHours.map(n=><option key={n} value={n}>{n} h</option>)}
+        </ThemedSelect>
+      </label>
+      <label className="yomi-preference-choice">{t("retention_budget")}
+        <ThemedSelect aria-label={t("retention_budget")} value={limits.mib} {...busy}
+          onValueChange={value=>void change(true,{mib:Number(value)})}>
+          {retentionMiB.map(n=><option key={n} value={n}>{n} MiB</option>)}
+        </ThemedSelect>
+      </label>
+      <p>{t("retention_shorten")}</p>
+    </div>}
+    {retry !== undefined && <p role="alert">Storage change unconfirmed. <button className="yomi-text-link" disabled={pending} onClick={()=>void change(retry.enabled,retry.patch)}>Retry</button></p>}
   </div>;
 }
 
@@ -62,9 +92,9 @@ export function StoragePanel({ savedBytes, onReview }: { savedBytes: number; onR
       </> : <p role="status">Storage estimate unavailable</p>}
       <p>Offline chapters in this library <strong>{!savedBytes && !complete ? "Unknown" : (complete ? "" : "At least ") + storageSize(savedBytes)}</strong></p>
       <p>The estimated {isTauri() ? "WebView2" : "browser"} quota includes other site data. Free disk space may differ.</p>
-      {!isTauri() && owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}
       {cachedChapters.length > 0 && <button type="button" className="yomi-button yomi-button-secondary" onClick={onReview}>Review copies</button>}
     </aside>
+      {!isTauri() && owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}
   </div>;
 }
 
