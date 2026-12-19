@@ -17,9 +17,9 @@ export function chapterSearch(query: string) {
     const from = Number(numeric[1].replace(",", "."));
     const to = range ? Number(range[2].replace(",", ".")) : from;
     const low = Math.min(from, to), high = Math.max(from, to);
-    return (chapter: PolicyChapter) => chapter.chapterNumber >= low && chapter.chapterNumber <= high;
+    return (chapter: Pick<PolicyChapter, "name"|"chapterNumber"|"scanlator">) => chapter.chapterNumber >= low && chapter.chapterNumber <= high;
   }
-  return (chapter: PolicyChapter) => !text ||
+  return (chapter: Pick<PolicyChapter, "name"|"chapterNumber"|"scanlator">) => !text ||
     `${chapter.name ?? ""} ${chapter.chapterNumber} ${chapter.scanlator ?? ""}`.toLowerCase().includes(text);
 }
 

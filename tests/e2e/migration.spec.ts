@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 
 const backend = "http://127.0.0.1:45677";
-const chapter = (id: number, mangaId: number, number: number, state = {}) => ({ id, mangaId, name: number === 1 ? "Chapter One" : "Chapter Two", chapterNumber: number, sourceOrder: number, pageCount: 10,lastReadAt:"0",
+const chapter = (id: number, mangaId: number, number: number, state = {}) => ({ id, mangaId, url:"/chapter/"+id, name: number === 1 ? "Chapter One" : "Chapter Two", chapterNumber: number, sourceOrder: number, pageCount: 10,lastReadAt:"0",
   isRead: false, isBookmarked: false, lastPageRead: 0, isDownloaded: false, uploadDate: "2026-10-23T10:00:00Z", scanlator: "Fixture", ...state });
 
 test("duplicate scans reach titles beyond the first thousand library entries", async ({ page }) => {
@@ -73,9 +73,15 @@ async function fixture(page: Page, options: { tracker?:boolean; layout?:boolean;
       const value = titles.get(variables.mangaId)!; const after = variables.after; pagination.push({ mangaId: value.id, after });
       const nodes = value.chapters.slice(after ? 1 : 0, after ? undefined : 1);
       data = { chapters: { totalCount: value.chapters.length, pageInfo: { hasNextPage: !after && value.chapters.length > 1, endCursor: !after && value.chapters.length > 1 ? "next" : null }, nodes } };
+    } else if (name === "GetSampleEdition") {
+      const value=titles.get(variables.mangaId)!;
+      const nodes=value.chapters.filter(row=>row.sourceOrder===variables.sourceOrder).map(row=>({
+        ...row,manga:{id:value.id,title:value.title,sourceId:value.sourceId,url:"/edition/"+value.id},
+      }));
+      data={chapters:{totalCount:nodes.length,nodes:nodes.slice(0,2)}};
     } else if (name === "GetChapter") {
       const record = [...titles.values()].flatMap((value) => value.chapters).find((chapter) => chapter.id === id)!;
-      data = { chapter: { ...record, manga: { title: titles.get(record.mangaId)!.title, chapters: { edges: [] } } } };
+      data = { chapter: { ...record, manga: { title: titles.get(record.mangaId)!.title, sourceId: titles.get(record.mangaId)!.sourceId, chapters: { edges: [] } } } };
     } else if (name === "UpdateChapterProgress") {
       if (id === 202 && failing) return route.fulfill({ status: 503, json: { errors: [{ message: "Fixture copy is temporarily unavailable" }] } });
       const record = [...titles.values()].flatMap((value) => value.chapters).find((chapter) => chapter.id === id)!;
@@ -442,4 +448,135 @@ test("cancelling a delayed migration never opens the editor or refreshes a desti
     await expect(page.getByRole("dialog",{name:"Source migration"})).toHaveCount(0);
     expect(data.events).toEqual([]);
   } finally {release()}
+});
+
+for (const width of [1024,1440]) test("edition sampling preserves mapping, focus and source results at "+width,async({page},info)=>{
+  await page.setViewportSize({width,height:width===1024?768:900});
+  const data=await fixture(page);
+  const requests:string[]=[];
+  const mutations:string[]=[];
+  page.on("request",request=>{
+    if(request.method()==="POST" && request.url()===backend+"/api/graphql"){
+      const {query,operationName}=request.postDataJSON();
+      if(/\bmutation\b/.test(query))mutations.push(operationName);
+    }
+  });
+  await page.route(backend+"/api/v1/manga/*/chapter/*/page/*",async route=>{
+    requests.push(route.request().url());
+    return route.fulfill({contentType:"image/webp",path:"public/demo/moonlit-courier-page.webp"});
+  });
+  const dialog=await review(page);
+  const before=mutations.slice();
+  await expect(dialog.locator(".edition-inspect")).toContainText("Next unread · Chapter Two → Chapter Two");
+  await expect(dialog.locator(".transfer-pair")).toContainText("Latest listed");
+  await expect(dialog.locator(".transfer-pair")).toContainText("Chapter Two");
+  await page.screenshot({path:info.outputPath("editions.png"),animations:"disabled"});
+  const copy=dialog.getByRole("checkbox",{name:"Copy Chapter One",exact:true});
+  await copy.uncheck();
+  const launch=dialog.getByRole("button",{name:"Inspect chapters"});
+  await launch.press("Enter");
+  const sample=page.getByRole("dialog",{name:"Migration destination",exact:true});
+  const search=sample.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  expect(requests).toEqual([]);
+  await search.fill("#2");
+  await expect(sample.locator(".sample-list button")).toHaveCount(1);
+  await sample.getByRole("button",{name:/Chapter Two/}).press("Enter");
+  await expect(sample.getByRole("img",{name:"Page 1"})).toBeVisible();
+  await sample.getByRole("button",{name:"Next",exact:true}).click();
+  await expect(sample.getByRole("img",{name:"Page 2"})).toBeVisible();
+  await page.screenshot({path:info.outputPath("edition.png"),animations:"disabled"});
+  await sample.getByRole("button",{name:"Next",exact:true}).click();
+  await expect(sample.getByRole("img",{name:"Page 3"})).toBeVisible();
+  await expect(sample.getByRole("button",{name:"Next",exact:true})).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(sample).toHaveCount(0);
+  await expect(launch).toBeFocused();
+  await expect(copy).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox",{name:"Replace original in library"})).not.toBeChecked();
+  await expect(page).toHaveURL(/\/manga\/1$/);
+  await page.screenshot({path:info.outputPath("comparison.png"),animations:"disabled"});
+  await dialog.getByRole("button",{name:"Back to matches"}).click();
+  await expect(dialog.getByRole("button",{name:"Migration destination",exact:true})).toBeFocused();
+  expect(requests).toEqual([0,1,2].map(i=>backend+"/api/v1/manga/2/chapter/2/page/"+i));
+  expect(mutations).toEqual(before);
+  expect(data.events).toEqual(["refresh"]);
+});
+
+test("a replaced chapter is never sampled and unknown page lists stay read only",async({page})=>{
+  const data=await fixture(page);
+  const rows=data.titles.get(2)!.chapters;
+  rows[0].pageCount=-1;
+  let images=0;
+  await page.route(backend+"/api/v1/manga/*/chapter/*/page/*",r=>{images++;return r.abort()});
+  const dialog=await review(page);
+  await dialog.getByRole("button",{name:"Inspect chapters"}).click();
+  const sample=page.getByRole("dialog",{name:"Migration destination",exact:true});
+  await sample.getByRole("button",{name:/Chapter One/}).click();
+  await expect(sample.getByText(/No safe preview/)).toBeVisible();
+  rows[1].sourceOrder=99;
+  await sample.getByRole("button",{name:/Chapter Two/}).click();
+  await expect(sample.getByRole("alert")).toContainText("No safe preview");
+  expect(images).toBe(0);
+  expect(data.events).toEqual(["refresh"]);
+});
+
+for(const timing of ["before","after","cancel"])test("edition samples reject ambiguous chapter order and late images · "+timing,async({page})=>{
+  const data=await fixture(page);
+  const first=data.titles.get(2)!.chapters[0];
+  let images=0;
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  await page.route(backend+"/api/v1/manga/*/chapter/*/page/*",async route=>{
+    images++;
+    await gate;
+    await route.fulfill({contentType:"image/webp",path:"public/demo/moonlit-courier.webp"});
+  });
+  const dialog=await review(page);
+  const launch=dialog.getByRole("button",{name:"Inspect chapters"});
+  await launch.click();
+  const sample=page.getByRole("dialog",{name:"Migration destination",exact:true});
+  if(timing==="before")first.sourceOrder=2;
+  await sample.getByRole("button",{name:/Chapter Two/}).click();
+  if(timing!=="before"){
+    await expect.poll(()=>images).toBe(1);
+    if(timing==="after")first.sourceOrder=2;
+    else await page.keyboard.press("Escape");
+  }
+  release();
+  if(timing==="cancel"){
+    await expect(launch).toBeFocused();
+    await launch.click();
+    await expect(sample.getByRole("searchbox")).toBeFocused();
+  }else await expect(sample.getByRole("alert")).toBeVisible();
+  expect(images).toBe(timing==="before"?0:1);
+  await expect(sample.locator("img")).toHaveCount(0);
+  expect(data.events).toEqual(["refresh"]);
+});
+
+test("edition sampling rejects a same-address library replacement",async({page})=>{
+  await fixture(page);
+  const dialog=await review(page);
+  let images=0;
+  await page.route(backend+"/api/v1/manga/*/chapter/*/page/*",route=>{images++;return route.abort()});
+  await page.route(backend+"/api/graphql",route=>{
+    if(route.request().postDataJSON().operationName!=="YomikuraLibraryIdentity")return route.fallback();
+    return route.fulfill({json:{data:{metas:{nodes:[{key:"yomikura.library.identity.v1",value:"33333333-3333-4333-8333-333333333333"}]}}}});
+  });
+  await dialog.getByRole("button",{name:"Inspect chapters"}).click();
+  const sample=page.getByRole("dialog",{name:"Migration destination"});
+  await sample.getByRole("button",{name:/Chapter Two/}).click();
+  await expect(sample.getByRole("alert")).toBeVisible();
+  expect(images).toBe(0);
+});
+
+for(const ambiguous of [false,true])test("migration explains next unread coverage without choosing an edition, ambiguous="+ambiguous,async({page})=>{
+  const data=await fixture(page);
+  const target=data.titles.get(2)!.chapters;
+  if(ambiguous)target.push({...target[1],id:203,sourceOrder:3});
+  else target.pop();
+  const dialog=await review(page);
+  await expect(dialog.locator(".edition-inspect")).toContainText("Next unread · Chapter Two → "+(ambiguous?"Multiple matches":"No match"));
+  await expect(dialog.getByRole("checkbox",{name:"Replace original in library"})).toBeDisabled();
+  expect(data.events).toEqual(["refresh"]);
 });

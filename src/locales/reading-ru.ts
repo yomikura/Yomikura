@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  sample_next: "Далее",
+  sample_missing: "Нет совпадения",
+  sample_multiple: "Несколько вариантов",
+  sample_open: "Сравнить главы",
+  sample_intro: "Выберите главу для просмотра до трёх страниц. Сервер может загрузить и сохранить изображения в кеше. Прогресс чтения не изменится.",
+  sample_unavailable: "Безопасный просмотр недоступен. Можно сравнить списки глав.",
+  sample_results: "К результатам",
+  sample_latest: "Последняя глава",
+  sample_last: "Вы читали",
   invert_visible: "Обратить выбор",
   check_busy: "Проверка уже идёт в другом окне.",
   check_report_title: "Последняя проверка библиотеки",

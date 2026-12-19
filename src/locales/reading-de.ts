@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  sample_next: "Als Nächstes ungelesen",
+  sample_missing: "Kein Treffer",
+  sample_multiple: "Mehrere Treffer",
+  sample_open: "Kapitel ansehen",
+  sample_intro: "Wähle ein Kapitel für bis zu drei Probeseiten. Der Server kann Bilder laden und zwischenspeichern. Der Lesestand bleibt erhalten.",
+  sample_unavailable: "Keine sichere Vorschau verfügbar. Die Kapitellisten lassen sich weiterhin vergleichen.",
+  sample_results: "Zurück zu Treffern",
+  sample_latest: "Neuestes Kapitel",
+  sample_last: "Zuletzt gelesen",
   invert_visible: "Auswahl umkehren",
   check_busy: "Ein anderes Fenster aktualisiert bereits. Versuche es danach erneut.",
   check_report_title: "Letzte Bibliotheksprüfung",

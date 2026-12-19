@@ -1210,7 +1210,7 @@ export type GetMigrationChaptersQueryVariables = Exact<{
 }>;
 
 
-export type GetMigrationChaptersQuery = { chapters: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: unknown }, nodes: Array<{ id: number, mangaId: number, name: string, chapterNumber: number, sourceOrder: number, url: string, scanlator: string | null, lastReadAt: unknown, isDownloaded: boolean, pageCount: number, isRead: boolean, isBookmarked: boolean, lastPageRead: number }> } };
+export type GetMigrationChaptersQuery = { chapters: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: unknown }, nodes: Array<{ id: number, mangaId: number, name: string, chapterNumber: number, sourceOrder: number, url: string, scanlator: string | null, uploadDate: unknown, lastReadAt: unknown, isDownloaded: boolean, pageCount: number, isRead: boolean, isBookmarked: boolean, lastPageRead: number }> } };
 
 export type RefreshMigrationTargetMutationVariables = Exact<{
   input: FetchMangaAndChaptersInput;
@@ -1225,6 +1225,14 @@ export type MigrationCandidatesQueryVariables = Exact<{
 
 
 export type MigrationCandidatesQuery = { mangas: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: unknown }, nodes: Array<{ id: number, title: string, description: string | null, sourceId: unknown, trackRecords: { nodes: Array<{ trackerId: number, remoteId: unknown }> } }> } };
+
+export type GetSampleEditionQueryVariables = Exact<{
+  mangaId: number;
+  sourceOrder: number;
+}>;
+
+
+export type GetSampleEditionQuery = { chapters: { totalCount: number, nodes: Array<{ id: number, mangaId: number, name: string, chapterNumber: number, sourceOrder: number, url: string, scanlator: string | null, pageCount: number, manga: { id: number, title: string, sourceId: unknown, url: string } }> } };
 
 export type ProgressUpdateCapabilityQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2570,6 +2578,7 @@ export const GetMigrationChaptersDocument = gql`
       sourceOrder
       url
       scanlator
+      uploadDate
       lastReadAt
       isDownloaded
       pageCount
@@ -2615,6 +2624,29 @@ export const MigrationCandidatesDocument = gql`
           trackerId
           remoteId
         }
+      }
+    }
+  }
+}
+    `;
+export const GetSampleEditionDocument = gql`
+    query GetSampleEdition($mangaId: Int!, $sourceOrder: Int!) {
+  chapters(condition: {mangaId: $mangaId, sourceOrder: $sourceOrder}, first: 2) {
+    totalCount
+    nodes {
+      id
+      mangaId
+      name
+      chapterNumber
+      sourceOrder
+      url
+      scanlator
+      pageCount
+      manga {
+        id
+        title
+        sourceId
+        url
       }
     }
   }
@@ -3402,6 +3434,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     MigrationCandidates(variables?: MigrationCandidatesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MigrationCandidatesQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<MigrationCandidatesQuery>({ document: MigrationCandidatesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MigrationCandidates', 'query', variables);
+    },
+    GetSampleEdition(variables: GetSampleEditionQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetSampleEditionQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetSampleEditionQuery>({ document: GetSampleEditionDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetSampleEdition', 'query', variables);
     },
     ProgressUpdateCapability(variables?: ProgressUpdateCapabilityQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ProgressUpdateCapabilityQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ProgressUpdateCapabilityQuery>({ document: ProgressUpdateCapabilityDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ProgressUpdateCapability', 'query', variables);

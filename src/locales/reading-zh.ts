@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  sample_next: "下一未读章节",
+  sample_missing: "无匹配",
+  sample_multiple: "多个匹配项",
+  sample_open: "查看章节",
+  sample_intro: "选择章节可预览最多三页。服务器可能会获取并缓存图片。阅读进度不会改变。",
+  sample_unavailable: "此章节无法安全预览。仍可比较章节列表。",
+  sample_results: "返回搜索结果",
+  sample_latest: "最新章节",
+  sample_last: "上次阅读",
   invert_visible: "反选可见项",
   check_busy: "另一窗口正在重试。请在完成后再试。",
   check_report_title: "上次检查书库",

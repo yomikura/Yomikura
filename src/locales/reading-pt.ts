@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  sample_next: "Próximo não lido",
+  sample_missing: "Sem correspondência",
+  sample_multiple: "Várias correspondências",
+  sample_open: "Explorar capítulos",
+  sample_intro: "Escolha um capítulo para ver até três páginas. O servidor pode baixar e armazenar imagens em cache. O progresso não muda.",
+  sample_unavailable: "Prévia segura indisponível. Você ainda pode comparar as listas de capítulos.",
+  sample_results: "Voltar aos resultados",
+  sample_latest: "Último capítulo",
+  sample_last: "Última leitura",
   invert_visible: "Inverter seleção",
   check_busy: "Outra janela já está tentando novamente. Aguarde a conclusão.",
   check_report_title: "Última verificação da biblioteca",

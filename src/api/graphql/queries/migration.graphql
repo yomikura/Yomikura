@@ -22,6 +22,7 @@ query GetMigrationChapters($mangaId: Int!, $after: Cursor) {
       sourceOrder
       url
       scanlator
+      uploadDate
       lastReadAt
       isDownloaded
       pageCount
@@ -43,6 +44,17 @@ query MigrationCandidates($after: Cursor) {
     nodes {
       id title description sourceId
       trackRecords { nodes { trackerId remoteId } }
+    }
+  }
+}
+
+# The image endpoint resolves its chapter by source order, not by chapter ID.
+query GetSampleEdition($mangaId: Int!, $sourceOrder: Int!) {
+  chapters(condition: { mangaId: $mangaId, sourceOrder: $sourceOrder }, first: 2) {
+    totalCount
+    nodes {
+      id mangaId name chapterNumber sourceOrder url scanlator pageCount
+      manga { id title sourceId url }
     }
   }
 }

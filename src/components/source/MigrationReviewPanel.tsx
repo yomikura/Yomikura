@@ -1,10 +1,22 @@
+import { bookPolicy } from "../../features/manga/chapterPolicy";
+import { bookSequence } from "../../features/reader/readerSequencePolicy";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { useTranslation } from "../../hooks/useTranslation";
-import {useMemo,useState} from "react";
+import {lazy, Suspense, useMemo, useState} from "react";
+import { Opening } from "../ui/Waiting";
+import { formatChapterDate, parseChapterTimestamp } from "../../features/manga/chapterDate";
 import { ArrowRight, Copy, ArrowRightLeft } from "lucide-react";
 import {useChapterGroups} from "../../features/manga/useChapterGroups";
 import {trackerChoices} from "./mangaMigration";
 import { Link } from "react-router-dom";
 import type { MigrationData, MigrationReview } from "./mangaMigration";
+
+const EditionSample=lazy(()=>import("./EditionSample"));
+
+function newest(chapters:MigrationReview["target"]["chapters"]) {
+  return chapters.reduce<typeof chapters[number]|undefined>((best,row)=>
+    !best || row.sourceOrder>best.sourceOrder ? row : best,undefined);
+}
 
 export function MigrationReviewPanel({ sourceName,targetName,review, selected, onSelected, replace, onReplace, canReplace, onExecute, onRefresh, onSearch, data, onData, onShowEntry, approveLabel }: {
   sourceName?:string;targetName?:string;
@@ -16,7 +28,33 @@ export function MigrationReviewPanel({ sourceName,targetName,review, selected, o
   approveLabel?: string;
 }) {
   const {t}=useTranslation();
+  const [inspect,setInspect]=useState(false);
   const [exceptions,showExceptions]=useState(false);
+  const policies=useSettingsStore(s=>s.chapterPolicies);
+  const downloadedOnly=useSettingsStore(s=>s.experience.downloadedOnly);
+  const [origin,destination,last,next]=useMemo(()=>{
+    const chapters=review.source.chapters;
+    const read=chapters.reduce<typeof chapters[number]|undefined>((best,row)=>{
+      const at=parseChapterTimestamp(String(row.lastReadAt))??0;
+      return at>(parseChapterTimestamp(String(best?.lastReadAt))??0) ? row : best;
+    },undefined);
+    // Match the original book's Continue action, including its chosen group
+    // and any offline restriction. This never changes the transfer plan.
+    const policy=bookPolicy(policies,review.backend,review.source.id);
+    if(downloadedOnly)policy.filter="downloaded";
+    const ordered=bookSequence(chapters.map(c=>({...c,uploadDate:String(c.uploadDate??"")})),policy,new Set(review.deviceIds));
+    const unread=ordered.find(c=>!c.isRead);
+    const row=unread && review.rows.find(r=>r.source.id===unread.id);
+    return [newest(chapters),newest(review.target.chapters),read,row] as const;
+  },[review,policies,downloadedOnly]);
+  const latest=(chapter:typeof origin)=>{
+    if(!chapter)return null;
+    const date=parseChapterTimestamp(String(chapter.uploadDate));
+    return <span className="edition-metadata">{t("sample_latest")} · <bdi>{chapter.name}</bdi>
+      {chapter.scanlator && <> · <bdi>{chapter.scanlator}</bdi></>}
+      {!!date && date>0 && date<=8640000000000000 && <> · {formatChapterDate(String(chapter.uploadDate))}</>}
+    </span>;
+  };
   const rows=useMemo(()=>review.rows.map(row=>({...row,id:row.source.id})),[review]);
   const issues=useMemo(()=>rows.filter(row=>row.status!=="matched" || row.positionSkipped),[rows]);
   const filtered=exceptions && issues.length>0;
@@ -31,11 +69,22 @@ export function MigrationReviewPanel({ sourceName,targetName,review, selected, o
     <h3 className="transfer-heading" aria-label={"Review: "+review.source.title+" → "+review.target.title}>{t("edition_compare")}</h3>
     <div className="transfer-pair">
       <div><small>{t("edition_original")}</small><strong><bdi>{review.source.title}</bdi></strong>
-        <span>{sourceName||"Source unavailable"} · {review.source.chapters.length} {review.source.chapters.length===1?"chapter":"chapters"}</span></div>
+        <span>{sourceName||"Source unavailable"} · {review.source.chapters.length} {review.source.chapters.length===1?"chapter":"chapters"}</span>{latest(origin)}</div>
       <ArrowRight aria-hidden="true"/>
       <div><small>{t("edition_target")}</small><strong><bdi>{review.target.title}</bdi></strong>
-        <span>{targetName||"Source unavailable"} · {review.target.chapters.length} {review.target.chapters.length===1?"chapter":"chapters"}</span></div>
+        <span>{targetName||"Source unavailable"} · {review.target.chapters.length} {review.target.chapters.length===1?"chapter":"chapters"}</span>{latest(destination)}</div>
     </div>
+    {destination && <div className="edition-inspect">
+      <div>
+        {last && <p>{t("sample_last")} · <bdi>{last.name}</bdi></p>}
+        {next && <p>{t("sample_next")} · <bdi>{next.source.name}</bdi> → <bdi>{next.target?.name ?? t(next.status==="ambiguous"?"sample_multiple":"sample_missing")}</bdi></p>}
+      </div>
+      <button type="button" className="yomi-button yomi-button-secondary" aria-haspopup="dialog"
+        onClick={()=>setInspect(true)}>{t("sample_open")}</button>
+      {inspect && <Suspense fallback={<Opening close={()=>setInspect(false)}/>}>
+        <EditionSample review={review} close={()=>setInspect(false)}/>
+      </Suspense>}
+    </div>}
     <div className="transfer-summary">
       <span>{matches} matched · {unmatched} unmatched · {ambiguous} ambiguous</span>
       <span role="status">{data.chapters?selected.size+" selected":"Chapter transfer off"}</span>

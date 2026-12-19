@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  sample_next: "次の未読話",
+  sample_missing: "該当なし",
+  sample_multiple: "候補が複数あります",
+  sample_open: "章を確認",
+  sample_intro: "章を選ぶと最大3ページを試し読みできます。サーバーが画像を取得し、キャッシュする場合があります。読書位置は変わりません。",
+  sample_unavailable: "安全に試し読みできません。章の一覧は比較できます。",
+  sample_results: "検索結果に戻る",
+  sample_latest: "最新の章",
+  sample_last: "前回の読書位置",
   invert_visible: "表示分を反転",
   check_busy: "別のウィンドウで再試行中です。完了後にお試しください。",
   check_report_title: "前回のライブラリ確認",

@@ -27,3 +27,8 @@
   :root:not(.reduce-motion) .transfer-stage{animation:room-arrive var(--room-feedback) var(--room-ease)}
   :root:not(.reduce-motion) .transfer-outcome{transition:border-color var(--room-feedback)}
 }
+.transfer-pair .edition-metadata { border-top:1px solid var(--line); padding-top:8px; margin-top:5px; line-height:1.55; font-size:12px }
+.edition-inspect { display:flex; gap:12px; align-items:center; justify-content:flex-end; flex-wrap:wrap; color:var(--text-muted); font-size:13px }
+.edition-inspect>div { flex:1; min-width:12rem; line-height:1.7 }
+.edition-inspect p { margin:0 }
+.edition-inspect bdi { color:var(--text-strong) }

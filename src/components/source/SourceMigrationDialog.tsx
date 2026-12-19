@@ -57,6 +57,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
   const [result, setResult] = useState<MigrationResult>();
   const [failure, setFailure] = useState({ message: "", original: "unchanged" as "unchanged" | "unknown" });
   const generation = useRef(0);
+  const resultScroll=useRef(0);
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const detailId = useId();
@@ -98,13 +99,25 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
     return () => previous?.focus();
   }, [isOpen]);
   useEffect(()=>{
-    if(!isOpen || !dialog.current || dialog.current.contains(document.activeElement)) return;
+    if(!isOpen || !dialog.current) return;
+    if(phase==="results" && target) {
+      const stage=dialog.current.querySelector<HTMLElement>(".transfer-stage");
+      const choice=stage?.querySelector<HTMLElement>('[data-candidate="'+target.id+'"]');
+      if(stage && choice){
+        stage.scrollTop=resultScroll.current;
+        choice.focus({preventScroll:true});
+        return;
+      }
+    }
+    if(dialog.current.contains(document.activeElement)) return;
     const queryField = phase==="search" ? dialog.current.querySelector<HTMLInputElement>("form input.yomi-field:enabled") : null;
     (queryField ?? dialog.current).focus({preventScroll:true});
   },[isOpen,phase]);
   const search = async () => {
     if(!query.trim() || !sourceId || searching)return;
     const request = ++generation.current;
+    resultScroll.current=0;
+    setTarget(undefined);
     const controller=new AbortController();pending.current=controller;setSearching(true);
     try {
       const terms=variants?queryVariants(query):[query.trim()];
@@ -161,6 +174,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
       }}>
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/5 pb-4">
         {phase==="review" && onEditions && <button type="button" className="yomi-button yomi-button-secondary me-3" onClick={onEditions}>{t("edition_back")}</button>}
+        {phase==="review" && !!results.length && <button type="button" className="yomi-button yomi-button-secondary" onClick={()=>setPhase("results")}>{t("sample_results")}</button>}
         <div className="min-w-0 flex-1"><h2 id={titleId} className="text-base font-bold text-white room-migration-title">Source migration</h2><p id={detailId} className={phase==="review"?"sr-only":"mt-1 text-xs text-slate-400 break-words"}>{mangaTitle} · {sourceName}</p></div>
         <button type="button" aria-label="Close source migration" disabled={busy} onClick={close} className="yomi-icon-button"><X className="h-5 w-5" /></button>
       </div>
@@ -183,7 +197,10 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
         {phase === "results" && <div className="space-y-3">
           <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-slate-300">Choose a title to review its chapters</p><button type="button" className="text-xs text-yomi-jade underline" onClick={() => setPhase("search")}>Change search</button></div>
           <p className="text-xs text-slate-300">Exact normalized titles appear first. Check the edition and chapters before copying.</p>
-          {results.map((manga) => <button type="button" key={manga.id} disabled={manga.id === mangaId} onClick={() => void prepare({ id: manga.id, title: manga.title }, sourceId)} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-ink-950/40 p-3 text-left disabled:opacity-40">
+          {results.map((manga) => <button type="button" key={manga.id} data-candidate={manga.id} disabled={manga.id === mangaId} onClick={event=>{
+            resultScroll.current=event.currentTarget.closest(".transfer-stage")?.scrollTop??0;
+            void prepare({ id: manga.id, title: manga.title }, sourceId);
+          }} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-ink-950/40 p-3 text-left disabled:opacity-40">
             <LibraryCover cache={false} loading="lazy" src={manga.thumbnailUrl ? resolveBackendUrl(serverBaseUrl, manga.thumbnailUrl) : "identity/missing-cover.webp"} alt="" className="h-12 w-9 rounded-md object-cover" /><span className="text-sm text-slate-200">{manga.title}{manga.id === mangaId ? " (current title)" : ""}</span>
             {manga.id!==mangaId && titleKey(manga.title)===titleKey(mangaTitle) && <small aria-hidden="true">Title match</small>}
           </button>)}

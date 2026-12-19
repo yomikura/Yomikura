@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  sample_next: "다음 미열람 회차",
+  sample_missing: "일치 항목 없음",
+  sample_multiple: "여러 항목 일치",
+  sample_open: "회차 확인",
+  sample_intro: "회차를 선택하면 최대 3페이지를 미리 볼 수 있습니다. 서버가 이미지를 받아 캐시에 저장할 수 있습니다. 읽기 기록은 바뀌지 않습니다.",
+  sample_unavailable: "안전한 미리보기를 사용할 수 없습니다. 회차 목록은 비교할 수 있습니다.",
+  sample_results: "검색 결과로",
+  sample_latest: "최신 회차",
+  sample_last: "마지막으로 읽은 회차",
   invert_visible: "표시 항목 반전",
   check_busy: "다른 창에서 다시 시도 중입니다. 완료 후 다시 시도하세요.",
   check_report_title: "최근 서재 확인",

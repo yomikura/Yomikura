@@ -1,0 +1,31 @@
+.edition-sample {
+  margin:auto; padding:0; width:min(94vw,960px); height:min(88dvh,760px);
+  background:var(--ink-950); color:var(--text); border:1px solid var(--line-strong);
+  border-radius:20px; box-shadow:0 20px 85px #0006; font-size:14px; line-height:1.5;
+}
+.edition-sample[open] { display:flex; flex-direction:column }
+.edition-sample::backdrop { background:#090709b5; backdrop-filter:blur(8px) }
+.edition-sample header,.edition-sample footer { display:flex; gap:16px; align-items:center }
+.edition-sample header { padding:16px 22px; justify-content:space-between; border-bottom:1px solid var(--line) }
+.edition-sample header>div { min-width:0 }
+.edition-sample h3 { font:560 24px/1.35 var(--font-display); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-strong) }
+.edition-sample header small { color:var(--room-accent); text-transform:uppercase; font-weight:600; letter-spacing:.12em }
+.sample-columns { display:grid; flex:1; min-height:0; grid-template-columns:minmax(240px,36%) 1fr }
+.sample-columns section { display:flex; flex-direction:column; gap:12px; padding:16px; min-width:0; min-height:0 }
+.sample-list { overflow:auto; overscroll-behavior:contain; padding:5px; margin:-5px }
+.sample-list button { display:block; width:100%; padding:12px; text-align:start; border-radius:10px; overflow-wrap:anywhere }
+.sample-list button:hover { background:var(--ink-900) }
+.sample-list button[aria-pressed=true] { background:var(--room-wash); color:var(--room-accent); box-shadow:inset 3px 0 currentColor }
+.sample-list small { display:block; margin-top:4px; color:var(--text-muted) }
+.sample-art { background:var(--ink-900); border-inline-start:1px solid var(--line) }
+.sample-canvas { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; display:flex; align-items:center; flex-direction:column; gap:12px }
+.sample-canvas:has(p),.sample-canvas:has(.yomi-wait) { justify-content:center }
+.sample-canvas>svg { color:var(--room-accent); width:34px; height:34px; stroke-width:1.35 }
+.sample-canvas p { max-width:36ch; color:var(--text-muted); text-align:center }
+.sample-canvas img { width:auto; height:auto; max-width:100%; flex:none; margin:auto }
+.edition-sample footer { justify-content:center; font-variant-numeric:tabular-nums }
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .edition-sample[open] { animation:room-arrive var(--room-reveal) var(--room-ease) }
+  :root:not(.reduce-motion) .sample-list button { transition:background-color var(--room-feedback), color var(--room-feedback) }
+}
+@media(max-width:660px){ .sample-columns{grid-template-columns:1fr;grid-template-rows:40% 60%} }

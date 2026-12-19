@@ -1,4 +1,13 @@
 export default {
+  sample_next: "Next unread",
+  sample_missing: "No match",
+  sample_multiple: "Multiple matches",
+  sample_open: "Inspect chapters",
+  sample_intro: "Choose a chapter to preview up to three pages. Your server may fetch and cache images. Reading progress stays unchanged.",
+  sample_unavailable: "No safe preview available for this chapter. You can still compare the chapter lists.",
+  sample_results: "Back to matches",
+  sample_latest: "Latest listed",
+  sample_last: "Last read",
   invert_visible: "Invert visible",
   check_busy: "Another window is already retrying. Try again when it finishes.",
   check_report_title: "Last library check",

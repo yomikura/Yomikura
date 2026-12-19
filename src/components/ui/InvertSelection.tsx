@@ -1,3 +1,4 @@
+import { ArrowRightLeft } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 
@@ -22,10 +23,7 @@ export function InvertSelection({disabled, invert}: {disabled: boolean; invert: 
   }, []);
   return <button type="button" ref={trigger} className="yomi-button yomi-button-secondary"
     disabled={disabled} aria-keyshortcuts="Control+i" data-tooltip={t("invert_visible")+" · Ctrl+I"} onClick={invert}>
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" width="16" height="16">
-      <path d="M3 6h14l-3-3M17 14H3l3 3"/>
-    </svg>
+    <ArrowRightLeft size={16} aria-hidden="true"/>
     {t("invert_visible")}
   </button>;
 }
