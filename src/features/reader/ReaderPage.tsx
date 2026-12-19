@@ -88,6 +88,19 @@ export default function ReaderPage() {
         trip.point.owner===quickOwner() ? trip : undefined});
     return null;
   }
+  // The picker stages the destination before BrowserRouter commits it.
+  // Retire the old controls immediately, even if Return has the same label
+  // in both chapters. Its keyboard target must belong to the next session.
+  if (next) {
+    if (window.history.state?.usr?.pickerJump === next.token) {
+      return <div className="grid min-h-screen place-items-center bg-ink-950"><Waiting message="loading_chapter"/></div>;
+    }
+    // Browser Back can supersede the push before the new route renders.
+    // Reopen the actual history destination, including buffered chapters.
+    stage(undefined);
+    setSession({startId:chapterId!,token:newToken(),entryKey:location.key});
+    return null;
+  }
   const trip=session.trip?.point.owner===owner && owner && !incognitoAtEntry && !curtain ? session.trip : undefined;
   return <ReaderSession trip={trip} jumpChapter={jumpChapter} key={`${profile}:${session.token}:${incognitoAtEntry}`} incognitoAtEntry={incognitoAtEntry} startChapterId={session.startId} sessionToken={session.token} />;
 }
@@ -205,6 +218,13 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const streamRef = useRef(streamChapters); streamRef.current = streamChapters;
   const cursorRef = useRef<ReaderCursor>({ chapterId: Number(chapterId), pageIndex: 0 });
   const locationRef = useRef(location); locationRef.current = location;
+  // BrowserRouter changes history before React unmounts the outgoing
+  // reader. Only replacements from this same session may run ahead of
+  // the rendered key. Never let a late frame finish a departed chapter.
+  const ownsEntry = useCallback(() => {
+    const entry = window.history.state;
+    return (entry?.key ?? "default") === locationRef.current.key || entry?.usr?.readerSession === sessionToken;
+  }, [sessionToken]);
   const lastWrittenCursor = useRef("");
   const transitionTimer = useRef<ReturnType<typeof setTimeout>>();
   const [appendError, setAppendError] = useState("");
@@ -449,7 +469,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         detail: t("reader_end_next_detail"),
         confirmLabel: t("continue_reading"),
         cancelLabel: t("reader_stay_here"),
-      }) && !signal?.aborted && cursorRef.current.chapterId === activeChapter.id && nextForConfirmation.current === nextChapterId &&
+      }) && !signal?.aborted && ownsEntry() && cursorRef.current.chapterId === activeChapter.id && nextForConfirmation.current === nextChapterId &&
         isCurrentProgressBackend(progressTarget)) {
         onConfirmed?.();
         navigate(`/reader/${nextChapterId}`);
@@ -457,7 +477,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     } finally {
       pendingGap.current = false;
     }
-  }, [activeChapter, activeGap, nextChapterId, confirm, navigate, progressTarget, t]);
+  }, [activeChapter, activeGap, nextChapterId, confirm, navigate, progressTarget, t, ownsEntry]);
 
   const windowKey = JSON.stringify([profile,progressTarget.key,progressTarget.libraryId,mangaId,activeChapter?.mangaTitle,chapter?.manga.sourceId]);
   const deviceWindow = experience.downloads.offlineWindows?.[windowKey] ?? 0;
@@ -598,6 +618,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   }, []);
   // Commit immediately. Only network synchronization is debounced by the app shell.
   const saveProgress = useCallback((streamChapter: StreamChapter, pageIndex: number, canComplete = true) => {
+    if (!ownsEntry()) return;
     if (!incognitoAtEntry && !reviewedSync.has(streamChapter.id) &&
         (streamChapter.syncConflict || manualConflict.current.has(streamChapter.id))) return;
     const gesture = zoomProgressFence.current;
@@ -618,9 +639,10 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     const version = updateProgress(progressTarget, { ...progress, canComplete: complete });
     recorder.current?.finish();
     recorder.current = incognitoAtEntry || complete ? undefined : stripRecorder(progressTarget, streamChapter, pageIndex, version);
-  }, [updateProgress, pageIdentity, progressTarget, chapterEndAvailability, incognitoAtEntry,reviewedSync]);
+  }, [updateProgress, pageIdentity, progressTarget, chapterEndAvailability, incognitoAtEntry,reviewedSync,ownsEntry]);
 
   const publishCursor = useCallback((cursor: ReaderCursor, ready: boolean, endVisible = true, offset?: number, deliberate = false) => {
+    if (!ownsEntry()) return;
     const owner = streamRef.current.find((item) => item.id === cursor.chapterId);
     if (!owner) return;
     if(deliberate && awaitingStripInput.current){
@@ -645,7 +667,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       }
       if (offset !== undefined && !incognitoAtEntry) recorder.current?.sample(offset);
     }
-  }, [navigate, saveProgress, sessionToken, incognitoAtEntry,readerMode]);
+  }, [navigate, saveProgress, sessionToken, incognitoAtEntry,readerMode,ownsEntry]);
   // Keep artwork and the chapter-end threshold at the same position when the controls hide.
   const visibleFooterInset = footerHeight + 16;
   const webtoon = useWebtoonNavigation(readerMode === "WEBTOON", publishCursor, visibleFooterInset, canTapReadingSurface);
@@ -1060,7 +1082,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
 
     let nextTimer: ReturnType<typeof setTimeout> | undefined;
     const canAdvance = () => {
-      if(awaitingStripInput.current)return false;
+      if (awaitingStripInput.current || !ownsEntry()) return false;
       if (profile !== useSettingsStore.getState().activeProfileId || !isCurrentProgressBackend(progressTarget)) return false;
       if (document.hidden || !document.hasFocus() || document.querySelector('[aria-modal="true"], .yomi-privacy-curtain, .yomi-context-menu, .yomi-reader-panel:not([data-panel="scroll"]):not([data-panel="pages"])')) return false;
       const gesture = zoomProgressFence.current;
@@ -1103,7 +1125,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     progressTarget,
     readerPreferences.pauseBetweenChapters,
     chapterEndAvailability,
-    autoAdvanceReadiness, isAutoScrolling, profile, appending,
+    autoAdvanceReadiness, isAutoScrolling, profile, appending, ownsEntry,
   ]);
 
   // Only schedule a full interval after the visible page (both halves of a spread) is ready.
@@ -1111,7 +1133,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const turnReady = !!activeChapter && displayedPages.every(i => readyPagesRef.current.has(pageIdentity(activeChapter.id, i)));
   const turnFailed = !!activeChapter && displayedPages.some(i => failedPagesRef.current.has(pageIdentity(activeChapter.id, i)));
   const blocked = !!(showShortcuts || pageToolsOpen || transitionTarget || syncConflict || progressSaveError || zoom.scale > 1);
-  const automaticBlocked = (verify = true) => document.visibilityState !== "visible" || !document.hasFocus() ||
+  const automaticBlocked = (verify = true) => !ownsEntry() || document.visibilityState !== "visible" || !document.hasFocus() ||
     useSettingsStore.getState().activeProfileId !== profile || (verify && !isCurrentProgressBackend(progressTarget)) ||
     zoomProgressFence.current?.pinching.current || Date.now() < (zoomProgressFence.current?.suppressUntil.current ?? 0) ||
     !!document.querySelector('[aria-modal="true"], .yomi-privacy-curtain, .yomi-context-menu, .yomi-reader-panel:not([data-panel="scroll"]), input:focus:not([data-pace]), textarea:focus, [contenteditable=true]:focus');
@@ -1638,7 +1660,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
                   ))}
                 </div>
                 <ChapterEndBoundary readiness={readyPageVersion} bottomInset={visibleFooterInset} onReached={() => {
-                  if(awaitingStripInput.current)return;
+                  if (awaitingStripInput.current || !ownsEntry()) return;
                   const gesture = zoomProgressFence.current;
                   if (gesture?.pinching.current || Date.now() < (gesture?.suppressUntil.current ?? 0)) return;
                   const { ready, failed } = chapterEndAvailability(streamCh);

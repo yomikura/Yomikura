@@ -299,3 +299,13 @@ for (const paged of [false, true]) {
     }
   });
 }
+
+test("a queued automatic turn cannot replace a newer destination", async ({ page }) => {
+  await fixture(page, { autoAdvance:true });
+  await page.clock.install();
+  await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
+  await page.clock.runFor(200);
+  await page.evaluate(()=>history.pushState({key:"departed",idx:history.state.idx+1},"","/library"));
+  await page.clock.runFor(1000);
+  await expect(page).toHaveURL(/\/library$/);
+});

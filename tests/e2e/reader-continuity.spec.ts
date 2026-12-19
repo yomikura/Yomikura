@@ -1013,6 +1013,7 @@ test("chapter picker detour returns to the original tall-page offset across two 
     await picker.getByRole("link",{name,exact:true}).press("Enter");
     await expect(page).toHaveURL(new RegExp("/reader/"+id+"$"));
     await expect(back).toBeVisible();
+    expect(await back.evaluate(el=>el.closest(".yomi-reader-chrome")?.querySelector(".yomi-reader-title strong")?.textContent)).toBe(name);
   }
   await back.press("Enter");
   await expect(page).toHaveURL(/\/reader\/12$/);
@@ -1147,4 +1148,82 @@ test("dragging the side navigator only saves the released page and keeps the cha
   await next.press("Enter");
   await expect(page).toHaveURL(/\/reader\/13$/);
   await expect(page.getByRole("link",{name:"Prev",exact:true})).toHaveAttribute("data-tooltip","Previous chapter · First chapter");
+});
+
+test("a late strip frame cannot replace a newer history entry while navigation commits",async({page})=>{
+  const data=await fixture(page,{saved:1,tallPages:true,infinite:false});
+  await expect(readingSurface(page)).toHaveAttribute("aria-busy","false");
+  await expect(fullPage(page,12,1)).toBeInViewport();
+  await expect.poll(()=>page.evaluate(()=>history.state?.usr?.readerPage)).toBe(1);
+  // Model the interval between BrowserRouter pushing the next location and
+  // React unmounting the old session. Deliver a real scroll in that interval.
+  const result=await page.evaluate(async()=>{
+    const target=document.querySelector<HTMLElement>('[data-reader-chapter="12"][data-reader-page="2"]')!;
+    history.pushState({key:"pending",idx:history.state.idx+1,usr:{pickerJump:"fresh"}},"","/reader/13");
+    window.scrollBy(0,target.getBoundingClientRect().top-80);
+    window.dispatchEvent(new Event("scroll"));
+    for(let i=0;i<6;i++) await new Promise(requestAnimationFrame);
+    return {path:location.pathname,key:history.state.key,top:target.getBoundingClientRect().top};
+  });
+  expect(result.top).toBeLessThan(110);
+  expect(result.path).toBe("/reader/13");
+  expect(result.key).toBe("pending");
+  expect(data.writes.some(w=>w.id===12 && w.patch.lastPageRead===2)).toBe(false);
+});
+
+test("the old chapter end cannot mark a chapter read after leaving the reader",async({page})=>{
+  const data=await fixture(page,{saved:3,tallPages:true,infinite:false});
+  await expect(fullPage(page,12,3)).toHaveCSS("opacity","1");
+  await expect(readingSurface(page)).toHaveAttribute("aria-busy","false");
+  await expect.poll(()=>page.evaluate(()=>history.state?.usr?.readerPage)).toBe(3);
+  const head=()=>page.evaluate(async()=>{
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const open=indexedDB.open("yomikura-progress");
+      open.onsuccess=()=>resolve(open.result);
+      open.onerror=()=>reject(open.error);
+    });
+    try {
+      return await new Promise((resolve,reject)=>{
+        const read=db.transaction("heads").objectStore("heads").getAll();
+        read.onsuccess=()=>resolve(read.result.find(h=>h.chapter.chapterId===12)?.patch);
+        read.onerror=()=>reject(read.error);
+      });
+    } finally {db.close()}
+  });
+  await expect.poll(head).toEqual({isRead:false,lastPageRead:3});
+  await page.evaluate(async()=>{
+    history.pushState({key:"departed",idx:history.state.idx+1},"","/library");
+    window.scrollTo(0,document.documentElement.scrollHeight);
+    window.dispatchEvent(new Event("scroll"));
+    for(let i=0;i<6;i++) await new Promise(requestAnimationFrame);
+  });
+  expect(await fullPage(page,12,3).evaluate(im=>im.getBoundingClientRect().bottom)).toBeLessThan(page.viewportSize()!.height-70);
+  await expect(page).toHaveURL(/\/library$/);
+  expect(await head()).toEqual({isRead:false,lastPageRead:3});
+  expect(data.writes.some(w=>w.id===12 && w.patch.isRead)).toBe(false);
+});
+
+test("immediate browser Back during a picker jump leaves a usable reading surface",async({page})=>{
+  await fixture(page,{saved:1,tallPages:true,infinite:false});
+  const surface=readingSurface(page);
+  await expect(surface).toHaveAttribute("aria-busy","false");
+  await expect.poll(()=>page.evaluate(()=>history.state?.usr?.readerPage)).toBe(1);
+  await page.getByRole("button",{name:"Chapters",exact:true}).click();
+  const picker=page.getByRole("region",{name:"Chapters",exact:true});
+  const link=picker.getByRole("link",{name:"Second chapter",exact:true});
+  const path=await link.evaluate(async element=>{
+    const restored=new Promise<void>(resolve=>window.addEventListener("popstate",()=>resolve(),{once:true}));
+    (element as HTMLElement).click();
+    const destination=location.pathname;
+    history.back();
+    await restored;
+    return destination;
+  });
+  expect(path).toBe("/reader/13");
+  await expect(page).toHaveURL(/\/reader\/12$/);
+  await expect(surface).toHaveAttribute("aria-busy","false");
+  await expect(fullPage(page,12,1)).toBeInViewport();
+  const slider=page.locator(".folio-slider input");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("2");
 });
