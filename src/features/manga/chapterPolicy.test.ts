@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bookPolicy, countPossibleMissingChapters, DEFAULT_CHAPTER_POLICY, readingPolicy, resumeChapter, selectChapters } from "./chapterPolicy";
+import { chapterSearch, bookPolicy, countPossibleMissingChapters, DEFAULT_CHAPTER_POLICY, readingPolicy, resumeChapter, selectChapters } from "./chapterPolicy";
 const chapters = [
   { id: 1, chapterNumber: 1, sourceOrder: 1, isRead: true, isBookmarked: false, scanlator: "A" },
   { id: 2, chapterNumber: 2, sourceOrder: 2, isRead: false, isBookmarked: true, scanlator: "B" },
@@ -66,4 +66,18 @@ it("never inherits scanlator priority across an unverified or replaced library",
   expect(bookPolicy(policies, { ...base, libraryId: "second" }, 42).preferred).toBeUndefined();
   expect(bookPolicy(policies, base, 42).preferred).toBeUndefined();
   expect(bookPolicy(policies, base, 42).descending).toBe(true);
+});
+
+it("matches exact chapters across editions while preserving ordinary text and ranges",()=>{
+  const rows=[...chapters,{id:5,chapterNumber:20,name:"Extra"},{id:6,chapterNumber:2.5,name:"Bonus"}];
+  const find=(query:string)=>rows.filter(chapterSearch(query)).map(c=>c.id);
+  expect(find("#2")).toEqual([2,3]);
+  expect(find("#2.5")).toEqual([6]);
+  expect(find("#2,5")).toEqual([6]);
+  expect(find("2")).toEqual([2,3,5,6]);
+  expect(find("2.5–1")).toEqual([1,2,3,6]);
+  expect(find("#1-#2")).toEqual([1,2,3]);
+  expect(find("bonus")).toEqual([6]);
+  expect(find("b")).toEqual([2,6]);
+  expect(find("#0")).toEqual([]);
 });

@@ -7,6 +7,22 @@ export interface ChapterPolicy { sort: "number" | "source" | "date"; descending:
 export const DEFAULT_CHAPTER_POLICY: ChapterPolicy = { sort: "number", descending: false, filter: "all", scanlator: "all" };
 export interface PolicyChapter { id: string | number; chapterNumber: number; sourceOrder?: number; uploadDate?: string | number; name?: string; isRead?: boolean; isBookmarked?: boolean; isDownloaded?: boolean; scanlator?: string | null; lastPageRead?: number; pageCount?: number; hasPosition?: boolean }
 
+/** Parse once per search, before filtering editions or paging the results. */
+export function chapterSearch(query: string) {
+  const text = query.trim().toLowerCase();
+  const exact = /^#\s*(\d+(?:[.,]\d+)?)$/.exec(text);
+  const range = /^#?(\d+(?:[.,]\d+)?)\s*[-–]\s*#?(\d+(?:[.,]\d+)?)$/.exec(text);
+  const numeric = exact ?? range;
+  if (numeric) {
+    const from = Number(numeric[1].replace(",", "."));
+    const to = range ? Number(range[2].replace(",", ".")) : from;
+    const low = Math.min(from, to), high = Math.max(from, to);
+    return (chapter: PolicyChapter) => chapter.chapterNumber >= low && chapter.chapterNumber <= high;
+  }
+  return (chapter: PolicyChapter) => !text ||
+    `${chapter.name ?? ""} ${chapter.chapterNumber} ${chapter.scanlator ?? ""}`.toLowerCase().includes(text);
+}
+
 export function chapterSection(name?: string) {
   const section = name?.match(/\b(season|volume|vol\.?)\s*(\d+)\b/i);
   return section ? `${section[1].toLowerCase() === "season" ? "season" : "volume"}:${Number(section[2])}` : undefined;

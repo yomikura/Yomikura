@@ -774,6 +774,11 @@ test("Reader finds and opens chapter 10037 without mounting the entire series", 
   const picker = page.getByRole("region",{name:"Chapters",exact:true});
   await expect(picker.locator(".yomi-reader-chapter-option")).toHaveCount(200);
   expect(cursors.size).toBe(51);
+  await picker.getByRole("searchbox").fill("#80");
+  await expect(picker.getByRole("link")).toHaveCount(1);
+  await expect(picker.getByRole("link")).toHaveText("Chapter 80");
+  await picker.getByRole("searchbox").fill("80–85");
+  await expect(picker.getByRole("link")).toHaveCount(6);
   await picker.getByRole("searchbox").fill("10037");
   await picker.getByRole("link",{name:"Chapter 10037",exact:true}).click();
   await expect(page).toHaveURL(/\/reader\/10048$/);

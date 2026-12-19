@@ -66,7 +66,7 @@ const limits = {
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
   readerPageBytes: 126 * 1024,
-  readerChromeBytes: 18 * 1024,
+  readerChromeBytes: 19 * 1024, // 1 KiB for the lazy chapter picker filter, result count and reset
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
   settingsPageBytes: 191 * 1024,

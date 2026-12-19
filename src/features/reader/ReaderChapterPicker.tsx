@@ -14,7 +14,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, ChevronRight } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
-import type { PolicyChapter } from "../manga/chapterPolicy";
+import { chapterSearch, type PolicyChapter } from "../manga/chapterPolicy";
 
 export interface ChapterPickerProps {
   visitChapter?:(id:number)=>boolean;
@@ -31,6 +31,8 @@ export interface ChapterPickerProps {
 export default function ReaderChapterPicker({ visitChapter,download, bookmarks, chapters, activeChapterId, currentPage, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
+  const [markedOnly, setMarkedOnly] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const activeRow = useRef<HTMLButtonElement>(null);
   const transfers = useDownloadStore(state => state.activeDownloads);
@@ -89,14 +91,16 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
     }
   };
   const normalized = query.trim().toLowerCase();
-  const matches = chapters?.filter((chapter) => !normalized || `${chapter.name ?? ""} ${chapter.chapterNumber} ${chapter.scanlator ?? ""}`.toLowerCase().includes(normalized));
-
-  const { rows: visible, pager, index } = useChapterGroups(matches ?? [], JSON.stringify([activeChapterId, normalized]), normalized ? undefined : activeChapterId);
+  const matchesQuery = chapterSearch(normalized);
+  const marked = (chapter: PolicyChapter) => bookmarks?.[Number(chapter.id)] ?? chapter.isBookmarked;
+  const matches = chapters?.filter(chapter => (!markedOnly || marked(chapter)) && matchesQuery(chapter));
+  const { rows: visible, pager, index } = useChapterGroups(matches ?? [],
+    JSON.stringify([activeChapterId, normalized, markedOnly]), normalized || markedOnly ? undefined : activeChapterId);
 
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = 0;
-    if (!normalized && list.current && activeRow.current) list.current.scrollTop = Math.max(0, activeRow.current.offsetTop - 54);
-  }, [activeChapterId, chapters, normalized, index]);
+    if (!normalized && !markedOnly && list.current && activeRow.current) list.current.scrollTop = Math.max(0, activeRow.current.offsetTop - 54);
+  }, [activeChapterId, chapters, normalized, markedOnly, index]);
 
   if (!chapters && failed) return <div role="alert" className="space-y-2">
     <p>{t("reader_continuation_failed")}</p><button type="button" className="yomi-text-link" onClick={onRetry}>{t("reader_retry_chapter_list")}</button>
@@ -105,8 +109,20 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
   if (!chapters?.length) return <p>{t("chapter_list_empty")}</p>;
 
   return <>
-    <input type="search" className="yomi-field w-full" aria-label={t("search_chapters")} placeholder={t("search_chapters")}
-      value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+    <div className="flex items-center gap-2">
+      <input type="search" ref={search} className="yomi-field min-w-0 flex-1" aria-label={t("search_chapters")}
+        placeholder={t("search_chapters")+" · #80 · 80–85"} value={query} onChange={event => setQuery(event.currentTarget.value)} />
+      <button type="button" className="yomi-reader-control aria-pressed:bg-ink-800 aria-pressed:text-yomi-jade" aria-label={t("chapter_bookmarked")}
+        aria-pressed={markedOnly} data-tooltip="" onClick={()=>setMarkedOnly(!markedOnly)}>
+        <Bookmark aria-hidden="true" className={markedOnly ? "fill-current" : undefined}/>
+      </button>
+    </div>
+    {(markedOnly || normalized) && <div className="flex items-center justify-between gap-2 text-xs">
+      <span role="status">{markedOnly && t("chapter_bookmarked")+" · "}{t(matches?.length===1?"update_chapter":"update_chapters",{count:matches?.length ?? 0})}</span>
+      <button type="button" className="yomi-text-link" onClick={()=>{
+        setQuery(""); setMarkedOnly(false); search.current?.focus();
+      }}>{t("clear_filters")}</button>
+    </div>}
     {pager}
     {message && <p className="text-xs" role="status">{message}</p>}
     {visible.length ? <div className="yomi-reader-chapter-list" ref={list}>
@@ -116,8 +132,8 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
         const details = [chapter.scanlator, chapter.pageCount && page < chapter.pageCount
           ? page > 0 || current ? t("page_position", { page: page + 1, total: chapter.pageCount }) : t("reader_chapter_page_count", { count: chapter.pageCount })
           : undefined].filter(Boolean).join(" · ");
-        const contents = <span><strong>{!device && (bookmarks?.[chapter.id] ?? chapter.isBookmarked) &&
-          <Bookmark aria-label={t("chapter_bookmarked")} className="inline fill-current text-yomi-jade" />}<bdi>{chapter.name}</bdi></strong>{details && <small>{details}</small>}</span>;
+        const contents = <span><strong>{marked(chapter) &&
+          <Bookmark aria-label={t("chapter_bookmarked")} className="me-1 inline fill-current text-yomi-jade" />}<bdi>{chapter.name}</bdi></strong>{details && <small>{details}</small>}</span>;
         const saved = cached.has(chapter.id);
         const job = transfers[chapter.id];
         return <div className="flex min-w-0 items-center gap-1" key={chapter.id}>{current
@@ -126,10 +142,10 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
           : <Link className="yomi-reader-chapter-option" key={chapter.id} to={`/reader/${chapter.id}`}
             onClick={e=>{if(!e.defaultPrevented && isPrimaryClick(e) && visitChapter?.(chapter.id))e.preventDefault()}}>
             {contents}<ChevronRight aria-hidden="true" /></Link>}
-          {saved || chapter.isDownloaded && !device ? <small className="shrink-0 text-xs">{saved ? "On device" : "On server"}</small>
+          {saved || chapter.isDownloaded && !device ? <small className="shrink-0 text-xs">{t(saved ? "on_device" : "on_server")}</small>
             : download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
             : requested.includes(chapter.id) ? <small>Requested</small> : download && <button className="yomi-icon-button shrink-0" type="button"
-              aria-label={(device ? "Save on device · " : "Download on server · ") + chapter.name}
+              aria-label={t(device ? "save_on_device" : "download_on_server") + " · " + chapter.name}
               aria-busy={saving===chapter.id} disabled={saving !== undefined} onClick={()=>void queue(chapter)}><TransferGlyph phase={saving===chapter.id?"queued":"ready"}/></button>}
         </div>;
       })}

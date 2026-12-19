@@ -17,7 +17,7 @@ import { writeChapterProgress } from "../../api/suwayomi/progressSync";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { rangeKey, useRangeSelection } from "../../hooks/useRangeSelection";
-import { bookPolicy, countPossibleMissingChapters, selectChapters, type ChapterFilter } from "./chapterPolicy";
+import { bookPolicy, chapterSearch, countPossibleMissingChapters, selectChapters, type ChapterFilter } from "./chapterPolicy";
 import { LibraryToolbarPanel } from "../library/LibraryToolbarPanel";
 import { ChapterRowFrame } from "./ChapterRowFrame";
 import { chapterProgressLabel, unfinishedBarWidth } from "./chapterProgressLabel";
@@ -98,14 +98,12 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
   const missingCount = useMemo(() => offline ? 0 : countPossibleMissingChapters(chapters), [chapters, offline]);
   const traitKey = traits.join(",");
   const candidates = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    const range = /^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$/.exec(normalized);
+    const matchesQuery = chapterSearch(query);
     return chapters.filter(chapter => {
       if (unknown ? chapter.scanlator?.trim() : scanlator !== "all" && chapter.scanlator !== scanlator) return false;
       const values = [chapter.isRead, chapter.isBookmarked, chapter.isDownloaded || cachedChapterIds.has(Number(chapter.id))];
       if (!traits.every((value,i) => value === "any" || (value === "yes") === values[i])) return false;
-      if (range) return chapter.chapterNumber >= Math.min(+range[1], +range[2]) && chapter.chapterNumber <= Math.max(+range[1], +range[2]);
-      return !normalized || (chapter.name + " " + chapter.chapterNumber + " " + (chapter.scanlator || "")).toLowerCase().includes(normalized);
+      return matchesQuery(chapter);
     });
   }, [cachedChapterIds, chapters, scanlator, unknown, query, traitKey]);
   const matches = useMemo(() => selectChapters(candidates, {...policy, scanlator:"all"}, cachedChapterIds),
@@ -300,7 +298,7 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
                 setFinding(false);
                 searchTrigger.current?.focus();
               }
-            }} onChange={(event) => setQuery(event.target.value)} placeholder={t("search_chapters") + "…"} /></label>
+            }} onChange={(event) => setQuery(event.target.value)} placeholder={t("search_chapters")+" · #80 · 80–85"} /></label>
           {advanced && <>
           <button type="button" disabled={bulkBusy} className={secondaryButton} aria-pressed={policy.descending} onClick={() => changePolicy({ descending: !policy.descending })}>{t(policy.descending ? "chapter_descending" : "chapter_ascending")}</button>
           </>}

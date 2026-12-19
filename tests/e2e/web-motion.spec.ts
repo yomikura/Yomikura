@@ -442,3 +442,40 @@ test("Desktop distinguishes local copies and preserves the compact reader ending
   expect(bounds!.y + bounds!.height).toBeLessThan((await seek.boundingBox())!.y);
   await page.screenshot({path:info.outputPath("desktop-ending.png")});
 });
+
+for (const desktop of [false,true]) test("chapter bookmarks stay visible and filterable on "+(desktop?"Desktop":"Web"),async({page},info)=>{
+  if(desktop) await desktopPreview(page,1024,768,"light");
+  else {
+    await page.setViewportSize({width:1440,height:900});
+    await page.route("**/api/graphql",route=>route.abort());
+    await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{mockMode:true,themeMode:"dark"}})));
+  }
+  await page.goto("/reader/20002");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  const mark=button("Bookmark chapter");
+  await expect(mark).toHaveAttribute("aria-pressed","false");
+  await mark.press("Enter");
+  await expect(mark).toHaveAttribute("aria-pressed","true");
+  await button("Chapters").click();
+  const panel=page.locator('[data-panel="chapters"]');
+  const search=panel.getByRole("searchbox");
+  const badge=panel.locator('.yomi-reader-chapter-option [aria-label="Bookmarked"]');
+  await expect(badge).toBeVisible();
+  await button("Bookmarked").press("Space");
+  await expect(button("Bookmarked")).toHaveAttribute("aria-pressed","true");
+  await search.fill("#1");
+  await expect(badge).toBeVisible();
+  await page.screenshot({path:info.outputPath("bookmarks.png"),animations:"disabled"});
+  await search.fill("#11");
+  await expect(panel.getByText("No chapters match these filters.")).toBeVisible();
+  await button("Clear filters").press("Enter");
+  await expect(search).toBeFocused();
+  await expect(badge).toBeVisible();
+  await page.keyboard.press("Escape");
+  await mark.click();
+  await expect(mark).toHaveAttribute("aria-pressed","false");
+  await button("Chapters").click();
+  await button("Bookmarked").click();
+  await expect(panel.getByText("No chapters match these filters.")).toBeVisible();
+  await expect(page).toHaveURL(/reader\/20002$/);
+});

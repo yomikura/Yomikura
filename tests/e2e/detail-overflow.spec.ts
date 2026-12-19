@@ -412,6 +412,9 @@ test("Book Details reaches every range of a 10037 chapter series", async ({page}
   await page.getByRole("button",{name:"Previous range"}).click();
   await expect(rows.last()).toContainText("Chapter 10000");
   await page.getByRole("button",{name:"Chapter search and filters"}).click();
+  await page.getByRole("searchbox",{name:"Search chapters"}).fill("#80");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Chapter 80");
   await page.getByRole("searchbox",{name:"Search chapters"}).fill("4999-5001");
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText("Chapter 4999");
