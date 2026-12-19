@@ -1031,6 +1031,17 @@ html.reduce-motion :is(.yomi-book-cover, .yomi-card-cover-actions, .yomi-card-re
 .yomi-preference-slider > span { margin-left: auto; color: var(--text-muted); }
 .yomi-preference-slider > input { flex-basis: 100%; width: 100%; accent-color: rgb(var(--yomi-signature)); }
 .yomi-gap-slider { row-gap: 20px; }
+.reader-range {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+  row-gap:2px;
+}
+.reader-range > span:first-child { font-weight:600; color:var(--text-strong); }
+.yomi-reader-panel .reader-range > .yomi-gap-control { --gap-track:color-mix(in srgb,var(--text-muted) 78%,var(--ink-900)); }
 .yomi-gap-slider > .yomi-gap-control {
   --gap-thumb: 20px;
   --gap-direction: right;
@@ -1108,7 +1119,7 @@ html.reduce-motion :is(.yomi-book-cover, .yomi-card-cover-actions, .yomi-card-re
 .yomi-gap-control:dir(rtl) .yomi-gap-value { translate: 50% 0; }
 .yomi-gap-control input:is(:active, :focus-visible) + .yomi-gap-track .yomi-gap-value { opacity: 1; }
 @media (forced-colors: active) {
-  .yomi-gap-control { --gap-accent: Highlight; --gap-track: GrayText; }
+  .yomi-reader-panel .reader-range > .yomi-gap-control, .yomi-gap-control { --gap-accent: Highlight; --gap-track: GrayText; }
   .yomi-gap-control input::-webkit-slider-thumb { forced-color-adjust: none; border-color: HighlightText; }
   .yomi-gap-control input::-moz-range-thumb { forced-color-adjust: none; border-color: HighlightText; }
   .yomi-gap-track { forced-color-adjust: none; }

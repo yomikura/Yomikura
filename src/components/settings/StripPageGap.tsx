@@ -5,23 +5,45 @@ import { useTranslation } from "../../hooks/useTranslation";
 export function StripPageGap({ id, value, onChange }: { id?: string; value: number; onChange: (gap: number) => void }) {
   const { t } = useTranslation();
   const label = value === 0 ? t("reader_no_gap") : `${value} px`;
-  const progress = { "--gap-progress": (value / MAX_STRIP_PAGE_GAP * 100) + "%" } as CSSProperties;
+  return <ReaderRange id={id} label={t("reader_gap")} value={value} display={label}
+    description={value === 0 ? label : t("reader_pixels", { count: value })}
+    min={0} max={MAX_STRIP_PAGE_GAP} onChange={onChange} bubble />;
+}
+
+type ReaderRangeProps = {
+  id?: string;
+  label: string;
+  name?: string;
+  display: string;
+  description?: string;
+  min: number;
+  max: number;
+  value: number;
+  onChange: (value: number) => void;
+  bubble?: boolean;
+  pace?: boolean;
+};
+
+export function ReaderRange({ id, label, name, display, description, min, max, value, onChange, bubble, pace }: ReaderRangeProps) {
+  const progress = { "--gap-progress": ((value - min) / (max - min) * 100) + "%" } as CSSProperties;
   return (
-    <label className="yomi-preference-slider yomi-gap-slider">
-      {t("reader_gap")}
-      <span aria-hidden="true">{label}</span>
+    <label className={bubble ? "yomi-preference-slider yomi-gap-slider" : "reader-range yomi-gap-slider"}>
+      {label}
+      <span aria-hidden="true">{display}</span>
       <span className="yomi-gap-control" style={progress}>
         <input
           id={id}
           type="range"
-          min={0}
-          max={MAX_STRIP_PAGE_GAP}
+          min={min}
+          max={max}
           value={value}
-          aria-valuetext={value === 0 ? label : t("reader_pixels", { count: value })}
+          data-pace={pace ? "" : undefined}
+          aria-label={name ?? label}
+          aria-valuetext={description ?? display}
           onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
         />
         <span className="yomi-gap-track" aria-hidden="true">
-          <span className="yomi-gap-value">{value}</span>
+          {bubble && <span className="yomi-gap-value">{value}</span>}
         </span>
       </span>
     </label>

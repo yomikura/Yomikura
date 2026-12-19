@@ -7,7 +7,7 @@ import { Undo2, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Sliders, Play
 import { FitMode, PageSpread, ReaderMode, type ImageFilters, useSettingsStore } from "../../stores/useSettingsStore";
 import { useReaderImageSource } from "./useReaderImageSource";
 import { ProgressSyncStatus } from "../../components/ProgressSyncStatus";
-import { StripPageGap } from "../../components/settings/StripPageGap";
+import { ReaderRange, StripPageGap } from "../../components/settings/StripPageGap";
 import { FIT_MODES, READER_MODES, type ReaderExperience } from "../../stores/readerExperience";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { ChapterPickerProps } from "./ReaderChapterPicker";
@@ -352,7 +352,7 @@ export function ReaderOverlay({
             {activeSubTab === "chapters" && <Suspense fallback={<p role="status">{t("loading_chapters")}</p>}><ReaderChapterPicker {...chapterPicker} onClose={closePanel} /></Suspense>}
 
             {activeSubTab === "layout" && (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 overflow-y-auto overscroll-contain p-1">
                 <div className={settingRow}>
                   <span className={optionLabel}>{t("reader_mode")}</span>
                   <ThemedSelect aria-label={t("reader_mode")} value={readerMode} onValueChange={(value) => onModeChange(value as ReaderMode)} className="yomi-select">
@@ -387,11 +387,9 @@ export function ReaderOverlay({
                   {layoutToggle("isolateWide",t("turn_wide"))}
                   {layoutToggle("swapPages",t("turn_swap"))}
                 </>}
-                {!strip && (flow || pageSpread!=="SINGLE") && <label className={settingRow}>
-                  <span>{t("turn_gutter")} · {pageLayout.gutter} px</span>
-                  <input type="range" min={0} max={48} aria-label={t("turn_gutter")} aria-valuetext={t("reader_pixels",{count:pageLayout.gutter})} value={pageLayout.gutter}
-                    onChange={e=>changeLayout({gutter:e.target.valueAsNumber})}/>
-                </label>}
+                {!strip && (flow || pageSpread!=="SINGLE") && <ReaderRange label={t("turn_gutter")}
+                  min={0} max={48} value={pageLayout.gutter} display={pageLayout.gutter+" px"}
+                  description={t("reader_pixels",{count:pageLayout.gutter})} onChange={gutter=>changeLayout({gutter})} />}
                 {!flow && <div className="yomi-reader-setting-row border-t border-white/5 pt-3">
                   <span className={optionLabel}>{t("reader_transition")}</span>
                   <ThemedSelect
@@ -458,11 +456,8 @@ export function ReaderOverlay({
             {/* 3. AUTO-SCROLL CONTROLS */}
             {activeSubTab === "scroll" && (
               <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className={optionLabel}>{strip ? t("reader_auto_scroll") : t("reader_timed")}</span>
-                    <span className="text-xs text-slate-500">{strip ? t("reader_auto_scroll_hint") : t("turn_end")}</span>
-                  </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-slate-500">{strip ? t("reader_auto_scroll_hint") : t("turn_end")}</span>
                   <button
                     onClick={onToggleAutoScroll}
                     className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
@@ -485,26 +480,14 @@ export function ReaderOverlay({
                   </button>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>{strip ? t("reader_scroll_speed") : t("turn_interval")}</span>
-                    <span>{strip ? autoScrollSpeed + "×" : turnSeconds + " s"}</span>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label={strip ? t("reader_scroll_speed") : t("turn_seconds")} data-pace=""
-                    min={strip ? 1 : 2}
-                    max={strip ? 10 : 60}
-                    step="1"
-                    value={strip ? autoScrollSpeed : turnSeconds}
-                    onChange={e => {
-                      const value = Number(e.currentTarget.value);
-                      if (strip) setAutoScrollSpeed(value);
-                      else updateExperience(current => ({reader:{...current.reader,turnSeconds:value}}));
-                    }}
-                    className="w-full h-1 bg-ink-950 rounded-lg appearance-none cursor-pointer accent-yomi-jade"
-                  />
-                </div>
+                <ReaderRange pace label={strip ? t("reader_scroll_speed") : t("turn_interval")}
+                  name={strip ? undefined : t("turn_seconds")}
+                  display={strip ? autoScrollSpeed + "×" : turnSeconds + " s"}
+                  min={strip ? 1 : 2} max={strip ? 10 : 60} value={strip ? autoScrollSpeed : turnSeconds}
+                  onChange={value => {
+                    if (strip) setAutoScrollSpeed(value);
+                    else updateExperience(current => ({reader:{...current.reader,turnSeconds:value}}));
+                  }} />
               </div>
             )}
             {activeSubTab === "pages" && <div className="yomi-reader-thumbnails" role="group" aria-label={t("reader_position")}>

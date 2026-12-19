@@ -842,3 +842,31 @@ test("a late tooltip cannot cover a newly opened reader panel",async({page})=>{
   await button(page,"Start turns").click();
   await expect(button(page,"Pause page turns")).toBeVisible();
 });
+
+test("reader adjustments have full hit areas and long layouts keep Close in view",async({page})=>{
+  await page.setViewportSize({width:1024,height:700});
+  await turnFixture(page,{spread:"DOUBLE"});
+  const panel=page.locator(".yomi-reader-panel");
+  await button(page,"Layout").click();
+  const gutter=panel.getByRole("slider",{name:"Page gutter"});
+  await gutter.press("End");
+  await expect(gutter).toHaveValue("48");
+  await expect(gutter).toHaveCSS("height","44px");
+  await panel.getByRole("button",{name:"Remember reader settings for this manga"}).focus();
+  await expect(panel.getByRole("button",{name:"Close",exact:true})).toBeInViewport({ratio:1});
+  await page.keyboard.press("Escape");
+  await button(page,"Filters").click();
+  const brightness=panel.getByRole("slider",{name:"Brightness",exact:true});
+  await brightness.press("Home");
+  await expect(brightness).toHaveAttribute("aria-valuetext","50%");
+  await brightness.press("End");
+  await expect(brightness).toHaveAttribute("aria-valuetext","150%");
+  await expect(panel.getByRole("slider")).toHaveCount(4);
+  for(const input of await panel.getByRole("slider").all()) await expect(input).toHaveCSS("height","44px");
+  await page.keyboard.press("Escape");
+  await button(page,"Timed page turns").click();
+  const interval=panel.getByRole("slider",{name:"Page interval in seconds"});
+  await interval.press("End");
+  await expect(interval).toHaveAttribute("aria-valuetext","60 s");
+  await expect(interval).toHaveCSS("height","44px");
+});
