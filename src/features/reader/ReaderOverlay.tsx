@@ -361,21 +361,21 @@ export function ReaderOverlay({
                 </div>
 
                 {readerMode !== "VERTICAL" && <div className={settingRow}>
-                  <span>Tap zones</span>
-                  <ThemedSelect aria-label="Tap zones" className="yomi-select" value={tapLayout}
+                  <span>{t("turn_zones")}</span>
+                  <ThemedSelect aria-label={t("turn_zones")} className="yomi-select" value={tapLayout}
                     onValueChange={v=>onTapLayoutChange(v as ReaderExperience["tapLayout"])}>
-                    <option value="horizontal">Horizontal</option><option value="vertical">Vertical</option>
-                    <option value="corner">L-shaped</option><option value="oneHand">One-handed</option>
+                    <option value="horizontal">{t("turn_across")}</option><option value="vertical">{t("turn_down")}</option>
+                    <option value="corner">{t("turn_corner")}</option><option value="oneHand">{t("turn_hand")}</option>
                   </ThemedSelect>
                 </div>}
                 {readerMode === "WEBTOON" && <StripPageGap value={stripPageGap} onChange={onStripPageGapChange} />}
 
-                {strip && <label className={settingRow}><span>Strip width</span>
-                  <ThemedSelect aria-label="Strip width" className="yomi-select" value={pageLayout.stripWidth}
+                {strip && <label className={settingRow}><span>{t("turn_width")}</span>
+                  <ThemedSelect aria-label={t("turn_width")} className="yomi-select" value={pageLayout.stripWidth}
                     onValueChange={width=>changeLayout({stripWidth:Number(width)})}>
-                    {[480,640,768,896,1080,1280,1600,0].map(width=><option key={width} value={width}>{width ? width+" px" : "Full width"}</option>)}
+                    {[480,640,768,896,1080,1280,1600,0].map(width=><option key={width} value={width}>{width ? width+" px" : t("turn_full")}</option>)}
                   </ThemedSelect></label>}
-                {side && layoutToggle("continuous","Continuous horizontal scrolling")}
+                {side && layoutToggle("continuous",t("turn_flow"))}
                 {!strip && !flow && <>
                   <LayoutChoices label={t("reader_scaling")} value={fitMode} onChange={onFitModeChange}
                     options={FIT_MODES.map((mode) => [mode, t(fitLabels[mode])])} />
@@ -384,12 +384,12 @@ export function ReaderOverlay({
                 </>}
 
                 {!strip && !flow && pageSpread !== "SINGLE" && <>
-                  {layoutToggle("isolateWide","Show wide pages alone")}
-                  {layoutToggle("swapPages","Swap left and right pages")}
+                  {layoutToggle("isolateWide",t("turn_wide"))}
+                  {layoutToggle("swapPages",t("turn_swap"))}
                 </>}
                 {!strip && (flow || pageSpread!=="SINGLE") && <label className={settingRow}>
-                  <span>Page gutter · {pageLayout.gutter} px</span>
-                  <input type="range" min={0} max={48} aria-label="Page gutter" value={pageLayout.gutter}
+                  <span>{t("turn_gutter")} · {pageLayout.gutter} px</span>
+                  <input type="range" min={0} max={48} aria-label={t("turn_gutter")} aria-valuetext={t("reader_pixels",{count:pageLayout.gutter})} value={pageLayout.gutter}
                     onChange={e=>changeLayout({gutter:e.target.valueAsNumber})}/>
                 </label>}
                 {!flow && <div className="yomi-reader-setting-row border-t border-white/5 pt-3">
@@ -421,13 +421,13 @@ export function ReaderOverlay({
 
                 {onOfflineWindow && <div className="space-y-1">
                   <div className={settingRow}>
-                    <span>Keep ahead on this device</span>
-                    <ThemedSelect aria-label="Keep ahead on this device" value={offlineWindow ?? 0}
+                    <span>{t("turn_keep")}</span>
+                    <ThemedSelect aria-label={t("turn_keep")} value={offlineWindow ?? 0}
                       onValueChange={v=>onOfflineWindow(Number(v))} className="yomi-select">
-                      <option value={0}>Off</option>{[1,3,5].map(n=><option key={n} value={n}>Next {n} unread</option>)}
+                      <option value={0}>{t("reader_off")}</option>{[1,3,5].map(n=><option key={n} value={n}>{t("turn_unread",{count:n})}</option>)}
                     </ThemedSelect>
                   </div>
-                  <p className="text-xs text-slate-400">Saves eligible chapters while reading this book. Existing copies stay until you remove them or cleanup applies.</p>
+                  <p className="text-xs text-slate-400">{t("turn_keep_help")}</p>
                 </div>}
                 {/* Overrides Toggle */}
                 {mangaId !== undefined && (
@@ -461,7 +461,7 @@ export function ReaderOverlay({
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col">
                     <span className={optionLabel}>{strip ? t("reader_auto_scroll") : t("reader_timed")}</span>
-                    <span className="text-xs text-slate-500">{strip ? t("reader_auto_scroll_hint") : "Stops at the end of this chapter"}</span>
+                    <span className="text-xs text-slate-500">{strip ? t("reader_auto_scroll_hint") : t("turn_end")}</span>
                   </div>
                   <button
                     onClick={onToggleAutoScroll}
@@ -474,12 +474,12 @@ export function ReaderOverlay({
                     {isAutoScrolling ? (
                       <>
                         <Pause className="h-4 w-4 fill-current" />
-                        {strip ? t("reader_pause_scroll") : "Pause turns"}
+                        {strip ? t("reader_pause_scroll") : t("turn_pause")}
                       </>
                     ) : (
                       <>
                         <Play className="h-4 w-4 fill-current" />
-                        {strip ? t("reader_start_scroll") : "Start turns"}
+                        {strip ? t("reader_start_scroll") : t("turn_start")}
                       </>
                     )}
                   </button>
@@ -487,12 +487,12 @@ export function ReaderOverlay({
 
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>{strip ? t("reader_scroll_speed") : "Page interval"}</span>
+                    <span>{strip ? t("reader_scroll_speed") : t("turn_interval")}</span>
                     <span>{strip ? autoScrollSpeed + "×" : turnSeconds + " s"}</span>
                   </div>
                   <input
                     type="range"
-                    aria-label={strip ? t("reader_scroll_speed") : "Page interval in seconds"} data-pace=""
+                    aria-label={strip ? t("reader_scroll_speed") : t("turn_seconds")} data-pace=""
                     min={strip ? 1 : 2}
                     max={strip ? 10 : 60}
                     step="1"

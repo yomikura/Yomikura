@@ -25,6 +25,9 @@ function positionTooltip(anchor: HTMLElement, tooltip: HTMLElement, bounds: DOMR
 }
 
 function tooltipText(anchor: HTMLElement) {
+  // A lazy tooltip can mount after the press that opened the popup.
+  // Keep persistent disclosure controls (e.g. the sidebar) discoverable.
+  if (anchor.matches('[aria-expanded=true]:is([aria-haspopup]:not([aria-haspopup=false]), .yomi-reader-chrome *)')) return;
   const text = anchor.dataset.tooltip;
   return (text === "" ? anchor.getAttribute("aria-label") : text)?.trim();
 }
@@ -144,7 +147,7 @@ export default function Tooltip({ initialTrigger }: { initialTrigger: TooltipTri
       const text = tooltipText(anchor);
       setVisible(text ? { anchor, text } : null);
     });
-    change.observe(anchor, { attributes: true, attributeFilter: ["data-tooltip", "aria-label", "aria-description"] });
+    change.observe(anchor, { attributes: true, attributeFilter: ["data-tooltip", "aria-label", "aria-description", "aria-expanded"] });
     window.addEventListener("scroll", schedule, { passive: true, capture: true });
     window.addEventListener("resize", schedule);
     return () => {

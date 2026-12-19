@@ -6,12 +6,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { openReaderPagePreviews } from "../../scripts/fixtures/reader-controls.mjs";
 const backend = "http://127.0.0.1:45679";
-async function fixture(page: Page, options: { tags?: string[]; spread?: string; mode?: string; wide?: boolean; crop?: boolean; count?: number; reader?: Partial<ReaderExperience>; navigation?: "edge" | "wide" | "disabled" } = {}) {
+async function fixture(page: Page, options: { language?: string; tags?: string[]; spread?: string; mode?: string; wide?: boolean; crop?: boolean; count?: number; reader?: Partial<ReaderExperience>; navigation?: "edge" | "wide" | "disabled" } = {}) {
   const count = options.count ?? 3;
   const chapter = { id: 12, name: "Chapter 1", chapterNumber: 1, sourceOrder: 1, mangaId: 10002, isRead: false, isBookmarked: false, lastPageRead: 0, pageCount: count, scanlator: "A" };
   const writes: { isRead?: boolean; lastPageRead?: number }[] = [];
   await page.addInitScript(({ backend, options }) => {
-    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: backend, mockMode: false, readerMode: options.mode ?? "LTR", fitMode: "FIT_SCREEN", pageSpread: options.spread ?? "SINGLE", connectionStatus: "connected", infiniteChapterReading: false, autoDownloadCount: 0, cropBorders: options.crop ?? false, readerNavigationMode: options.navigation ?? "edge", experience: { reader: { showReadingMode: false, ...options.reader } } } }));
+    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: backend, mockMode: false, language: options.language ?? "en", readerMode: options.mode ?? "LTR", fitMode: "FIT_SCREEN", pageSpread: options.spread ?? "SINGLE", connectionStatus: "connected", infiniteChapterReading: false, autoDownloadCount: 0, cropBorders: options.crop ?? false, readerNavigationMode: options.navigation ?? "edge", experience: { reader: { showReadingMode: false, ...options.reader } } } }));
   }, { backend, options });
   await page.route("**/api/graphql", async (route) => {
     const { query, variables = {}, operationName } = route.request().postDataJSON();
@@ -799,4 +799,46 @@ test("single page chapters keep a compact chapter dock with no empty track",asyn
   await expect(page.getByRole("slider")).toHaveCount(0);
   expect((await dock.boundingBox())!.width).toBeLessThan(260);
   await expect(dock.getByRole("link",{name:"Next",exact:true})).toBeVisible();
+});
+
+test("Russian reader layout and timed turns expose translated keyboard controls at tablet width",async({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await fixture(page,{language:"ru",spread:"DOUBLE"});
+  await page.goto("/reader/12");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("Макет").press("Enter");
+  const panel=page.locator('[data-panel="layout"]');
+  const zones=panel.getByRole("combobox",{name:"Зоны нажатия",exact:true});
+  await zones.press("Enter");
+  await page.getByRole("option",{name:"Одной рукой",exact:true}).press("Enter");
+  await expect(zones).toBeFocused();
+  await expect(zones).toContainText("Одной рукой");
+  await expect(panel.getByRole("checkbox",{name:"Показывать широкие страницы отдельно"})).toBeVisible();
+  await expect(panel.getByRole("slider",{name:"Зазор между страницами"})).toBeVisible();
+  expect(await panel.evaluate(p=>p.scrollWidth-p.clientWidth)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(button("Макет")).toBeFocused();
+  await button("Автоперелистывание").press("Enter");
+  await expect(button("Начать")).toBeVisible();
+  await expect(page.getByRole("slider",{name:"Интервал смены страниц в секундах"})).toBeVisible();
+});
+
+test("a late tooltip cannot cover a newly opened reader panel",async({page})=>{
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  await page.route("**/assets/Tooltip-*.js",async route=>{
+    await pending;
+    await route.continue();
+  });
+  await turnFixture(page);
+  const trigger=button(page,"Timed page turns");
+  const loaded=page.waitForResponse(response=>response.url().includes("/assets/Tooltip-"));
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded","true");
+  release();
+  await loaded;
+  await page.waitForTimeout(550); // Exceed the shared 350 ms tooltip delay.
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await button(page,"Start turns").click();
+  await expect(button(page,"Pause page turns")).toBeVisible();
 });

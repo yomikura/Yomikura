@@ -1463,7 +1463,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       onWheel={() => clearTimeout(pointerClickTimer.current)}
     >
       <ReaderHints mode={readerMode} preferences={readerPreferences} zones={tapZones} top={tapTop} bottom={tapBottom} />
-      {isAutoScrolling && <button type="button" className="yomi-auto-stop" data-panel="scroll" onClick={pauseReading}>Pause {readerMode === "WEBTOON" ? "scrolling" : "page turns"}</button>}
+      {isAutoScrolling && <button type="button" className="yomi-auto-stop" data-panel="scroll" onClick={pauseReading}>{t(readerMode === "WEBTOON" ? "turn_stop_scroll" : "turn_stop_turns")}</button>}
       {experience.incognito && showOverlay && <p role="status" className="yomi-reader-capability-note">{t("reader_incognito")}</p>}
       <ReaderRefreshFlash enabled={readerPreferences.eInkFlash} position={`${activeChapter.id}:${currentPage}:${splitHalf}`} />
       {transitionTarget && <section className="yomi-chapter-transition" aria-label={t("reader_transition_region")}><h2>{t("reader_transition_ready")}</h2><p>{t("reader_transition_detail", { chapter: activeChapter.name })}</p><div><button className="yomi-button yomi-button-secondary" onClick={() => setTransitionTarget(undefined)}>{t("reader_stay_here")}</button><button className="yomi-button yomi-button-primary" onClick={() => { if (horizontal && currentPage === pages.length-1 && transitionTarget === nextChapterId) navigatePage(1,true); else if (activeGap && transitionTarget === nextChapterId) void confirmNextGap(); else navigate(`/reader/${transitionTarget}`); }}>{t("continue_reading")}</button></div></section>}

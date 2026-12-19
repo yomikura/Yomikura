@@ -109,9 +109,9 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfer, offline availability and reading year wait states and smart shelves use 90 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves and reader controls use 111 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 38 * 1024 + 6656,
+  readingTranslationPerLanguageBytes: 45 * 1024 + 512,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   largestJavaScriptBytes: 369 * 1024 + checkpointBytes + releaseShellBytes,
