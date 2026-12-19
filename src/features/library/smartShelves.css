@@ -1,0 +1,41 @@
+.smart-room {
+  width:min(800px,94vw); margin:auto; padding:0; max-height:90dvh; overflow:auto;
+  border-radius:22px; border:1px solid var(--line-strong);
+  background:var(--ink-950); color:var(--text); overscroll-behavior:contain;
+  font-size:14px; line-height:1.5; box-shadow:0 22px 80px #0005;
+}
+.smart-room::backdrop {background:#090705a8;backdrop-filter:blur(7px)}
+.smart-room header,.smart-room footer {display:flex;align-items:center;gap:12px;padding:16px 26px;background:var(--ink-900)}
+.smart-room header {justify-content:space-between;border-bottom:1px solid var(--line)}
+.smart-room h2,.smart-room aside strong {color:var(--text-strong);font:570 29px/1.25 var(--font-display);letter-spacing:-.035em}
+.smart-room footer {flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--line)}
+.smart-room footer :is(span,.yomi-text-link) {margin-inline-end:auto}
+.smart-room>p {padding:30px}
+.smart-body {display:grid;grid-template-columns:1.4fr 1fr;gap:24px;padding:24px 26px}
+.smart-body>* {min-width:0}
+.smart-body aside {padding:22px;background:var(--ink-900);border-radius:15px;border:1px solid var(--line);overflow-wrap:anywhere}
+.smart-body aside .prefs-landscape {display:block;width:calc(100% + 44px);height:92px;margin:-22px -22px 20px;border-radius:14px 14px 0 0}
+.smart-body aside strong {font-size:24px}
+.smart-body aside {align-self:start}
+.smart-body .smart-picks button {font-size:13px;color:var(--text)}
+.smart-body .smart-picks button:hover {color:var(--room-accent);background:var(--room-wash)}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.reduce-motion) .smart-picks button {transition:background-color var(--room-feedback),color var(--room-feedback)}
+}
+.smart-body aside p {color:var(--text-muted);font-size:13px;margin:10px 0 18px}
+.smart-body li {border-top:1px solid var(--line);padding:8px 0}
+.smart-picks {display:flex;gap:6px;flex-wrap:wrap;max-height:112px;overflow:auto;padding:4px}
+.smart-picks button {display:flex;align-items:center;gap:6px;background:var(--ink-900);padding:7px 12px;border-radius:9px;overflow-wrap:anywhere}
+.smart-picks button[aria-pressed=true] {color:var(--room-accent);background:var(--room-wash);box-shadow:inset 0 0 0 1px currentColor}
+.smart-picks button svg {width:15px;height:15px}
+.smart-rules {display:grid;align-content:start;gap:14px}
+.smart-pair {display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:14px}
+.smart-room label {display:block;min-width:0}
+.smart-room label:has(input[type=checkbox]) {display:flex;align-items:center;gap:12px;min-height:30px;cursor:pointer}
+.smart-room input.yomi-field {display:block;width:100%;margin-top:5px;font-variant-numeric:tabular-nums}
+.smart-room [role=alert] {color:var(--room-accent)}
+.smart-room :focus-visible {outline:2px solid var(--room-accent);outline-offset:2px}
+@media(max-width:650px){.smart-body{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .smart-room[open]{animation:room-arrive var(--room-reveal) var(--room-ease)}
+}

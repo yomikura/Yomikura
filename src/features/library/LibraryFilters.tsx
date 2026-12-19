@@ -14,6 +14,8 @@ import { LibraryToolbarPanel } from "./LibraryToolbarPanel";
 
 export interface Category { id: string | number; name: string }
 interface LibraryFiltersProps {
+  rules: Shelf[];
+  editRules?: () => void;
   groupViews: Shelf[];
   grouping: Grouping;
   onGroupChange: (value: Grouping) => void;
@@ -102,12 +104,12 @@ export function LibraryFilters(props: LibraryFiltersProps) {
   const custom = props.categories.map(c => ({id:String(c.id),name:c.name,group:"Collections"}));
   const all = {id:"",name:"All books"};
   const views: Shelf[] = [{id:"",name:"All"},...custom.map(c => smart.some(v => v.name===c.name) || c.name==="All" ? {...c,name:c.name+" · Collection"} : c),
-    ...smart,...saved.filter(v=>!v.disabled)];
+    ...props.rules,...smart,...saved.filter(v=>!v.disabled)];
   const shared = {active:String(props.activeCategoryId ?? ""),select:props.onCategorySelect,counts:props.downloadCounts ?? {}};
   return <div ref={toolbarRef} className="yomi-library-tools">
     <CollectionBar {...shared} views={props.grouping === "collections" ? views : [views[0], ...props.groupViews]} />
     <div className="yomi-shelf-controls">
-      <CollectionPicker {...shared} views={[all,...props.groupViews,...smart,...saved,...custom]} manage={props.serverAvailable ? props.onManageCategories : undefined} />
+      <CollectionPicker {...shared} views={[all,...props.rules,...props.groupViews,...smart,...saved,...custom]} manage={props.serverAvailable ? props.onManageCategories : undefined} />
       <small className="shelf-total">{props.count} {props.count === 1 ? "title" : "titles"}</small>
       <div className="shelf-find">{props.search}</div>
       <LibraryRefresh active={props.activeCategoryId} categories={props.categories} filtered={props.filtered} button />
@@ -161,6 +163,7 @@ export function LibraryFilters(props: LibraryFiltersProps) {
         <header className="yomi-toolbar-panel-heading"><strong>Library actions</strong></header>
         <div className="yomi-toolbar-actions">
           <button type="button" onClick={runAction(props.onManageCategories)}><FolderEdit aria-hidden="true" />Manage collections</button>
+          {props.editRules && <button type="button" onClick={runAction(props.editRules)}><SlidersHorizontal aria-hidden="true"/>{t("smart_title")}</button>}
           <button type="button" onClick={runAction(props.onStartSelect)} disabled={!props.hasVisibleBooks}><ListChecks aria-hidden="true" />Select books</button>
           <button type="button" onClick={runAction(props.onPickBook)} disabled={!props.hasVisibleBooks}><Shuffle aria-hidden="true" />Surprise me</button>
           {props.sortMode === "shuffle" && <button type="button" onClick={runAction(props.shuffle)}><Shuffle />Shuffle again</button>}

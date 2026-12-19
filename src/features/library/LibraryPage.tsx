@@ -1,3 +1,4 @@
+import { matchesRule, rulePrefix, useSmartShelves } from "./smartRules";
 import { BatchStatus, Opening, Waiting } from "../../components/ui/Waiting";
 import { useQuickDraft } from "../../app/quickDraft";
 import { bookPolicy } from "../manga/chapterPolicy";
@@ -42,6 +43,7 @@ import { libraryCardReading } from "./libraryCardReading";
 import { filterLibraryMetadata, hasMetadataFilters, metadataFilters, type LibraryMetadataFilters as MetadataFilters } from "./libraryMetadataSearch";
 
 const CategoryDialog = lazy(async () => ({ default: (await import("./CategoryDialog")).CategoryDialog }));
+const SmartShelves = lazy(() => import("./SmartShelves"));
 const FirstShelf = lazy(() => import("./FirstShelf"));
 
 interface BulkCategorySelection {
@@ -64,11 +66,30 @@ export default function LibraryPage() {
 
   const backend = useProgressBackend();
   const shelfKey = JSON.stringify([activeProfileId, backendKey, backend?.libraryId]);
+  const ruleOwner = backend && (backend.isDemo || backend.libraryId) && !experience.incognito ? shelfKey : "";
+  const {rules,raw,update,refresh} = useSmartShelves(ruleOwner);
+  const [editor,setEditor] = useState("");
   const searchScope = JSON.stringify([activeProfileId, backendKey]);
   const [{ searchQuery, searchProfile, activeCategoryId, grouping, shuffleSeed, toolsFor, compact }, setView] = useBookListView({
     searchProfile: searchScope, shuffleSeed: Date.now(), grouping: "collections" as Grouping, compact: false, toolsFor: "", searchQuery: "", activeCategoryId: null as string | number | null });
   if (searchProfile !== searchScope) setView({ searchQuery: "", activeCategoryId: null, searchProfile: searchScope });
   useQuickDraft(searchQuery => setView({ searchQuery }));
+  const activeRule = rules?.find(rule => rule.id === activeCategoryId);
+  useEffect(()=>{
+    if (String(activeCategoryId).startsWith(rulePrefix) && !activeRule && (rules && ruleOwner || experience.incognito)) setView({activeCategoryId:null});
+  },[activeRule,activeCategoryId,ruleOwner,rules,experience.incognito]);
+  const [today,updateDay]=useState(Date.now);
+  useEffect(()=>{
+    if (!activeRule?.idle) return;
+    const check=()=>updateDay(Date.now());
+    check();
+    window.addEventListener("focus",check);
+    const timer=setInterval(check,3600000);
+    return ()=>{window.removeEventListener("focus",check);clearInterval(timer)};
+  },[activeRule]);
+  useEffect(()=>{
+    setEditor("");
+  },[ruleOwner]);
   const [searchParams, setSearchParams] = useSearchParams();
   const metadata = useMemo(() => metadataFilters(searchParams), [searchParams]);
   const detailFilters = Object.values(metadata).filter(value => value.trim()).length;
@@ -237,6 +258,21 @@ export default function LibraryPage() {
   const groups = useMemo(() => groupLibrary(libData?.mangas.nodes ?? [], grouping), [libData, grouping]);
   const matchesSearch = useMemo(() => searchQuery.trim() ? librarySearch(searchQuery, categories) : undefined, [searchQuery, categories]);
 
+  const allBooks = useMemo(() => {
+    if (!libData?.mangas?.nodes) return [];
+
+    const uniqueById = new Map<string | number, NonNullable<typeof libData.mangas.nodes[number]>>();
+    for (const node of libData.mangas.nodes) {
+      if (!node || uniqueById.has(node.id)) continue;
+      // Each demo title has a single chapter. The mock server never receives local edits.
+      const saved = mockMode && demoProgress.data?.find(({ chapter }) =>
+        chapter.mangaId === node.id && chapter.mangaTitle === node.title);
+      uniqueById.set(node.id, saved ? { ...node, unreadCount: saved.patch.isRead ? 0 : 1 } : node);
+    }
+
+    return Array.from(uniqueById.values());
+  },[libData,mockMode,demoProgress.data]);
+
   // Extract and filter mangas
   const mangas: LibraryManga[] = useMemo(() => {
     if (bookmarksUnavailable || (isOfflineMode && filterChoices.completed !== "any")) return [];
@@ -259,22 +295,15 @@ export default function LibraryPage() {
           bookmarked: book.bookmarked, completed: false }, filterChoices));
     }
 
-    if (!libData?.mangas?.nodes) return [];
+    let filtered = filterLibraryMetadata(allBooks, metadata);
 
-    const uniqueById = new Map<string | number, NonNullable<typeof libData.mangas.nodes[number]>>();
-    for (const node of libData.mangas.nodes) {
-      if (!node || uniqueById.has(node.id)) continue;
-      // Each demo title has a single chapter. The mock server never receives local edits.
-      const saved = mockMode && demoProgress.data?.find(({ chapter }) =>
-        chapter.mangaId === node.id && chapter.mangaTitle === node.title);
-      uniqueById.set(node.id, saved ? { ...node, unreadCount: saved.patch.isRead ? 0 : 1 } : node);
-    }
-
-    let filtered = filterLibraryMetadata(Array.from(uniqueById.values()), metadata);
 
     // Apply front-end category filtering
     if (activeCategoryId !== null && activeCategoryId !== undefined) {
-      if (isGroup(activeCategoryId)) {
+      if (String(activeCategoryId).startsWith(rulePrefix)) {
+        if (!activeRule) return [];
+        filtered=filtered.filter(book => matchesRule(book,activeRule,localDownloadCounts.get(String(book.id))??0,today));
+      } else if (isGroup(activeCategoryId)) {
         const group = groups.buckets.get(String(activeCategoryId));
         filtered = filtered.filter(book => group?.members.has(book.id));
       } else if (activeCategoryId === "smart:reading") {
@@ -317,7 +346,7 @@ export default function LibraryPage() {
       fetchedAt: parseHistoryTimestamp(m.latestFetchedChapter?.fetchedAt),
       addedAt: parseHistoryTimestamp(m.inLibraryAt),
     }));
-  }, [libData, groups, matchesSearch, bookmarksUnavailable, isOfflineMode, downloadedFallback, cachedChapters, activeCategoryId, localDownloadCounts, mockMode, demoProgress.data, bookmarkedIds, metadata, metadataActive, JSON.stringify(filterChoices)]);
+  }, [allBooks, activeRule, today, groups, matchesSearch, bookmarksUnavailable, isOfflineMode, downloadedFallback, cachedChapters, activeCategoryId, localDownloadCounts, mockMode, demoProgress.data, bookmarkedIds, metadata, metadataActive, JSON.stringify(filterChoices)]);
 
   const gridReading = !experience.incognito && libraryViewMode === "grid" && !isSelectMode;
   const { data: readingHistory } = useQuery({
@@ -335,7 +364,7 @@ export default function LibraryPage() {
 
   const visibleIds = useMemo(() => displayMangas.map(({ id }) => id), [displayMangas]);
   const { selected: selectedMangaIds, visible: visibleSelection, allVisible, toggle, toggleVisible, remove, clear } = useRangeSelection(visibleIds,
-    JSON.stringify([shelfKey, searchQuery, activeCategoryId, filterChoices, metadata, sortMode, sortDescending, shuffleSeed]));
+    JSON.stringify([shelfKey, searchQuery, activeCategoryId, activeRule, filterChoices, metadata, sortMode, sortDescending, shuffleSeed]));
 
   // A range must never carry over to another profile with overlapping book IDs.
   const [selectionOwner, setSelectionOwner] = useState(shelfKey);
@@ -461,7 +490,7 @@ export default function LibraryPage() {
   const shelves = useRef(new Map<string,number>());
   const list = useRef<HTMLDivElement>(null);
   const pendingShelf = useRef(false);
-  const shelfPosition = JSON.stringify([shelfKey, grouping, activeCategoryId, searchQuery, metadata, filterChoices,
+  const shelfPosition = JSON.stringify([shelfKey, grouping, activeCategoryId, activeRule, searchQuery, metadata, filterChoices,
     sortMode, sortDescending, libraryViewMode, experience.incognito]);
   const selectShelf = (id: string | number | null) => {
     if (String(id ?? "") !== String(activeCategoryId ?? "")) {
@@ -576,6 +605,8 @@ export default function LibraryPage() {
         filtered={!!searchQuery.trim() || metadataActive || activeFilterCount > 0}
         serverAvailable={!isOfflineMode}
         downloadCounts={{ ...downloadCounts, ...groups.counts }}
+        rules={downloadedFallback ? [] : (rules??[]).map(({id,name})=>({id,name,group:t("smart_title")}))}
+        editRules={ruleOwner && !downloadedFallback ? ()=>setEditor(ruleOwner) : undefined}
         groupViews={groups.views}
         grouping={grouping}
         onGroupChange={grouping => setView({ grouping, activeCategoryId: null })}
@@ -641,7 +672,10 @@ export default function LibraryPage() {
             </button>
           </div>
         )}
-        {needsBookmarks && isOfflineMode ? (
+        {String(activeCategoryId).startsWith(rulePrefix) && raw===undefined && ruleOwner ? <Waiting message="wait_library" shape="shelf"/> :
+          String(activeCategoryId).startsWith(rulePrefix) && (!activeRule || downloadedFallback) ?
+          <button className="yomi-button yomi-button-secondary" onClick={clearLibraryFilters}>{t("clear_filters")}</button>
+        : needsBookmarks && isOfflineMode ? (
           <div className="yomi-route-empty">
             <h2>Connect to check bookmarks</h2>
             <button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, bookmarked: "any" })}>Clear bookmark filter</button>
@@ -699,6 +733,12 @@ export default function LibraryPage() {
       )}
 
       {/* Categories management dialog */}
+      {editor && editor === ruleOwner && backend && (raw===undefined ? <Opening close={()=>setEditor("")}/> : <Suspense fallback={<Opening close={()=>setEditor("")}/>}>
+        <SmartShelves key={editor} owner={editor} raw={raw} update={update} refresh={refresh} active={activeCategoryId}
+          current={()=>isSelectedLibrary(backend) && !useSettingsStore.getState().experience.incognito &&
+            activeProfileId===useSettingsStore.getState().activeProfileId}
+          books={allBooks} copies={localDownloadCounts} close={()=>setEditor("")} select={selectShelf}/>
+      </Suspense>)}
       {isCategoryDialogOpen && <Suspense fallback={<Opening close={()=>setIsCategoryDialogOpen(false)}/>}><CategoryDialog
         isOpen
         onClose={() => setIsCategoryDialogOpen(false)}

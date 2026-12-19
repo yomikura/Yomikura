@@ -137,6 +137,17 @@ export function CollectionPicker({views, active, counts, select, manage}: Props 
   useLayoutEffect(() => {
     if (open) modal.ref.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:"nearest"});
   }, [open, active, modal.ref]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const guard = input.current?.closest(".yomi-privacy-content");
+    if (!guard) return;
+    const observer = new MutationObserver(() => {
+      if (!guard.hasAttribute("inert") && !guard.hasAttribute("aria-hidden") &&
+          document.hasFocus() && document.activeElement === document.body) input.current?.focus();
+    });
+    observer.observe(guard,{attributes:true,attributeFilter:["inert","aria-hidden"]});
+    return () => observer.disconnect();
+  },[open]);
   const results = views.filter(v => v.name.toLowerCase().includes(query.trim().toLowerCase()));
   const current = views.find(v => v.id === active);
   return <>
@@ -174,6 +185,6 @@ export function CollectionPicker({views, active, counts, select, manage}: Props 
         </div>
         {manage && <button className="shelf-create" onClick={() => { close(); manage(); }}><Plus />New collection</button>}
       </div>
-    </div>,document.body)}
+    </div>,document.querySelector(".yomi-privacy-content") ?? document.body)}
   </>;
 }
