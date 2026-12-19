@@ -1,3 +1,5 @@
+import {signal as alertSignal} from "../notifications/signal";
+import {progressBackend} from "../api/suwayomi/backendIdentity";
 import { useDesktopAuthRevision } from "../api/suwayomi/desktopAuth";
 import { backupOwner } from "../api/suwayomi/backupOwner";
 import { useEffect, useRef } from "react";
@@ -61,7 +63,10 @@ export function useScheduledBackup() {
       if (!isCurrent()) return;
       const pending = navigator.locks?.request(`yomikura-scheduled-backup:${server}`, perform) ?? perform();
       const job = Promise.resolve(pending).catch((error) => {
-        if (isCurrent()) setScheduledBackupResult("error", backupErrorMessage(error));
+        if (isCurrent()) {
+          setScheduledBackupResult("error", backupErrorMessage(error));
+          if(libraryId && rememberedLibrary(server)?.marker===libraryId)alertSignal("backup",progressBackend(server));
+        }
       });
       running.current.set(server, job);
       try { await job; }

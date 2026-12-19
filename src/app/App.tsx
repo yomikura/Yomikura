@@ -31,6 +31,7 @@ const BrowserSetupPage = lazy(() => import("../features/setup/BrowserSetupPage")
 const DesktopLaunch = lazy(() => import("./DesktopLaunch"));
 const BrowserExternalOpen = lazy(() => import("./BrowserExternalOpen"));
 const SharedTitlePage = lazy(() => import("./SharedTitlePage"));
+const NotificationMonitor = lazy(() => import("../notifications/NotificationMonitor"));
 const AmbientUnreadUpdates = lazy(() => import("../features/updates/AmbientUnreadUpdates"));
 const BookShortcutPage = lazy(() => import("../features/manga/BookShortcutPage"));
 
@@ -97,6 +98,7 @@ function App() {
       <NavigationScroll />
       <PrivacyGuard><FeedbackProvider><BookNavigation>
       <Suspense fallback={null}><AmbientUnreadUpdates /></Suspense>
+      <Suspense fallback={null}><NotificationMonitor /></Suspense>
       <Suspense fallback={null}>{isTauri() ? <DesktopLaunch /> : <BrowserExternalOpen />}</Suspense>
       {storageWaiting && <aside className="yomi-content-surface fixed inset-x-4 bottom-24 z-50 mx-auto max-w-lg p-4 text-sm" role="status" aria-label="Saved data update">
         <strong>Saved data update is waiting</strong>

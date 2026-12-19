@@ -450,3 +450,15 @@ test("changing profiles during server validation invalidates the review even at 
   expect(state.restores).toBe(0);
   expect(state.exports).toBe(0);
 });
+
+test("a failed device backup raises one discreet notification without exposing the error",async({context,page,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await connectFixture(context,{failStorage:true});
+  await page.addInitScript(()=>localStorage.setItem("yomikura-system-notifications-v1",JSON.stringify({enabled:true,background:false})));
+  await page.goto("/settings/backup");
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await chooseOption(page.getByLabel("Device backup schedule"),"12");
+  await expect(page.getByText(/Device backup failed\./)).toBeVisible();
+  await expect.poll(()=>page.evaluate(async()=>(await (await navigator.serviceWorker.ready).getNotifications())
+    .map(n=>[n.tag,n.body]))).toEqual([["yomikura.backup","Open Yomikura to review activity."]]);
+});

@@ -54,6 +54,13 @@ async function openSharedTitle(request) {
 self.addEventListener("message", (event) => {
   if (event.origin !== self.location.origin) return;
   const { type, token } = event.data ?? {};
+  if (type === "yomikura-away" && event.ports[0]) {
+    // A first visit may not yet be controlled. Ignore other apps on this origin.
+    event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(windows =>
+      event.ports[0].postMessage(!windows.some(w => w.url.startsWith(self.registration.scope) &&
+        w.focused && w.visibilityState === "visible"))));
+    return;
+  }
   if (type !== "take-shared-title" || typeof token !== "string" || !event.ports[0] || !event.source?.url) return;
   const sender = new URL(event.source.url);
   if (sender.origin !== self.location.origin || sender.pathname !== SHARE_PATH) return;
@@ -100,4 +107,24 @@ self.addEventListener("fetch", (event) => {
   }
   if (!PRECACHE_ASSETS.includes(url.pathname)) return;
   event.respondWith((async () => (await (await caches.open(CACHE_NAME)).match(url.pathname)) || fetch(request))());
+});
+
+// Fixed destinations only. Never use a notification's supplied URL or navigate
+// away from an open chapter or an unfinished edit.
+self.addEventListener("notificationclick", event => {
+  const slot = event.notification.data?.slot;
+  const routes = new Map([
+    ["chapters","updates"], ["library","updates"], ["device","downloads"],
+    ["server","downloads#server"], ["sync","library"], ["backup","settings/backup"],
+    ["test","settings/library#system-notifications"],
+  ]);
+  if (!routes.has(slot) || event.notification.tag !== "yomikura." + slot) return;
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL(routes.get(slot),self.registration.scope);
+    const clients = await self.clients.matchAll({type:"window"});
+    const match = clients.find(client => client.url === url.href);
+    if (match) return match.focus();
+    return self.clients.openWindow(url.href);
+  })());
 });

@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../notifications/signal";
 import { create } from "zustand";
 import {
   CancelledDownloadError, sweepCancelled, retainCancelled, keepsCancelled, cachedPageUrls, cleanupUnreferencedCachedPages, clearBackendCache, deleteCachedChapter, deleteDownloadJob,
@@ -263,7 +264,10 @@ export function createDownloadStore() {
           downloadCheckpoint: manifest ? { manifest, pages: verified } : undefined,
         }, signal, token, original ?? undefined);
         if (previous) await cleanupUnreferencedCachedPages(cachedPageUrls(previous)).catch(() => undefined);
-        if (!entry.reason) remove(entry);
+        if (!entry.reason) {
+          remove(entry);
+          alertSignal("downloadDone",backend,chapterId);
+        }
         await get().loadCachedChapters();
       } catch (error) {
         if (error instanceof DownloadJobChangedError && !entry.reason) remove(entry);
@@ -306,6 +310,7 @@ export function createDownloadStore() {
         if ((reason === "cancel" || reason === "retain") && entry.reason === "hold") return entry.stopping.then(() => entries.get(entry.key) === entry ? stop(entry,reason) : undefined);
         return entry.stopping;
       }
+      if (reason!=="retry") alertSignal("closeDevice",entry.backend);
       entry.reason = reason; entry.controller.abort(); const index = queue.indexOf(entry); if (index >= 0) queue.splice(index, 1); publish();
       const stopping = (async () => {
         // Commit the hold before waiting on a stalled network or Cache.put.
@@ -435,7 +440,10 @@ export function createDownloadStore() {
         const backend = targetFor(provided);
         if (isTauri() || backend.isDemo) return enqueueDeviceCopy(id, title, backend, undefined, undefined, false, undefined, undefined, automatic);
         if (!Number.isSafeInteger(id) || id < 0) throw new Error("Choose a valid chapter to download.");
-        await createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, "live").EnqueueChapterDownload({ input: { id } });
+        try {
+          await createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, "live").EnqueueChapterDownload({ input: { id } });
+          alertSignal("watchServer",backend,id);
+        } catch(error) { alertSignal("downloadError",backend,id,true); throw error; }
       },
       saveChapterToDevice: (id, title, backend, expected, automatic) => enqueueDeviceCopy(id,title,backend,undefined,undefined,false,undefined,expected,automatic),
       repairChapter: (id, title, backend) => enqueueDeviceCopy(id, title, backend, undefined, undefined, true),

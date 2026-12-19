@@ -17,6 +17,7 @@ export default function ActivityPanel({close}: {close: () => void}) {
   const online = useSettingsStore(s => s.mockMode || s.connectionStatus === "connected");
   const privateMode = useSettingsStore(s => s.experience.incognito || s.experience.privacyCurtain);
   const jobs = Object.entries(useDownloadStore(s => s.activeDownloads));
+  const backup = useSettingsStore(s=>s.scheduledBackupStatus);
   const dialog = useRef<HTMLDialogElement>(null);
   const enabled = !!backend && online && (!!backend.libraryId || backend.isDemo);
   const client = (signal: AbortSignal) => createGraphqlClient(backend!.serverBaseUrl+"/api/graphql",
@@ -72,7 +73,11 @@ export default function ActivityPanel({close}: {close: () => void}) {
             </div>;
           })}
       </section>}
-      <footer><Link to="/updates" className="yomi-button yomi-button-secondary" onClick={close}>{t("updates")}</Link>
+      {!backend?.isDemo && !privateMode && (backup==="running" || backup==="error") &&
+        <section><Link className="yomi-text-link" to="/settings/backup" onClick={close}>
+          {backup==="running"?"Backup in progress":"Review backup failure"}
+        </Link></section>}
+      <footer><Link className="yomi-text-link" style={{marginInlineEnd:"auto"}} to="/settings/library#system-notifications" onClick={close}>Notifications</Link><Link to="/updates" className="yomi-button yomi-button-secondary" onClick={close}>{t("updates")}</Link>
         <Link to={queue.length && !jobs.length ? "/downloads#server" : "/downloads"} className="yomi-button yomi-button-primary" onClick={close}>{t("downloads")}</Link></footer>
     </div>
   </dialog>;

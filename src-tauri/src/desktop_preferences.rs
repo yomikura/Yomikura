@@ -194,6 +194,7 @@ pub fn lock_when_away(window: &tauri::Window) {
     if state.preferences.lock().unwrap().require_unlock {
         state.locked.store(true, Ordering::Release);
         crate::unread_updates::update_badge(window.app_handle(), 0);
+        crate::system_notifications::clear(None);
         use tauri::Emitter;
         let _ = window.emit("yomikura-window-locked", ());
     }

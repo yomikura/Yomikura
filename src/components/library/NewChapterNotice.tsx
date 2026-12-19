@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../../notifications/signal";
 import {useUpdateScope} from "../../features/updates/updateScope";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -21,7 +22,7 @@ function subscribeToNotices(listener: () => void) {
   return () => { window.removeEventListener("storage", listener); window.removeEventListener(CHAPTER_NOTICE_CHANGED, listener); };
 }
 
-export default function NewChapterNotice({ backend, completed }: { backend: ProgressBackend; completed?: number }) {
+export default function NewChapterNotice({ backend, completed, silent }: { silent?:boolean; backend: ProgressBackend; completed?: number }) {
   const preferences = useSettingsStore((state) => state.experience.chapterNotices);
   const scope=useUpdateScope(backend);
   const ready=useSettingsStore(state=>state.connectionStatus==="connected" && !state.experience.incognito && !state.experience.privacyCurtain);
@@ -62,7 +63,12 @@ export default function NewChapterNotice({ backend, completed }: { backend: Prog
     retry: false,
   });
 
-  if (!allowed || quiet || !pending || completed!==checked || pending === dismissed || !result.isFetchedAfterMount || result.isFetching || result.isError || !result.data?.found) return null;
+  const eligible = allowed && !quiet && !!pending && completed===checked && pending!==dismissed &&
+    result.isFetchedAfterMount && !result.isFetching && !result.isError && !!result.data?.found;
+  useEffect(()=>{
+    if(eligible && scope.current()) alertSignal("chapters",backend,pending);
+  },[eligible,pending,backend]);
+  if (silent || !eligible) return null;
   const dismiss = () => {
     if (!scope.current()) return;
     setDismissed(pending);

@@ -1,0 +1,197 @@
+import {test,expect,type Page} from "@playwright/test";
+
+const key="yomikura-system-notifications-v1";
+async function open(page:Page){
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem("yomikura-settings"))localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+      mockMode:true,activeProfileId:"default",connectionStatus:"connected",serverBaseUrl:"http://127.0.0.1:4567",themeMode:"dark",
+      experience:{incognito:false,privacyCurtain:false,chapterNotices:{enabled:false,quietFrom:"",quietUntil:""}}
+    }}));
+  });
+  await page.route("**/api/graphql",route=>route.abort());
+  await page.goto("/settings/library#system-notifications");
+  await expect(page.getByRole("heading",{name:"System notifications"})).toBeVisible({timeout:12000});
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+}
+async function alerts(page:Page){
+  return page.evaluate(async()=> (await (await navigator.serviceWorker.ready).getNotifications())
+    .map(n=>({title:n.title,tag:n.tag,body:n.body,slot:n.data.slot,icon:n.icon})));
+}
+
+test("system notifications are opt-in and revoking the app toggle removes the test alert",async({page,context,baseURL},info)=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();
+  const enable=page.getByRole("button",{name:"Enable notifications"});
+  await enable.click();
+  await expect(page.getByRole("checkbox",{name:"Only when away"})).toBeChecked();
+  await expect(page.getByRole("checkbox",{name:"Hide activity details"})).toBeChecked();
+  await page.getByRole("button",{name:"Send test"}).click();
+  await expect(page.getByText(/Sent to the system/)).toBeVisible();
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({title:"Yomikura",tag:"yomikura.test",slot:"test",icon:expect.stringContaining("yomikura-logo.png")})]);
+  await page.screenshot({path:info.outputPath("notifications.png")});
+  await page.getByRole("button",{name:"Turn off",exact:true}).click();
+  await expect.poll(()=>alerts(page)).toEqual([]);
+});
+
+test("blocked permission never prompts during startup",async({page,context})=>{
+  await context.grantPermissions([]);
+  await open(page);
+  await expect(page.getByRole("button",{name:"Enable notifications"})).toBeDisabled();
+  await expect(page.getByText("Blocked by the system")).toBeVisible();
+});
+
+test("background-only alerts respect other focused windows and shared Incognito",async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  await page.getByRole("button",{name:"Enable notifications"}).click();
+  await page.getByRole("checkbox",{name:"Download progress"}).check();
+  await page.getByRole("checkbox",{name:"Hide activity details"}).uncheck();
+  const cdp=await context.newCDPSession(page);
+  await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:false});
+  const peer=await context.newPage();
+  await peer.goto(baseURL+"/library");
+  await peer.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("yomikura:notification-signal",{detail:{kind:"backup",backend:{key:JSON.stringify(["demo","http://127.0.0.1:4567"])}}})));
+  await page.waitForTimeout(300);
+  expect(await alerts(page)).toHaveLength(0);
+  await peer.goto("about:blank");
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("yomikura:notification-signal",{detail:{kind:"backup",backend:{key:JSON.stringify(["demo","http://127.0.0.1:4567"])}}})));
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({slot:"backup"})]);
+  await page.evaluate(()=>{
+    const state=JSON.parse(localStorage.getItem("yomikura-settings")!);
+    state.state.experience.incognito=true;
+    localStorage.setItem("yomikura-settings",JSON.stringify(state));
+    window.dispatchEvent(new StorageEvent("storage",{key:"yomikura-settings"}));
+  });
+  await expect.poll(()=>alerts(page)).toEqual([]);
+});
+
+test("a pending permission reply cannot re-enable notifications after another window disables them",async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  await page.evaluate(()=>{
+    Notification.requestPermission=()=>new Promise(resolve=>{
+      window.addEventListener("finish-prompt",()=>resolve("granted"),{once:true});
+    });
+  });
+  const enable=page.getByRole("button",{name:"Enable notifications"});
+  await enable.click();
+  await expect(enable).toBeDisabled();
+  await page.evaluate(k=>{
+    localStorage.setItem(k,JSON.stringify({enabled:false}));
+    window.dispatchEvent(new StorageEvent("storage",{key:k}));
+    window.dispatchEvent(new Event("finish-prompt"));
+  },key);
+  await expect(enable).toBeEnabled();
+  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).enabled,key)).toBe(false);
+});
+
+for (const away of [false,true]) test("a real browser save replaces partial progress with a single verified result, away="+away,async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  await page.getByRole("button",{name:"Enable notifications"}).click();
+  await page.getByRole("checkbox",{name:"Download progress"}).check();
+  if(!away)await page.getByRole("checkbox",{name:"Only when away"}).uncheck();
+  await page.getByRole("checkbox",{name:"Hide activity details"}).uncheck();
+  await page.addInitScript(()=>{
+    const original=window.fetch.bind(window);
+    const held=new Promise<void>(resolve=>window.addEventListener("release-download",()=>resolve(),{once:true}));
+    window.fetch=async(input,init)=>{
+      const url=input instanceof Request ? input.url : String(input);
+      if(url.endsWith("/demo/paper-garden-page.webp"))await held;
+      return original(input,init);
+    };
+  });
+  await page.goto("/manga/10001");
+  await page.getByRole("button",{name:"Save Chapter 1: The Journey Begins for offline reading"}).click();
+  try{
+    await expect(page.getByRole("button",{name:/^Cancel download of Chapter 1/})).toHaveAccessibleDescription("1 / 2");
+    if(away){
+      expect(await alerts(page)).toEqual([]);
+      const cdp=await context.newCDPSession(page);
+      await cdp.send("Emulation.setFocusEmulationEnabled",{enabled:false});
+      const other=await context.newPage();
+      await other.bringToFront();
+      await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(false);
+    }else{
+      await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Saving on this device · 50%"})]);
+    }
+  }finally{
+    await page.evaluate(()=>window.dispatchEvent(new Event("release-download")));
+  }
+  await expect(page.getByRole("button",{name:"Saved in this browser",exact:true})).toBeVisible();
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Download saved on this device."})]);
+});
+
+test("an older window cannot clear the current profile's alert on unrelated writes",async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  await page.getByRole("button",{name:"Enable notifications"}).click();
+  const newer=await context.newPage();
+  await newer.goto("/settings/library#system-notifications");
+  await newer.evaluate(()=>{
+    const stored=JSON.parse(localStorage.getItem("yomikura-settings")!);
+    stored.state.activeProfileId="next";
+    stored.state.profiles=[{name:"Next",url:stored.state.serverBaseUrl,id:"next"}];
+    localStorage.setItem("yomikura-settings",JSON.stringify(stored));
+  });
+  await newer.reload();
+  await newer.getByRole("button",{name:"Send test"}).click();
+  await expect(newer.getByText(/Sent to the system/)).toBeVisible();
+  await newer.evaluate(()=>localStorage.setItem("unrelated","new"));
+  await page.waitForTimeout(400);
+  await expect.poll(()=>alerts(newer)).toEqual([expect.objectContaining({slot:"test"})]);
+});
+
+test("worker notification clicks accept fixed destinations and ignore supplied URLs",async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  const result=await context.serviceWorkers()[0].evaluate(async()=>{
+    // Emulate the browser activation boundary. Do not open live windows in a test.
+    const worker=globalThis as unknown as {
+      clients:{matchAll:()=>Promise<unknown[]>;openWindow:(url:string)=>Promise<void>};
+      registration:{scope:string};
+    };
+    const log:string[]=[];
+    const scope=worker.registration.scope;
+    const clients=worker.clients;
+    const oldOpen=clients.openWindow,oldMatch=clients.matchAll;
+    try{
+      clients.openWindow=async url=>{log.push(url)};
+      clients.matchAll=async()=>[{url:scope+"updates",focus:()=>log.push("focus")}];
+      for(const slot of ["library","chapters","server","device","sync","backup","test","../private","invalid-tag"]){
+        const event=new Event("notificationclick");
+        let finished:Promise<unknown>|undefined;
+        Object.assign(event,{
+          notification:{tag:slot==="invalid-tag"?"yomikura.library":"yomikura."+slot,
+            data:{slot:slot==="invalid-tag"?"server":slot,url:"https://example.org/"},close:()=>{}},
+          waitUntil:(p:Promise<unknown>)=>{finished=p},
+        });
+        dispatchEvent(event);
+        await finished;
+      }
+      return log;
+    }finally{clients.openWindow=oldOpen;clients.matchAll=oldMatch}
+  });
+  expect(result).toEqual(["focus","focus",...["downloads#server","downloads","library","settings/backup","settings/library#system-notifications"].map(s=>baseURL+"/"+s)]);
+});
+
+test("device quiet hours block even a test alert and a disabled category stays silent",async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  await page.getByRole("button",{name:"Enable notifications"}).click();
+  await page.getByRole("checkbox",{name:"Only when away"}).uncheck();
+  await page.getByRole("checkbox",{name:"Backup failures"}).uncheck();
+  const emit=(kind:string)=>page.evaluate(kind=>window.dispatchEvent(new CustomEvent("yomikura:notification-signal",
+    {detail:{kind,backend:{key:JSON.stringify(["demo","http://127.0.0.1:4567"])}}})),kind);
+  await emit("backup");
+  await emit("sync");
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({slot:"sync"})]);
+  const hr=await page.evaluate(()=>new Date().getHours());
+  await page.getByLabel("Quiet hours start").fill(String((hr+23)%24).padStart(2,"0")+":00");
+  await page.getByLabel("Quiet hours end").fill(String((hr+2)%24).padStart(2,"0")+":00");
+  await page.getByRole("button",{name:"Send test"}).click();
+  await expect(page.getByText(/Could not send/)).toBeVisible();
+  await expect.poll(()=>alerts(page)).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../../notifications/signal";
 import { useChapterGroups } from "../manga/useChapterGroups";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -86,12 +87,16 @@ export default function DownloadPresets({backend,profile,title,mangaId,sourceId,
           mangaId,name:chapter.name,chapterNumber:chapter.chapterNumber,sourceOrder:chapter.sourceOrder,
           scanlator:chapter.scanlator,unread:preset!=="all",sourceId,
         });
-        else await api.EnqueueChapterDownload({input:{id}});
+        else {
+          await api.EnqueueChapterDownload({input:{id}});
+          alertSignal("watchServer",backend,id);
+        }
         sent++;
         if(current() && !abort.signal.aborted)offered();
       }
       setReport((abort.signal.aborted || !current() ? "Stopped. " : "")+sent+" requested · "+skipped+" skipped. Check Downloads for progress.");
     } catch {
+      if(!device && !abort.signal.aborted && current())alertSignal("downloadError",backend,undefined,true);
       setReport("Stopped after "+sent+" requests. Check Downloads before retrying "+(selected[sent+skipped]?.name??"this selection")+".");
     } finally {
       setBusy(false);

@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../notifications/signal";
 import { isMetadataSnapshot } from "../api/suwayomi/libraryMetadata";
 import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,7 +57,9 @@ export function useLibraryUpdate() {
       if (!result.updateLibrary?.updateStatus?.jobsInfo) throw new Error("The library did not confirm the update request.");
       return result;
     },
+    onError: (_error,{backend}) => { if(isSelectedLibrary(backend))alertSignal("libraryError",backend); },
     onSuccess: (result, { backend }) => {
+      if(result && isSelectedLibrary(backend))alertSignal("watchLibrary",backend);
       void queryClient.invalidateQueries({ queryKey: ["library-update-status", backend.key] });
       void queryClient.invalidateQueries({ queryKey: ["library-update-results", backend.key] });
       if (result && !result.updateLibrary?.updateStatus.jobsInfo.isRunning) {
@@ -71,6 +74,7 @@ export function useLibraryUpdate() {
     const id = crypto.randomUUID(), result = await createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live").StopLibraryUpdate({ input: { clientMutationId: id } }, undefined, AbortSignal.timeout(15000));
     if (result.updateStop?.clientMutationId !== id) throw new Error("The library did not confirm the stop request.");
   }, onSuccess: (_result, backend) => {
+    alertSignal("closeLibrary",backend);
     void queryClient.invalidateQueries({ queryKey: ["library-update-status", backend.key] });
     void queryClient.invalidateQueries({ queryKey: ["library-update-results", backend.key] });
   } });

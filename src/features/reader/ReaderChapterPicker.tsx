@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../../notifications/signal";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { subscribeDesktopAuth } from "../../api/suwayomi/desktopAuth";
 import { LIBRARY_SESSION_EVENT } from "../../api/suwayomi/librarySession";
@@ -67,14 +68,17 @@ export default function ReaderChapterPicker({ download, bookmarks, chapters, act
       } else if (!item.isDownloaded) {
         const {downloadStatus} = await sdk.GetDownloadStatus();
         signal.throwIfAborted();
-        if (!downloadStatus.queue.some(job => job.chapter.id === item.id))
+        if (!downloadStatus.queue.some(job => job.chapter.id === item.id)) {
           await sdk.EnqueueChapterDownload({input:{id:item.id}});
+        }
+        alertSignal("watchServer",backend,item.id);
       }
       signal.throwIfAborted();
       if (!isSelectedLibrary(backend) || profile !== useSettingsStore.getState().activeProfileId) return;
       setRequested(ids => [...ids, item.id]);
       setMessage(item.name + " · Check Downloads for progress.");
     } catch {
+      if (!controller.signal.aborted) alertSignal("downloadError",backend,undefined,!device);
       if (!controller.signal.aborted) setMessage("Download unconfirmed. Check Downloads before retrying.");
     } finally {
       request.current = undefined;

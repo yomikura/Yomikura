@@ -32,6 +32,7 @@ mod staged_copy;
 mod startup_diagnostics;
 mod tracker_callback;
 mod unread_updates;
+mod system_notifications;
 mod update_offer;
 mod window_layout;
 
@@ -1387,6 +1388,9 @@ pub fn run() {
             desktop_launch::read_opened_backup,
             desktop_launch::discard_opened_backup,
             unread_updates::set_unread_updates,
+            system_notifications::notification_permission,
+            system_notifications::show_system_notification,
+            system_notifications::clear_system_notifications,
             update_offer::check_stable_desktop_update,
             desktop_launch::save_book_shortcut,
             desktop_preferences::get_desktop_preferences,
@@ -1549,6 +1553,7 @@ pub fn run() {
 
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
+            system_notifications::clear(None);
             let state: State<'_, BackendState> = app_handle.state();
             state.backend.lock().unwrap().close();
             clear_backend_pid(app_handle);

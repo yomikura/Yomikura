@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../notifications/signal";
 import { SettingsActivitySlot } from "../components/settings/SettingsActivity";
 import { ProfileSwitcher } from "../components/layout/ProfileSwitcher";
 import { useProgressBackend } from "../hooks/useProgressSynchronization";
@@ -283,6 +284,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     },
     onError: (err,{owner}) => {
       if (backupOwner()!==owner) return;
+      if(storageOwner)alertSignal("backup",storageOwner);
       setBackupMessage({
         kind: "error",
         text: backupErrorMessage(err, "Failed to create a backup."),

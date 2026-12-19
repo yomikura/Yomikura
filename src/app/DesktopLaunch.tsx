@@ -5,15 +5,20 @@ import { validBookShortcutToken } from "../features/manga/bookShortcuts";
 import { openStoreInvitation, useExternalOpen } from "./externalOpen";
 import { stageSharedSearchDraft } from "./sharedSearchDraft";
 
-type DesktopDestination = string | { book: string } | { store: string } | { search: string | null } | { backup: { name: string; id: number } };
+import { quickOwner } from "./quickDraft";
+import { useFeedback } from "../components/ui/FeedbackProvider";
+
+type DesktopDestination = string | { notification: string } | { book: string } | { store: string } | { search: string | null } | { backup: { name: string; id: number } };
 
 const destinations = new Map([
+  ["serverqueue", "/downloads#server"], ["backupsettings", "/settings/backup"], ["noticesettings", "/settings/library#system-notifications"],
   ["library", "/library"], ["updates", "/updates"], ["history", "/history"],
   ["discover", "/browse/sources"], ["extensions", "/extensions"], ["downloads", "/downloads"],
 ]);
 
 export default function DesktopLaunch() {
   const navigate = useNavigate();
+  const { confirm, notify } = useFeedback();
   const { pathname, hash } = useLocation();
   const ready = useSettingsStore((state) => state.hasHydrated);
   const route = useRef({ navigate, pathname, hash });
@@ -34,7 +39,25 @@ export default function DesktopLaunch() {
           if (!mounted || !destination) return;
           let path;
           if (typeof destination === "string") path = destinations.get(destination);
-          else if ("search" in destination) {
+          else if ("notification" in destination) {
+            const target = destinations.get(destination.notification);
+            const owner = quickOwner();
+            const paused = () => {
+              const {incognito,privacyCurtain} = useSettingsStore.getState().experience;
+              return !owner || owner !== quickOwner() || incognito || privacyCurtain || !mounted;
+            };
+            if (!target || paused()) return;
+            if (document.querySelector("dialog[open],[data-yomi-confirm],[data-yomi-text-request]")) {
+              notify("Finish this dialog before opening activity.");
+              return;
+            }
+            if (/^\/(reader|settings|manga|read)(\/|$)/.test(route.current.pathname) ||
+                document.querySelector('[aria-modal="true"],input:focus,textarea:focus,[contenteditable]:focus')) {
+              if (!await confirm({title:"Open this notification?", detail:"Leaving this screen may discard unfinished edits.", confirmLabel:"Open",cancelLabel:"Stay here"})) return;
+            }
+            if (!paused()) route.current.navigate(target);
+            return;
+          } else if ("search" in destination) {
             stageSharedSearchDraft(destination.search);
             route.current.navigate("/browse/search");
             return;
@@ -57,7 +80,7 @@ export default function DesktopLaunch() {
       else unsubscribe();
     })().catch(console.error);
     return () => { mounted = false; unsubscribe?.(); };
-  }, [ready]);
+  }, [ready,confirm,notify]);
 
   return null;
 }

@@ -1,3 +1,4 @@
+import {signal as alertSignal} from "../../notifications/signal";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { setDevicePin } from "../../api/suwayomi/offlineCache";
 import { LibraryCover } from "../../components/library/LibraryCover";
@@ -62,9 +63,9 @@ export default function DownloadsPage() {
   const downloaderState = data?.downloadStatus?.state || "STOPPED";
   const queue = data?.downloadStatus.queue ?? [];
   const desktop = isTauri();
-  const {hash} = useLocation();
-  const [tab, select] = useState(() => !isTauri() && hash === "#server" ? 1 : 0);
-  useEffect(() => { if (!isTauri() && hash === "#server") select(1); }, [hash]);
+  const {hash,key:routeKey} = useLocation();
+  const [tab, select] = useState(() => hash === "#server" ? 1 : 0);
+  useEffect(() => { select(hash === "#server" ? 1 : 0); }, [hash,routeKey]);
   const [managing, manage] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [menu, setMenu] = useState<{ profile:string; item?: Item; snapshot: Queue; backend: ProgressBackend }>();
@@ -92,8 +93,10 @@ export default function DownloadsPage() {
             if (!current()) return;
             const after = (await sdk.GetDownloadStatus()).downloadStatus.queue.find(x=>x.chapter.id===row.chapter.id);
             if (!after || after.state==="ERROR" || after.manga.id!==row.manga.id) throw Error();
+            alertSignal("watchServer",backend,row.chapter.id);
             sent++;
           } catch {
+            if(current())alertSignal("downloadError",backend,undefined,true);
             throw Error("Queue retry stopped. "+sent+" of "+failed.length+" confirmed. Check Downloads before retrying.");
           }
         }

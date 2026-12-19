@@ -8,7 +8,7 @@ async function fixture(page:Page,opts:{quiet?:boolean;filtered?:boolean;incognit
   const key=JSON.stringify(["live",server]);
   const owner=JSON.stringify(["reading",key,marker]);
   const start=Date.now()-60000;
-  const state={beforeReply:undefined as undefined | (()=>Promise<void>),missing:false,unrelated:false,start,completed:[42],read:false,newer:false,empty:false,requests:0,mutations:[] as string[],marker};
+  const state={running:false,failed:false,beforeReply:undefined as undefined | (()=>Promise<void>),missing:false,unrelated:false,start,completed:[42],read:false,newer:false,empty:false,requests:0,mutations:[] as string[],marker};
   await page.addInitScript(({server,marker,opts,key,owner})=>{
     if(!localStorage.getItem("yomikura-settings")){
       localStorage.setItem("yomikura-library-sessions-v1",JSON.stringify({[server]:{marker}}));
@@ -37,9 +37,9 @@ async function fixture(page:Page,opts:{quiet?:boolean;filtered?:boolean;incognit
     const send=(data:unknown)=>route.fulfill({json:{data}});
     if(name==="UpdateLibrary" || name==="UpdateChapterProgress")state.mutations.push(name);
     if(name==="YomikuraLibraryIdentity")return send({metas:{nodes:[{key:"yomikura.library.identity.v1",value:state.marker}]}});
-    const jobsInfo={totalJobs:1,finishedJobs:1,isRunning:false,skippedMangasCount:0};
+    const jobsInfo={totalJobs:1,finishedJobs:state.running?0:1,isRunning:state.running,skippedMangasCount:0};
     if(name==="GetLibraryUpdateStatus")return send({lastUpdateTimestamp:{timestamp:String(state.start)},libraryUpdateStatus:{jobsInfo}});
-    if(name==="GetLibraryUpdateResults")return send({libraryUpdateStatus:{jobsInfo,mangaUpdates:state.completed.map(id=>({status:"COMPLETE",manga:{id,title:"Title "+id}}))}});
+    if(name==="GetLibraryUpdateResults")return send({libraryUpdateStatus:{jobsInfo,mangaUpdates:state.completed.map(id=>({status:state.failed?"FAILED":"COMPLETE",manga:{id,title:"Title "+id}}))}});
     if(name==="GetCategories")return send({categories:{nodes:state.missing ? [{id:1,name:"Morning"}]:[{id:1,name:"Morning"},{id:2,name:"Hidden"}]}});
     if(name==="GetUpdates"){
       state.requests++;
@@ -265,4 +265,69 @@ test("a slow notice recheck cannot overwrite newer same-run candidates",async({p
   } finally {release();}
   await page.waitForLoadState("networkidle");
   expect((await ledger()).candidates.map((c:{id:number})=>c.id)).toEqual([1,4]);
+});
+
+for (const failed of [false,true]) test("system releases and library results use verified scope, failed="+failed,async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  const state=await fixture(page,{filtered:true});
+  await page.goto("/library");
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await page.evaluate(()=>{
+    localStorage.setItem("yomikura-system-notifications-v1",JSON.stringify({enabled:true,chapters:true,libraryProgress:true,background:false,private:false}));
+  });
+  state.failed=failed;
+  state.running=true;
+  await page.goto("/updates");
+  const alerts=()=>page.evaluate(async()=> (await (await navigator.serviceWorker.ready).getNotifications()).map(n=>[n.tag,n.body]));
+  await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Checking your library · 0%"]);
+  state.running=false;
+  if(failed){
+    await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Your library check needs attention."]);
+    expect(await alerts()).not.toContainEqual(["yomikura.library","Library check finished."]);
+    return;
+  }
+  await expect(notice(page)).toBeVisible({timeout:10000});
+  await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Library check finished."]);
+  await expect.poll(alerts).toContainEqual(["yomikura.chapters","New unread chapters are available."]);
+  expect(await alerts()).toHaveLength(2);
+});
+
+for (const outcome of ["failed","removed","saved"]) test("server job outcome "+outcome,async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await fixture(page);
+  await page.goto("/library");
+  await page.evaluate(async()=>{
+    await navigator.serviceWorker.ready;
+    localStorage.setItem("yomikura-system-notifications-v1",JSON.stringify({enabled:true,downloadProgress:true,background:false,private:false}));
+  });
+  const saved=outcome==="saved";
+  let active=true,checked=false;
+  await page.route("**/api/graphql",route=>{
+    const {operationName,query,variables}=route.request().postDataJSON();
+    const name=operationName||/\bquery\s+(\w+)/.exec(query)?.[1];
+    if(name==="GetDownloadStatus")return route.fulfill({json:{data:{downloadStatus:{
+      state:active?"STARTED":"STOPPED",queue:active || outcome==="failed"?[{state:active?"DOWNLOADING":"ERROR",progress:0.32,position:1,tries:0,chapter:{id:123,name:"Private"},
+      manga:{id:10,title:"Hidden",thumbnailUrl:null,source:{name:"Fixture"}}}]:[]}}}});
+    if(name==="GetUpdates" && variables?.filter?.id?.in?.includes(123)){
+      checked=true;
+      return route.fulfill({json:{data:{chapters:{nodes:[{id:123,isDownloaded:saved}]}}}});
+    }
+    return route.fallback();
+  });
+  const alerts=()=>page.evaluate(async()=> (await (await navigator.serviceWorker.ready).getNotifications()).filter(n=>n.tag==="yomikura.server").map(n=>n.body));
+  await page.goto("/downloads#server");
+  await expect(page.getByRole("button",{name:/^On server/})).toHaveAttribute("aria-pressed","true");
+  await expect.poll(alerts,{timeout:10000}).toEqual(["Downloading on the server · 32%"]);
+  active=false;
+  if(outcome==="failed"){
+    await expect.poll(alerts,{timeout:10000}).toEqual(["A server download needs attention."]);
+    expect(checked).toBe(false);
+    return;
+  }
+  await expect.poll(()=>checked,{timeout:10000}).toBe(true);
+  await expect.poll(alerts).toEqual(saved?["Download saved on the server."]:[]);
+  if(saved){
+    await page.waitForTimeout(3300);
+    expect(await alerts()).toEqual(["Download saved on the server."]);
+  }
 });

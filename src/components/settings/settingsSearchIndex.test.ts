@@ -14,6 +14,7 @@ it("matches visible localized settings in every available language", () => {
 
 it("matches English aliases and requires a device storage capability on web", () => {
   const t = (key: keyof typeof translations.en) => translations.es[key];
+  expect(findSettings("system notifications", t, false)[0]?.id).toBe("system-notifications");
   expect(findSettings("smart fit", t, false)[0]?.id).toBe("reader-page-scaling");
   expect(findSettings("optimize tall images", t, false)).toEqual([]);
   expect(findSettings("optimize tall images", t, true)[0]?.id).toBe("storage-tall-images");

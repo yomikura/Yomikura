@@ -222,3 +222,24 @@ test("mark-unread updates the filter while its server write is still pending", a
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(() => servers[first].read).toBe(false);
 });
+
+test("sync conflicts send one generic alert without changing the server position",async({context,page,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  const servers=states();
+  const writes=await configure(context,servers);
+  await seedCache(page);
+  await page.evaluate(()=>localStorage.setItem("yomikura-system-notifications-v1",JSON.stringify({enabled:true,background:false})));
+  await page.goto("/reader/12");
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await expect(fullPage(page,1)).toHaveCSS("opacity","1",{timeout:15000});
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async()=>(await storedProgress(page))?.patch.lastPageRead).toBe(1);
+  servers[first].page=2;
+  servers[first].online=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await expect(page.getByRole("status",{name:"Progress synchronization"})).toContainText("changed on the server");
+  await expect.poll(()=>page.evaluate(async()=>(await (await navigator.serviceWorker.ready).getNotifications())
+    .map(n=>[n.tag,n.body]))).toEqual([["yomikura.sync","Open Yomikura to review activity."]]);
+  expect(writes).toEqual([]);
+  expect(servers[first].page).toBe(2);
+});

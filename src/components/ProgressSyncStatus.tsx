@@ -1,3 +1,5 @@
+import {useEffect} from "react";
+import {signal as alertSignal} from "../notifications/signal";
 import {useSettingsStore} from "../stores/useSettingsStore";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
@@ -32,9 +34,13 @@ export function ProgressSyncStatus({ wide = false }: { wide?: boolean }) {
   const operations = status.data?.operations ?? [];
   const profile=useSettingsStore(s=>s.activeProfileId);
   const tracking = (status.data?.tracking ?? []).filter(head=>(head.libraryId??null)===(backend?.libraryId??null) && (!head.trackingProfile || head.trackingProfile===profile));
-  if (!backend || backend.isDemo || (!status.error && !operations.length && !tracking.length)) return null;
   const blocked = operations.find((operation) => operation.status === "blocked");
   const trackerError = tracking.find((head) => head.trackingError)?.trackingError;
+  const needsReview = !!(blocked || trackerError || status.error);
+  useEffect(()=>{
+    if(needsReview && backend && !backend.isDemo)alertSignal("sync",backend);
+  }, [needsReview,backend]);
+  if (!backend || backend.isDemo || (!status.error && !operations.length && !tracking.length)) return null;
   const trackedTitles = new Set(tracking.map((head) => head.chapter.mangaId)).size;
   return <div className={wide ? "yomi-content-surface mb-5 px-4 py-3 text-sm leading-6 text-slate-300" : "mt-2 max-w-sm rounded-lg border border-white/10 bg-ink-950/95 px-3 py-2 text-xs leading-5 text-slate-300"} role="status" aria-label="Progress synchronization">
     <p>{status.error ? "Progress storage is unavailable on this device." : blocked ? `${blocked.chapter.mangaTitle} · ${blocked.chapter.chapterName}: ${blocked.error}` : operations.length ? `Progress saved on this device · ${operations.length} pending` : "Reading progress is saved."}</p>
