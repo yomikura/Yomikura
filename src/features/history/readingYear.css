@@ -1,0 +1,43 @@
+html:has(.reading-year[open]) {overflow:hidden}
+.reading-year {
+  margin:auto; width:min(738px,94vw); max-height:90dvh; padding:0; border-radius:22px;
+  border:1px solid var(--line-strong); background:var(--ink-950); color:var(--text);
+  box-shadow:0 25px 92px #0005; overscroll-behavior:contain; scrollbar-width:thin;
+  font-variant-numeric:tabular-nums; --indent:clamp(16px,3vw,34px)
+}
+.reading-year::backdrop { background:#0b0908aa; backdrop-filter:blur(7px) }
+.reading-year header,.year-picker,.year-sub,.reading-year li { display:flex; align-items:center; justify-content:space-between; gap:12px }
+.reading-year header {
+  background:linear-gradient(90deg,var(--ink-900) 30%,transparent 85%),linear-gradient(transparent 62%,var(--ink-950)),url("/identity/journal.webp") center var(--scene,bottom) / max(100%,850px) auto;
+  padding:22px var(--indent); align-items:flex-start
+}
+.light-theme .reading-year { --scene:top }
+.reading-year [aria-disabled=true]{opacity:.5;cursor:default}
+.reading-year h2 {color:var(--room-accent);font-size:14px;font-weight:600}
+.reading-year header .yomi-icon-button { background:var(--ink-900); color:var(--text-strong); border-radius:100% }
+.year-picker strong {font:560 49px/1.35 var(--font-display);letter-spacing:-.035em;color:var(--text-strong)}
+.year-content {padding:0 var(--indent) 22px}
+.reading-year dl {display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);padding-block:15px;gap:12px}
+.reading-year dt,.reading-year p,.year-months {font-size:13px;color:var(--text-muted)}
+.reading-year dd {font-size:24px;font-weight:580;color:var(--text-strong)}
+.year-sub {font-size:13px}
+.reading-year h3 {font:560 21px/1.3 var(--font-display);letter-spacing:-.02em;margin-block:16px 8px;color:var(--text-strong)}
+.year-months {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.year-months button {display:flex;flex-direction:column;gap:5px;justify-content:end;align-items:center;min-height:131px;padding-block:5px;border-radius:8px;cursor:pointer}
+.year-months button:disabled {cursor:default}
+.year-months button:enabled {color:var(--text-strong)}
+.year-months button:is(:enabled:hover,[aria-pressed=true]) {background:var(--room-wash);color:var(--room-accent)}
+.year-months button[aria-pressed=true] {outline:1px solid currentColor}
+.year-months button:focus-visible {outline:2px solid var(--room-accent);outline-offset:2px}
+.year-months i {background:linear-gradient(var(--room-accent),var(--room-wash));width:64%;border-radius:5px 5px 1px 1px}
+.year-months small {font-size:12px;overflow-wrap:anywhere}
+.reading-year li {font-size:14px;padding-block:7px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.reading-year li>span {color:var(--room-accent);font-weight:600;flex:none}
+.reading-year p {margin-top:13px;line-height:1.5}
+.reading-year p[role=status] {color:var(--room-accent);margin-top:5px}
+@media(max-width:670px){.year-months{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .reading-year[open]{animation:room-arrive var(--room-reveal) var(--room-ease)}
+  :root:not(.reduce-motion) .year-months i{transition:height var(--room-travel) var(--room-ease)}
+}
+@media(forced-colors:active){.reading-year header{background:none}.year-months i{background:Highlight;forced-color-adjust:none}}

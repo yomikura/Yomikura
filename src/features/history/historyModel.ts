@@ -34,8 +34,9 @@ export function historyCutoffs(events: ReadingHistoryEvent[], mockMode: boolean)
   return result;
 }
 
-/** Merge chapter state first, then project one most-recent activity per comic. */
-export function mergeReadingHistory(server: ServerHistoryChapter[], local: ReadingHistoryEvent[], mockMode: boolean): HistoryItem[] {
+/** Merge chapter state once. Only a caller requesting the year view needs
+ * the individual records, after all visibility checks and before grouping. */
+export function mergeReadingHistory(server: ServerHistoryChapter[], local: ReadingHistoryEvent[], mockMode: boolean, onVisible?: (chapter: HistoryItem) => void): HistoryItem[] {
   const scoped = local.filter((event) => shouldShowReadingEvent(event, mockMode));
   const serverCovers = new Map<string, string>();
   for (const chapter of server) {
@@ -77,6 +78,7 @@ export function mergeReadingHistory(server: ServerHistoryChapter[], local: Readi
   for (const chapter of chapters.values()) {
     const cutoff = cutoffs.get(historyTitleKey(chapter.mangaId, chapter.manga.title));
     if (cutoff && chapter.readAt <= (chapter.isLocal ? cutoff.localBefore : cutoff.serverBefore)) continue;
+    onVisible?.(chapter);
     const previous = titles.get(chapter.mangaId);
     if (!previous || chapter.readAt > previous.readAt || chapter.readAt === previous.readAt && Number(chapter.id) > Number(previous.id)) titles.set(chapter.mangaId, chapter);
   }

@@ -433,7 +433,7 @@ async function saveReadingHistoryEvent(event: ReadingHistoryEvent): Promise<void
   });
 }
 
-export async function getReadingHistory(serverBaseUrl?: string, libraryId = serverBaseUrl ? rememberedLibrary(serverBaseUrl)?.marker : undefined): Promise<ReadingHistoryEvent[]> {
+export async function getReadingHistory(serverBaseUrl?: string, libraryId = serverBaseUrl ? rememberedLibrary(serverBaseUrl)?.marker : undefined, requireVisibility = false): Promise<ReadingHistoryEvent[]> {
   try {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -450,6 +450,8 @@ export async function getReadingHistory(serverBaseUrl?: string, libraryId = serv
       };
     });
   } catch (error) {
+    // History cannot assume a failed read means no titles were hidden.
+    if (requireVisibility) throw error;
     console.error("IndexedDB error in getReadingHistory:", error);
     return [];
   }

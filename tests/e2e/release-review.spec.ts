@@ -6,10 +6,10 @@ const sample=[
   "- A quieter reading room: Reduce motion across reader controls.",
   "- More: <strong>this is plain text</strong>",
 ].join("\n");
-async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,language="en"){
+async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,language="en",showReadingSpirit=true){
   await page.route("**/api/graphql",r=>r.abort());
-  await page.addInitScript(({themeMode,version,body,language})=>{
-    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{language,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",connectionStatus:"connected",themeMode,colorPalette:themeMode==="dark"?"ember":"moonstone"}}));
+  await page.addInitScript(({themeMode,version,body,language,showReadingSpirit})=>{
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{language,showReadingSpirit,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",connectionStatus:"connected",themeMode,colorPalette:themeMode==="dark"?"ember":"moonstone"}}));
     let token=0;
     Object.assign(window,{
       __TAURI_INTERNALS__:{
@@ -32,7 +32,7 @@ async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,la
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
     });
-  },{themeMode,version,body,language});
+  },{themeMode,version,body,language,showReadingSpirit});
   await page.goto("/library");
 }
 const offer=(page:Page)=>page.getByRole("button",{name:"Update",exact:true});
@@ -176,3 +176,15 @@ for(const [lang,open,heading] of [
     expect(await page.evaluate(()=>sessionStorage.getItem("updater"))).toBeNull();
   });
 }
+
+test("the Desktop release uses a landscape when the companion is hidden",async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  await desktop(page,"dark","2.0.0",sample,"en",false);
+  await offer(page).click();
+  const art=dialog(page).locator(".release-night");
+  await expect(art).toHaveAttribute("src","identity/journal.webp");
+  await art.evaluate((image:HTMLImageElement)=>image.decode());
+  await page.screenshot({path:info.outputPath("landscape.png"),animations:"disabled"});
+  await page.keyboard.press("Escape");
+  await expect(offer(page)).toBeFocused();
+});

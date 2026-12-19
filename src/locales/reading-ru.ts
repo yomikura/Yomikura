@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "История скрыта до проверки скрытых книг на устройстве.",
+  year_review: "Итоги года",
+  year_books: "Книги",
+  year_days: "Дни чтения",
+  year_scope: "Учитывается последнее открытие каждой главы в загруженной истории. При повторном чтении дата меняется.",
+  year_partial: "История неполная. При загрузке старых записей числа могут измениться.",
+  year_months: "Главы по месяцам",
+  year_older: "Предыдущий год",
+  year_newer: "Следующий год",
+  year_titles: "Часто открываемые книги",
   inventory_title: "Доступность чтения",
   inventory_here: "Сохранено здесь",
   inventory_missing: "Нет копии на устройстве",

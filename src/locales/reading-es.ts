@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "El historial está oculto hasta que podamos comprobar los títulos que ocultaste en este dispositivo.",
+  year_review: "Resumen del año",
+  year_books: "Libros",
+  year_days: "Días activos",
+  year_scope: "Se cuenta la última visita a cada capítulo del historial cargado. Releerlo sustituye la fecha anterior.",
+  year_partial: "Falta parte del historial. Las cifras pueden cambiar al cargar entradas anteriores.",
+  year_months: "Capítulos por mes",
+  year_older: "Año anterior",
+  year_newer: "Año siguiente",
+  year_titles: "Libros más visitados",
   inventory_title: "Disponibilidad de lectura",
   inventory_here: "Guardado aquí",
   inventory_missing: "No hay una copia en este dispositivo",

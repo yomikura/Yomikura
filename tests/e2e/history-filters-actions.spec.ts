@@ -4,9 +4,9 @@ import { chooseOption } from "./fixtures/themedSelect";
 
 const backend = "http://127.0.0.1:45678";
 
-async function historyFixture(page: Page) {
+async function historyFixture(page: Page, themeMode = "dark") {
   const writes: string[] = [];
-  await page.addInitScript((serverBaseUrl) => localStorage.setItem("yomikura-settings", JSON.stringify({ state: { serverBaseUrl, connectionStatus: "connected", mockMode: false }, version: 0 })), backend);
+  await page.addInitScript(({serverBaseUrl,themeMode}) => localStorage.setItem("yomikura-settings", JSON.stringify({ state: { serverBaseUrl, themeMode, connectionStatus: "connected", mockMode: false }, version: 0 })), {serverBaseUrl:backend,themeMode});
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend) return route.abort("connectionrefused");
     const { query, variables, operationName } = route.request().postDataJSON();
@@ -97,3 +97,158 @@ test("translated History keeps membership and search together when filters wrap"
   await page.keyboard.press("Tab");
   await expect(search).toBeFocused();
 });
+
+for (const theme of ["light","dark"]) {
+  test("year in review groups chapter visits without changing History in "+theme,async({page},info)=>{
+    await page.setViewportSize(theme==="light"?{width:1024,height:768}:{width:1440,height:900});
+    await page.addInitScript(()=>{
+      localStorage.setItem("yomikura-library-sessions-v1",JSON.stringify({"http://127.0.0.1:45678":{marker:"11111111-1111-4111-8111-111111111111"}}));
+    });
+    const writes=await historyFixture(page,theme);
+    let reads=0;
+    await page.route("**/api/graphql",async route=>{
+      const request=route.request().postDataJSON();
+      if(request.operationName!=="GetHistory")return route.fallback();
+      reads++;
+      const names=["Glass Harbor","The Lantern Keeper","A Garden of Clouds"];
+      const nodes=[2,5,1,4,7,3,9,6,1,7,5,3,1].flatMap((n,m)=>Array.from({length:n},(_,i)=>{
+        const id=1000+10*m+i;
+        const mangaId=10+(i%3);
+        return {id,mangaId,name:"Chapter "+id,chapterNumber:id,isRead:true,pageCount:10,lastPageRead:9,
+          lastReadAt:String(new Date(m===12?2023:2024,m%12,i+1,12).getTime()),
+          manga:{id:mangaId,title:names[i%3],thumbnailUrl:"/placeholder-cover.svg"}};
+      }));
+      return route.fulfill({json:{data:{chapters:{nodes,pageInfo:{hasNextPage:false}}}}});
+    });
+    await page.reload();
+    const trigger=page.getByRole("button",{name:"Year in review"});
+    await trigger.press("Enter");
+    const review=page.getByRole("dialog",{name:"Year in review"});
+    await expect(review.locator("dd")).toHaveText(["3","53","53"]);
+    await expect(review.locator(".year-picker strong")).toHaveText("2024");
+    await expect(review.locator("ol li")).toHaveCount(3);
+    await expect(review.getByRole("button",{name:"July · 9"})).toBeEnabled();
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:info.outputPath("reading-year-"+theme+".png"),animations:"disabled"});
+    await review.getByRole("button",{name:"July · 9"}).press("Space");
+    await expect(review.locator("dd")).toHaveText(["3","9","9"]);
+    const clear=review.getByRole("button",{name:"Clear filters"});
+    await clear.press("Enter");
+    await expect(review.getByRole("button",{name:"July · 9"})).toBeFocused();
+    const previous=review.getByRole("button",{name:"Previous year"});
+    await previous.press("Enter");
+    await expect(previous).toBeFocused();
+    await expect(previous).toBeDisabled();
+    await expect(review.locator("dd")).toHaveText(["1","1","1"]);
+    await expect(review.getByRole("button",{name:"Clear filters"})).toHaveCount(0);
+    await review.getByRole("button",{name:"Next year"}).press("Enter");
+    await expect(review.locator("dd")).toHaveText(["3","53","53"]);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(page.locator(".yomi-history-row")).toHaveCount(3);
+    expect(reads).toBe(1);
+    expect(writes).toEqual([]);
+  });
+}
+
+test("reading year stays local, follows the privacy curtain and is unavailable in Incognito",async({page})=>{
+  await page.route("**/api/graphql",route=>route.abort());
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+    mockMode:true,experience:{privacyCurtain:true},connectionStatus:"connected",serverBaseUrl:"http://127.0.0.1:4567"
+  }})));
+  await page.goto("/history");
+  const open=page.getByRole("button",{name:"Year in review"});
+  await open.press("Enter");
+  const year=page.getByRole("dialog",{name:"Year in review"});
+  await expect(year).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new Event("blur")));
+  await expect(page.locator(".yomi-privacy-curtain")).toBeVisible();
+  await expect(page.locator(".reading-year")).toBeHidden();
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await expect(year).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await page.locator(".yomi-incognito-switch:visible").first().click();
+  await expect(open).toHaveCount(0);
+});
+
+test("a partial reading year identifies missing entries and never crawls older pages",async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem("yomikura-library-sessions-v1",JSON.stringify({"http://127.0.0.1:45678":{marker:"11111111-1111-4111-8111-111111111111"}}));
+  });
+  const writes=await historyFixture(page);
+  let reads=0;
+  await page.route("**/api/graphql",async route=>{
+    const request=route.request().postDataJSON();
+    if(request.operationName!=="GetHistory")return route.fallback();
+    reads++;
+    const nodes=Array.from({length:40},(_,id)=>({
+      id:id+1,mangaId:id+1,name:"Issue",chapterNumber:1,isRead:false,pageCount:9,lastPageRead:2,
+      lastReadAt:String(new Date(2024,0,1,12).getTime()),
+      manga:{id:id+1,title:"Sample "+id,thumbnailUrl:"/placeholder-cover.svg"},
+    }));
+    return route.fulfill({json:{data:{chapters:{nodes,pageInfo:{hasNextPage:true,endCursor:"older"}}}}});
+  });
+  await page.reload();
+  await page.getByRole("button",{name:"Year in review"}).press("Enter");
+  const dialog=page.getByRole("dialog",{name:"Year in review"});
+  await expect(dialog.getByRole("status")).toContainText("Some history is missing");
+  await expect(dialog.locator("dd")).toHaveText(["40","40","1"]);
+  await dialog.getByRole("button",{name:"January · 40"}).press("Enter");
+  await page.keyboard.press("Escape");
+  expect(reads).toBe(1);
+  expect(writes).toEqual([]);
+});
+
+for (const fault of ["delay","read","open"] as const) {
+  test("hidden titles stay out of History and year review during local "+fault,async({page})=>{
+    await page.addInitScript(({backend,fault})=>{
+      const marker="11111111-1111-4111-8111-111111111111";
+      localStorage.setItem("yomikura-library-sessions-v1",JSON.stringify({[backend]:{marker}}));
+      const open=indexedDB.open.bind(indexedDB);
+      let blocked=true;
+      const pending: Array<()=>void>=[];
+      window.addEventListener("allow-history",()=>{
+        blocked=false;
+        pending.splice(0).forEach(f=>f());
+      });
+      // Stand in only for local storage. Server history still loads normally.
+      if (fault==="open") indexedDB.open=(name,version)=>{
+        if (blocked && name==="yomikura-offline") throw new Error("Storage unavailable");
+        return open(name,version);
+      };
+      const getAll=IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll=function(...args){
+        if(this.name!=="reading-history")return getAll.apply(this,args);
+        if(blocked && fault==="read")throw new Error("Local history unavailable");
+        const record={historyKey:"hidden",serverBaseUrl:backend,libraryId:marker,mangaId:10002,
+          mangaTitle:"Saved comic",isDemo:false,chapterId:51,isHidden:true,hideMangaBefore:Date.now()+60000,readAt:Date.now()+60000};
+        const result={result:[record],onsuccess:null as null|(()=>void)};
+        const finish=()=>result.onsuccess?.();
+        if (blocked && fault==="delay") pending.push(finish);else queueMicrotask(finish);
+        return result as unknown as IDBRequest<any[]>;
+      };
+      new MutationObserver(()=>{
+        if(document.querySelector(".yomi-history-row,.reading-year") && document.body.innerText.includes("Saved comic"))
+          document.documentElement.dataset.exposed="yes";
+      }).observe(document,{subtree:true,childList:true});
+    },{backend,fault});
+    const server=page.waitForResponse(r=>r.url().endsWith("/api/graphql") && r.request().method()==="POST" && r.request().postDataJSON().operationName==="GetHistory");
+    const writes=await historyFixture(page);
+    await server;
+    const year=page.getByRole("button",{name:"Year in review"});
+    if(fault!=="delay")await expect(page.getByText(/History is paused/)).toBeVisible();
+    await expect(year).toHaveCount(0);
+    await expect(page.locator(".yomi-history-row")).toHaveCount(0);
+    await page.evaluate(()=>window.dispatchEvent(new Event("allow-history")));
+    if(fault!=="delay")await page.getByRole("button",{name:"Retry",exact:true}).click();
+    await expect(page.locator(".yomi-history-row")).toHaveCount(1);
+    await year.press("Enter");
+    const review=page.getByRole("dialog",{name:"Year in review"});
+    await expect(review).toContainText("Visiting comic");
+    await expect(review).not.toContainText("Saved comic");
+    await expect(review.locator("dd")).toHaveText(["1","1","1"]);
+    expect(await page.locator("html").getAttribute("data-exposed")).toBeNull();
+    expect(writes).toEqual([]);
+  });
+}

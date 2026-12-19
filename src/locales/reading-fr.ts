@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "L’historique reste masqué en attendant la vérification des titres masqués sur cet appareil.",
+  year_review: "Bilan de l’année",
+  year_books: "Livres",
+  year_days: "Jours actifs",
+  year_scope: "Seule la dernière visite de chaque chapitre de l’historique chargé compte. Une relecture remplace la date précédente.",
+  year_partial: "Historique incomplet. Le chargement des entrées plus anciennes peut modifier les chiffres.",
+  year_months: "Chapitres par mois",
+  year_older: "Année précédente",
+  year_newer: "Année suivante",
+  year_titles: "Livres les plus consultés",
   inventory_title: "Disponibilité de lecture",
   inventory_here: "Enregistré ici",
   inventory_missing: "Aucune copie correspondante sur cet appareil",

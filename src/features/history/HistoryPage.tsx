@@ -2,7 +2,7 @@ import { LibraryEntryDialog } from "../../components/library/LibraryEntryDialog"
 import { PullRefresh } from "../../components/library/RefreshActions";
 import { unfinishedBarWidth } from "../manga/chapterProgressLabel";
 import { resolveBackendUrl } from "../../api/suwayomi/pageUrls";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Clock3, Heart, Loader2, Search, SkipForward, Trash2 } from "lucide-react";
@@ -30,6 +30,8 @@ import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { BookLink, useBookListView } from "../../app/BookNavigation";
 import { useTranslation } from "../../hooks/useTranslation";
 export { parseHistoryTimestamp, shouldShowReadingEvent } from "./historyModel";
+
+const ReadingYear = lazy(() => import("./ReadingYear"));
 
 type HistoryTarget = { item: HistoryItem; backend: ProgressBackend | null };
 
@@ -59,7 +61,7 @@ export default function HistoryPage() {
   const [{ filter, libraryFilter, searchQuery, pageBudget, titleTarget }, setView] = useBookListView({ filter: "all", libraryFilter: "all", searchQuery: "", pageBudget: 5, titleTarget: 20 });
   const [openingNextId, setOpeningNextId] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ mangaId: number; title: string }>();
-  const { serverBaseUrl, mockMode, chapterPolicies, connectionStatus } = useSettingsStore();
+  const { serverBaseUrl, mockMode, chapterPolicies, connectionStatus, activeProfileId, experience } = useSettingsStore();
   const queryClient = useQueryClient();
   const backend = useProgressBackend();
   const canSearchServer = !!backend && (mockMode || connectionStatus === "connected" || connectionStatus === "testing" && !!backend.libraryId);
@@ -107,17 +109,26 @@ export default function HistoryPage() {
   });
 
   const localHistory = useQuery({
-    queryKey: ["history", "local", serverBaseUrl, mockMode, backend?.libraryId],
-    queryFn: () => readProgressHistory(backend!),
-    enabled: !!backend,
+    queryKey: ["history", "local", serverBaseUrl, mockMode, backend?.libraryId, activeProfileId, "visibility"],
+    queryFn: () => readProgressHistory(backend!, true),
+    enabled: !!backend, retry: false, refetchOnMount: "always",
   });
 
   const serverPages = canSearchServer && (currentSearch || mockMode) ? serverHistory.data?.pages : undefined;
-  const entries = useMemo(() => mergeReadingHistory(
-    serverPages?.flatMap((page) => page.chapters.nodes) ?? [],
-    (localHistory.data ?? []).filter((event) => event.isHidden || !query || (event.mangaTitle + " " + event.chapterName).toLowerCase().includes(query)),
-    mockMode,
-  ), [localHistory.data, mockMode, query, serverPages]);
+  const [reviewOwner, setReviewOwner] = useState<string>();
+  const owner = JSON.stringify([activeProfileId, backend?.key, backend?.libraryId, mockMode]);
+  const visible = localHistory.isSuccess && localHistory.isFetchedAfterMount;
+  const { entries, chapters } = useMemo(() => {
+    if (!visible) return { entries: [], chapters: [] };
+    const chapters: HistoryItem[] = [];
+    const entries = mergeReadingHistory(
+      serverPages?.flatMap((page) => page.chapters.nodes) ?? [],
+      (localHistory.data ?? []).filter((event) => event.isHidden || !query || (event.mangaTitle + " " + event.chapterName).toLowerCase().includes(query)),
+      mockMode,
+      reviewOwner === owner ? chapter => chapters.push(chapter) : undefined,
+    );
+    return { entries, chapters };
+  }, [visible, localHistory.data, mockMode, query, serverPages, reviewOwner, owner]);
   const cached = useDownloadStore(state => state.cachedChapters);
   const load = useDownloadStore(state => state.loadCachedChapters);
   useEffect(() => { if (backend && filter === "device") void load(); }, [backend, filter, load]);
@@ -143,9 +154,9 @@ export default function HistoryPage() {
   // A chapter-based backend page can contain one comic many times. Fill a
   // useful title list without an unbounded background crawl.
   useEffect(() => {
-    if ((libraryFilter === "all" || membershipKnown) && items.length < titleTarget && (serverPages?.length ?? 0) < pageBudget
+    if (visible && (libraryFilter === "all" || membershipKnown) && items.length < titleTarget && (serverPages?.length ?? 0) < pageBudget
       && canLoadOlder && !serverHistory.isFetching && !serverHistory.isFetchNextPageError) void serverHistory.fetchNextPage();
-  }, [items.length, pageBudget, titleTarget, libraryFilter, membershipKnown, serverPages?.length, canLoadOlder, serverHistory.isFetching, serverHistory.isFetchNextPageError, serverHistory.fetchNextPage]);
+  }, [visible, items.length, pageBudget, titleTarget, libraryFilter, membershipKnown, serverPages?.length, canLoadOlder, serverHistory.isFetching, serverHistory.isFetchNextPageError, serverHistory.fetchNextPage]);
 
   const hideHistory = useMutation({
     mutationFn: async ({ item, backend: target }: HistoryTarget) => {
@@ -186,6 +197,12 @@ export default function HistoryPage() {
     onError: () => notify("The reset could not be saved on this device. Check storage and retry.", "error"),
   });
 
+  const canReview = !localHistory.isFetching && !hideHistory.isPending && !resetProgress.isPending &&
+    !experience.incognito && !query && !serverQuery && filter === "all" &&
+    libraryFilter === "all" && !!entries.length && !!backend && (mockMode || !!backend.libraryId);
+  useEffect(() => {
+    if (reviewOwner && (!canReview || owner !== reviewOwner)) setReviewOwner(undefined);
+  }, [canReview, owner, reviewOwner]);
   const openNextChapter = async (item: HistoryItem, resume = false) => {
     const backend = progressBackend(serverBaseUrl, mockMode);
     setOpeningNextId(item.id);
@@ -205,7 +222,10 @@ export default function HistoryPage() {
   };
 
   if (!serverBaseUrl) return <EmptyHistory title="Connect your library" detail="Reading activity appears after Yomikura connects to Suwayomi." />;
-  if (!query && (serverHistory.isLoading || localHistory.isLoading || connectionStatus === "testing") && entries.length === 0) return <HistorySkeleton />;
+  if (backend && localHistory.isError) return <EmptyHistory title={t("history")} detail={t("history_visibility")}
+    action={<button className="yomi-button yomi-button-primary" onClick={()=>void localHistory.refetch()}>{t("retry")}</button>} />;
+  if (backend && !visible) return <HistorySkeleton />;
+  if (!query && (serverHistory.isLoading || connectionStatus === "testing") && entries.length === 0) return <HistorySkeleton />;
   if (!query && entries.length === 0 && historyError) {
     return <EmptyHistory title="History is unavailable" detail="Check your connection and try again." technical={getErrorMessage(historyError)} action={<button className="yomi-button yomi-button-primary" onClick={retryHistory}>Try again</button>} />;
   }
@@ -221,9 +241,15 @@ export default function HistoryPage() {
     <section className="yomi-page yomi-history">
       <header className="yomi-page-header">
         <h1>{t("history")}</h1>
+        {canReview && <button type="button" className="yomi-button yomi-button-secondary" aria-haspopup="dialog"
+          onClick={() => setReviewOwner(owner)}>{t("year_review")}</button>}
         {refresh}
         <Link className="yomi-button yomi-button-secondary" to="/updates">{t("updates")}</Link>
       </header>
+      {canReview && reviewOwner === owner && <Suspense fallback={<p role="status">{t("year_review")}…</p>}>
+        <ReadingYear chapters={chapters} close={()=>setReviewOwner(undefined)}
+          partial={!!historyError || canLoadOlder || !canSearchServer || serverHistory.isFetching} />
+      </Suspense>}
       <div className="journal-art">
         <span>{t("reading_activity")}</span>
         <strong>{language === "en" ? <>Where you <em>left off.</em></> : t("history")}</strong>

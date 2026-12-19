@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "在确认此设备上隐藏的书籍之前，历史记录将暂停显示。",
+  year_review: "年度回顾",
+  year_books: "书籍",
+  year_days: "阅读天数",
+  year_scope: "按已加载的历史记录中每章最后打开的日期统计。重读会替换之前的日期。",
+  year_partial: "历史记录不完整。加载更早的记录后，统计可能会变化。",
+  year_months: "每月章节数",
+  year_older: "上一年",
+  year_newer: "下一年",
+  year_titles: "常读书籍",
   inventory_title: "阅读可用性",
   inventory_here: "已保存在此处",
   inventory_missing: "此设备上没有匹配的副本",

@@ -346,8 +346,8 @@ export async function resolveProgressConflict(backend: ProgressBackend, chapterI
   await synchronizeProgress(backend);
 }
 
-export async function readProgressHistory(backend: ProgressBackend) {
-  const events = await getReadingHistory(backend.serverBaseUrl, backend.libraryId ?? "");
+export async function readProgressHistory(backend: ProgressBackend, requireVisibility = false) {
+  const events = await getReadingHistory(backend.serverBaseUrl, backend.libraryId ?? "", requireVisibility);
   const heads = await getProgressHeads(backend);
   for (const head of heads) {
     if (!backend.isDemo && rememberedLibrary(backend.serverBaseUrl) && head.libraryId !== rememberedLibrary(backend.serverBaseUrl)?.marker) continue;

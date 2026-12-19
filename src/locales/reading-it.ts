@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "La cronologia è nascosta finché non possiamo verificare i titoli nascosti sul dispositivo.",
+  year_review: "Riepilogo annuale",
+  year_books: "Libri",
+  year_days: "Giorni attivi",
+  year_scope: "Conta solo l’ultima visita a ogni capitolo nella cronologia caricata. Una rilettura cambia la data.",
+  year_partial: "Cronologia incompleta. I conteggi possono cambiare caricando altre voci.",
+  year_months: "Capitoli per mese",
+  year_older: "Anno precedente",
+  year_newer: "Anno successivo",
+  year_titles: "Libri più visitati",
   inventory_title: "Disponibilità di lettura",
   inventory_here: "Salvato qui",
   inventory_missing: "Nessuna copia corrispondente sul dispositivo",

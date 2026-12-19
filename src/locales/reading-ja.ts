@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "この端末で非表示にした作品を確認できるまで、履歴の表示を停止します。",
+  year_review: "一年の振り返り",
+  year_books: "作品数",
+  year_days: "読書日数",
+  year_scope: "読み込み済みの履歴で各章を最後に開いた日を集計します。再読すると日付が置き換わります。",
+  year_partial: "履歴の一部が未取得です。古い履歴を読み込むと集計が変わる場合があります。",
+  year_months: "月別の章数",
+  year_older: "前年",
+  year_newer: "翌年",
+  year_titles: "よく開いた作品",
   inventory_title: "読書の可否",
   inventory_here: "保存済み",
   inventory_missing: "この端末に該当するコピーはありません",

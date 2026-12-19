@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "이 기기에서 숨긴 작품을 확인할 때까지 기록을 표시하지 않습니다.",
+  year_review: "한 해 돌아보기",
+  year_books: "책",
+  year_days: "독서한 날",
+  year_scope: "불러온 기록에서 각 챕터를 마지막으로 연 날짜만 집계합니다. 다시 읽으면 이전 날짜가 바뀝니다.",
+  year_partial: "일부 기록이 없습니다. 이전 기록을 불러오면 수치가 바뀔 수 있습니다.",
+  year_months: "월별 챕터 수",
+  year_older: "이전 연도",
+  year_newer: "다음 연도",
+  year_titles: "자주 찾은 책",
   inventory_title: "읽기 가능 여부",
   inventory_here: "저장됨",
   inventory_missing: "이 기기에 일치하는 사본이 없습니다",

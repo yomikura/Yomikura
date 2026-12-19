@@ -68,7 +68,7 @@ const limits = {
   settingsPageBytes: 191 * 1024,
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
-  historyAndDownloadsBytes: 50 * 1024,
+  historyAndDownloadsBytes: 51 * 1024 + 512,
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
   libraryRoutesBytes: 123 * 1024,
@@ -105,9 +105,9 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfer and offline availability use 37 additional
+  // Release, Activity, transfer, offline availability and reading year use 47 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 38 * 1024 + 256 + 2560,
+  readingTranslationPerLanguageBytes: 38 * 1024 + 512 + 3 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   largestJavaScriptBytes: 369 * 1024 + checkpointBytes + releaseShellBytes,
@@ -228,10 +228,16 @@ try {
   if(!releaseJs || !releaseCss || !editionsCss || releaseJs>6*1024 || releaseCss>5*1024 || editionsCss>5*1024)
     failures.push("Release review and edition styles must stay lazy and within 6 KiB JS, 5 KiB CSS each");
   console.log("Release dialog:",releaseJs,"JS,",releaseCss,"CSS. Edition styles:",editionsCss);
-  const optionalBytes = releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const yearChunks = sizes.filter(({file}) => /^ReadingYear-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const yearJs = yearChunks.filter(({file})=>file.endsWith(".js")).reduce((n,row)=>n+row.bytes,0);
+  const yearCss = yearChunks.filter(({file})=>file.endsWith(".css")).reduce((n,row)=>n+row.bytes,0);
+  if(!yearJs || !yearCss || yearJs>6*1024 || yearCss>4*1024)
+    failures.push("Year in review must remain lazy and fit 6 KiB JS and 4 KiB CSS.");
+  console.log("Year in review:",yearJs,"JS,",yearCss,"CSS");
+  const optionalBytes = yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

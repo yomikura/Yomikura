@@ -1,6 +1,16 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  history_visibility: "Der Verlauf bleibt verborgen, bis ausgeblendete Titel auf diesem Gerät geprüft wurden.",
+  year_review: "Jahresrückblick",
+  year_books: "Bücher",
+  year_days: "Aktive Tage",
+  year_scope: "Der letzte Aufruf jedes Kapitels im geladenen Verlauf zählt. Erneutes Lesen ersetzt das frühere Datum.",
+  year_partial: "Der Verlauf ist unvollständig. Ältere Einträge können die Zahlen ändern.",
+  year_months: "Kapitel pro Monat",
+  year_older: "Vorheriges Jahr",
+  year_newer: "Nächstes Jahr",
+  year_titles: "Meistbesuchte Bücher",
   inventory_title: "Verfügbarkeit",
   inventory_here: "Hier gespeichert",
   inventory_missing: "Keine passende Kopie auf diesem Gerät",

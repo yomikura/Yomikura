@@ -88,17 +88,44 @@ test("a never-visited reader deep link and lazy settings route work with all bro
   await page.keyboard.press("Escape");
   await context.setOffline(false);
 });
+// Watch the candidate itself. Registration.update() can resolve before its
+// assets are cached. An absent installing worker alone doesn't prove rollback.
+async function updateCandidate(page: Page) {
+  return page.evaluate(async () => {
+    const registration = (await navigator.serviceWorker.getRegistration())!;
+    const settled = new Promise<ServiceWorkerState>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("No terminal update state within 20 seconds")), 20_000);
+      const observe = () => {
+        const worker = registration.installing ?? registration.waiting;
+        if (!worker) return;
+        const check = () => {
+          if (worker.state === "installing" || worker.state === "parsed") return;
+          clearTimeout(timer);
+          worker.removeEventListener("statechange", check);
+          resolve(worker.state);
+        };
+        worker.addEventListener("statechange", check);
+        check();
+      };
+      registration.addEventListener("updatefound", observe, { once: true });
+    });
+    const [, state] = await Promise.all([registration.update(), settled]);
+    return state;
+  });
+}
+
 test("incomplete shell updates leave the active generation and saved pages intact", async ({ page, context }) => {
   test.setTimeout(90000);
   await prepare(page);
   const oldName = await page.evaluate(async () => (await caches.keys()).find((key) => key.startsWith("yomikura-shell-"))!);
   revision = "second"; failNewAsset = true;
-  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+  expect(await updateCandidate(page)).toBe("redundant");
   await expect.poll(() => page.evaluate(async () => !(await navigator.serviceWorker.getRegistration())!.installing)).toBe(true);
   expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())!.waiting)).toBe(false);
   await context.setOffline(true); await page.goto(`${origin}/settings/reader`); await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible(); await context.setOffline(false);
   expect(await page.evaluate(async (name) => (await caches.keys()).includes(name), oldName)).toBe(true);
-  failNewAsset = false; await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+  failNewAsset = false;
+  expect(await updateCandidate(page)).toBe("installed");
   await expect.poll(() => page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())!.waiting)).toBe(true);
   await expect(page.getByText(/An app update is ready/)).toBeVisible();
   await page.close();
