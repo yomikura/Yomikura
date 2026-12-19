@@ -1,3 +1,4 @@
+import { readerActionLabels, readerKeyName } from "../../features/reader/readerKeyLabels";
 import { canSaveBrowserChapters } from "../../stores/useDownloadStore";
 import { SettingsLink } from "../SettingsLink";
 import { ThemedSelect } from "../ui/ThemedSelect";
@@ -11,7 +12,7 @@ import { useFeedback } from "../ui/FeedbackProvider";
 import { ReaderExperiencePanel } from "./ReaderExperiencePanel";
 import { StripPageGap } from "./StripPageGap";
 import { FIT_MODES, FIT_MODE_LABELS, READER_MODES, READER_MODE_LABELS, type FitMode } from "../../stores/readerExperience";
-import { DEFAULT_READER_KEYBINDS, effectiveReaderKeys, isReservedReaderKey, readerActionLabels, readerKeyActions, readerKeyName, savedReaderKeys, type ReaderKeyAction } from "../../features/reader/readerKeyboard";
+import { DEFAULT_READER_KEYBINDS, effectiveReaderKeys, isReservedReaderKey, readerKeyActions, savedReaderKeys, type ReaderKeyAction } from "../../features/reader/readerKeyboard";
 
 export function ReaderSettingsPanel() {
   const { t } = useTranslation();
@@ -38,23 +39,23 @@ export function ReaderSettingsPanel() {
 
   function recordShortcut(event: KeyboardEvent<HTMLButtonElement>, action: ReaderKeyAction) {
     if (recordingAction !== action || event.key === "Tab" || event.nativeEvent.isComposing) return;
-    if (event.ctrlKey || event.altKey || event.metaKey) { setShortcutMessage("Choose a single key."); return; }
+    if (event.ctrlKey || event.altKey || event.metaKey) { setShortcutMessage(t("keys_single")); return; }
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
     const key = event.key.toLowerCase();
     if (key === "escape") {
       setRecordingAction(null);
-      setShortcutMessage("Recording cancelled.");
+      setShortcutMessage(t("keys_cancelled"));
       return;
     }
     const assigned = activeKeys.get(key);
-    if (isReservedReaderKey(key)) setShortcutMessage(`${readerKeyName(key)} is reserved. Choose another key.`);
-    else if (assigned) setShortcutMessage(`${readerKeyName(key)} is already assigned to ${readerActionLabels[assigned]}.`);
+    if (isReservedReaderKey(key)) setShortcutMessage(t("keys_reserved",{key:readerKeyName(key,t)}));
+    else if (assigned) setShortcutMessage(t("keys_conflict",{key:readerKeyName(key,t),action:t(readerActionLabels[assigned])}));
     else {
       saveKeys(action, [...savedReaderKeys(store.customKeybinds, action), key]);
       setRecordingAction(null);
-      setShortcutMessage(`${readerKeyName(key)} assigned to ${readerActionLabels[action]}.`);
+      setShortcutMessage(t("keys_saved",{key:readerKeyName(key,t),action:t(readerActionLabels[action])}));
     }
   }
 
@@ -99,17 +100,17 @@ export function ReaderSettingsPanel() {
     </section>
 
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-shortcuts-title">
-      <h2 id="reader-shortcuts-title" className="flex items-center gap-2 text-lg font-semibold text-white"><Sliders className="h-5 w-5 text-yomi-jade" />Keyboard shortcuts</h2>
-      <label className="yomi-preference-choice mt-4 max-w-sm">Shortcut scope
-        <ThemedSelect id="reader-shortcut-scope" aria-label="Shortcut scope" value={store.experience.reader.keyboardScope}
+      <h2 id="reader-shortcuts-title" className="flex items-center gap-2 text-lg font-semibold text-white"><Sliders className="h-5 w-5 text-yomi-jade" />{t("keys_title")}</h2>
+      <label className="yomi-preference-choice mt-4 max-w-sm">{t("keys_scope")}
+        <ThemedSelect id="reader-shortcut-scope" aria-label={t("keys_scope")} value={store.experience.reader.keyboardScope}
           onValueChange={(value) => store.updateExperience((current) => ({ reader: { ...current.reader, keyboardScope: value === "focused" ? "focused" : "reader" } }))}>
-          <option value="reader">Throughout the reader</option><option value="focused">When the reading surface has focus</option>
+          <option value="reader">{t("keys_reader")}</option><option value="focused">{t("keys_surface")}</option>
         </ThemedSelect>
       </label>
-      <p className="mt-2 text-sm text-slate-400">Choose Record, then press a key. Esc cancels. Page keys follow the reading direction.</p>
+      <p className="mt-2 text-sm text-slate-400">{t("keys_tip")}</p>
       <p role="status" className="mt-2 text-sm text-yomi-jade">{shortcutMessage}</p>
       <div className="shortcut-rows">{readerKeyActions.map((action) => {
-        const label = readerActionLabels[action];
+        const label = t(readerActionLabels[action]);
         const saved = savedReaderKeys(store.customKeybinds, action);
         const keys = [...new Set(action === "toggleOverlay" ? ["escape", ...saved] : saved)];
         return <div key={action} className="shortcut-row">
@@ -117,19 +118,19 @@ export function ReaderSettingsPanel() {
             <p className="text-sm font-semibold">{label}</p>
             <div className="flex flex-wrap gap-1.5 text-xs">
               {keys.length ? keys.map((key) => <span key={key} className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1">
-                {readerKeyName(key)}{activeKeys.get(key) !== action && <span className="text-amber-200">· Inactive</span>}
-                {(key !== "escape" || action !== "toggleOverlay") && <button type="button" className="grid h-6 w-6 place-items-center rounded hover:bg-white/10" aria-label={`Remove ${readerKeyName(key)} from ${label}`} onClick={() => saveKeys(action, saved.filter((item) => item !== key))}>×</button>}
-              </span>) : "Unassigned"}
+                {readerKeyName(key,t)}{activeKeys.get(key) !== action && <span className="text-amber-200">· {t("keys_inactive")}</span>}
+                {(key !== "escape" || action !== "toggleOverlay") && <button type="button" className="grid h-6 w-6 place-items-center rounded hover:bg-white/10" aria-label={t("keys_remove",{key:readerKeyName(key,t),action:label})} onClick={() => saveKeys(action, saved.filter((item) => item !== key))}>×</button>}
+              </span>) : t("keys_none")}
             </div>
           </div>
-          <button type="button" className="yomi-button yomi-button-secondary" aria-label={`Record for ${label}`} aria-pressed={recordingAction === action}
+          <button type="button" className="yomi-button yomi-button-secondary" aria-label={t("keys_assign",{action:label})} aria-pressed={recordingAction === action}
             onClick={(event) => { event.currentTarget.focus(); setShortcutMessage(""); setRecordingAction(recordingAction === action ? null : action); }}
             onBlur={() => setRecordingAction(null)} onKeyDown={(event) => recordShortcut(event, action)}>
-            {recordingAction === action ? "Press a key…" : "Record"}
+            {t(recordingAction === action ? "keys_capture" : "keys_record")}
           </button>
         </div>;
       })}</div>
-      <button type="button" className="yomi-button yomi-button-secondary mt-5" onClick={() => { store.setCustomKeybinds(DEFAULT_READER_KEYBINDS); setShortcutMessage("Default shortcuts restored."); }}>Reset shortcuts</button>
+      <button type="button" className="yomi-button yomi-button-secondary mt-5" onClick={() => { store.setCustomKeybinds(DEFAULT_READER_KEYBINDS); setShortcutMessage(t("keys_restored")); }}>{t("keys_reset")}</button>
     </section>
   </div>;
 }

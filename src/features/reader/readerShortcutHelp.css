@@ -1,0 +1,20 @@
+.shortcut-sheet {
+  width:min(900px,100%); padding:24px; max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+  color:var(--text-strong); border-radius:20px;
+}
+.shortcut-sheet h2 { font:560 28px/1.25 var(--font-display); letter-spacing:-.03em }
+.shortcut-sheet>p { color:var(--text-muted); line-height:1.55 }
+.shortcut-sheet dl { margin-top:18px; columns:2; column-gap:32px; font-size:14px }
+.shortcut-sheet dl>div { display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:48px; padding:8px 0; border-top:1px solid var(--line); break-inside:avoid }
+.shortcut-sheet dt { min-width:0; overflow-wrap:anywhere }
+.shortcut-sheet dd { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px;
+  color:var(--text-muted); font-size:12px; max-width:60%; overflow-wrap:anywhere }
+.shortcut-sheet kbd { display:inline-grid; place-items:center; min-width:28px; min-height:28px; padding:3px 7px;
+  font-family:inherit; font-weight:600; line-height:1.35; text-align:center; color:var(--text-strong);
+  border:1px solid var(--line-strong); border-bottom-width:2px; border-radius:7px; background:var(--ink-900) }
+@media(max-width:800px){.shortcut-sheet{padding:16px}.shortcut-sheet dl{columns:1}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .shortcut-sheet{animation:room-arrive var(--room-reveal) var(--room-ease)}
+}
+@media(min-width:801px){.shortcut-sheet .shortcut-break{break-before:column}}

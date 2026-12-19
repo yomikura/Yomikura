@@ -4,6 +4,8 @@ import type { ReaderMode } from "../../stores/readerExperience";
 export const ADDITIONAL_READER_KEYBINDS = {
   firstPage: ["home"], lastPage: ["end"], previousChapter: ["["], nextChapter: ["]"],
   autoplay: ["p"], slower: [","], faster: ["."],
+  // Resolve last so existing custom H bindings always win.
+  toggleControls: ["h"],
 };
 
 // Keep the order used to resolve overlapping bindings from earlier versions.
@@ -17,19 +19,6 @@ export const DEFAULT_READER_KEYBINDS = {
 };
 export type ReaderKeyAction = keyof typeof DEFAULT_READER_KEYBINDS;
 export const readerKeyActions = Object.keys(DEFAULT_READER_KEYBINDS) as ReaderKeyAction[];
-export const readerActionLabels: Record<ReaderKeyAction, string> = {
-  nextPage: "Next page",
-  prevPage: "Previous page",
-  toggleOverlay: "Show controls or exit",
-  cycleFit: "Cycle fit mode",
-  cycleSpread: "Cycle page spread",
-  firstPage: "First page", lastPage: "Last page", previousChapter: "Previous chapter", nextChapter: "Next chapter",
-  autoplay: "Start or pause automatic reading", slower: "Slower", faster: "Faster",
-};
-
-export function readerKeyName(key: string) {
-  return ({ " ": "Space", arrowleft: "Left arrow", arrowright: "Right arrow", arrowup: "Up arrow", arrowdown: "Down arrow", escape: "Esc" } as Record<string, string>)[key] ?? key.toUpperCase();
-}
 
 export function isReservedReaderKey(key: string) {
   return !key || /^[?+=\-0]$|^f\d+$|^(escape|tab|control|shift|alt|altgraph|meta|capslock|numlock|scrolllock|audiovolumeup|audiovolumedown|audiovolumemute|contextmenu|unidentified|dead|process)$/i.test(key);

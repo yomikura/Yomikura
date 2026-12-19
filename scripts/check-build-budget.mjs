@@ -66,7 +66,7 @@ const limits = {
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
-  readerPageBytes: 127 * 1024, // measured strip position in the existing scroll frame
+  readerPageBytes: 127 * 1024 + 256, // independent controls shortcut
   readerChromeBytes: 19 * 1024, // 1 KiB for the lazy chapter picker filter, result count and reset
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
@@ -110,9 +110,9 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports and Reading desk use 144 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 48 * 1024,
+  readingTranslationPerLanguageBytes: 51 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -184,8 +184,8 @@ try {
   const updatesJsBytes = javascript.filter(({ file }) => /^(UpdatesPage|updateScope)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const updatesCssBytes = sizes.filter(({ file }) => /^UpdatesPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   // Both dialogs load on demand. Shared search code stays in its original route budget.
-  const commandBytes = javascript.filter(({file}) => /^(QuickOpen|ReaderShortcutHelp)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const commandCss = sizes.filter(({file}) => /^QuickOpen-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const commandBytes = javascript.filter(({file}) => /^(QuickOpen|ReaderShortcutHelp|readerKeyLabels)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const commandCss = sizes.filter(({file}) => /^(QuickOpen|ReaderShortcutHelp)-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const searchRoutes = javascript.filter(({file}) => /^(GlobalSearchPage|SourcesPage|SourceBrowsePage|SourceVisibility|CatalogReview)-[\w-]+\.js$/.test(path.basename(file)));
   const searchBytes = searchRoutes.reduce((sum, item) => sum + item.bytes, 0);
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
@@ -201,7 +201,7 @@ try {
   console.log("Book and download tools: " + chapterBytes + " bytes");
   if (searchRoutes.length !== 5 || searchBytes > 65 * 1024) failures.push("Discover search routes must be separate and stay under 65 KiB");
   console.log("Discover search routes: " + searchBytes + " bytes");
-  if (commandBytes > 9 * 1024 || commandCss > 3 * 1024) failures.push("Quick Open and shortcut help exceed the dialog budget");
+  if (commandBytes > 10 * 1024 || commandCss > 4 * 1024) failures.push("Quick Open and shortcut help exceed the dialog budget");
   console.log("Quick Open and shortcut help: " + commandBytes + " JS bytes, " + commandCss + " CSS bytes");
   // Collection editing is now loaded only on demand. Charge both dialogs
   // against existing unused tool capacity while preserving every individual cap.

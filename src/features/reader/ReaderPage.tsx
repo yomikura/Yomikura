@@ -1266,6 +1266,12 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       }
       if (e.repeat && (action !== "nextPage" && action !== "prevPage" ||
           ((action === "nextPage") !== (readerMode === "RTL") ? (idxB ?? idxA) >= pages.length - 1 : idxA === 0))) return;
+      if (action === "toggleControls") {
+        clearTimeout(pointerClickTimer.current);
+        setShowOverlay(value => !value);
+        readingSurface.current?.focus({ preventScroll: true });
+        return;
+      }
       if (action === "autoplay") {
         if (isAutoScrolling) pauseReading(); else if (turnReady && !blocked) resumeReading();
         return;
