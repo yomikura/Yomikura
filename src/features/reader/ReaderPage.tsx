@@ -1562,6 +1562,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         returnChapter={away ? {name:away.name,page:away.pageIndex,onReturn:()=>visitChapter(away.chapterId)} : undefined}
         returnPage={returnPoint?.pageIndex}
         onReturn={returnToPage}
+        onDistance={readerMode==="WEBTOON" && showOverlay && !aligningStrip ? webtoon.onDistance : undefined}
         onHeaderRef={webtoon.onHeaderRef}
         onFooterRef={onFooterRef}
         isAutoScrolling={isAutoScrolling}

@@ -10,6 +10,19 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
   const anchors = useRef(new Map<string, Anchor>());
   const visible = useRef(new Set<string>());
   const states = useRef(new Map<string, LoadState>());
+  const readyCounts = useRef(new Map<number, number>());
+  const distanceLabel = useRef<HTMLSpanElement | null>(null);
+  const lastDistance = useRef<{chapterId:number; pageIndex:number; whole:boolean; percent:number}>();
+  // This is a visual readout. Mounting the controls must never publish
+  // a new reading position, including during a restored session.
+  const onDistance = useCallback((node:HTMLSpanElement|null)=>{
+    distanceLabel.current=node;
+    if (!node) return;
+    const position=lastDistance.current;
+    const text=position && node.dataset.cursor===key(position.chapterId,position.pageIndex)
+      ? (position.whole ? node.dataset.chapter : node.dataset.page)+" "+position.percent+"%" : "";
+    if(node.textContent!==text)node.textContent=text;
+  },[]);
   const observer = useRef<IntersectionObserver>();
   const callback = useRef(onSelect); callback.current = onSelect;
   const enabledRef = useRef(enabled); enabledRef.current = enabled;
@@ -42,6 +55,22 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
     const distance = (rect: DOMRect) => Math.max(rect.top - line, line - rect.bottom, 0);
     const selected = candidates.find((item) => item.rect.top <= line && item.rect.bottom > line)
       ?? candidates.sort((a, b) => distance(a.rect) - distance(b.rect))[0];
+    // Never use placeholder heights to estimate chapter distance. Checking
+    // the ready count costs the same for a ten- and a thousand-page strip.
+    lastDistance.current=undefined;
+    if (selected && states.current.get(key(selected.chapterId,selected.pageIndex))==="ready") {
+      const group=selected.element.parentElement!;
+      const whole=readyCounts.current.get(selected.chapterId)===group.childElementCount;
+      const rect=whole ? group.getBoundingClientRect() : selected.rect;
+      const viewport=window.innerHeight-inset.current-footer.current;
+      const travel=rect.height-viewport;
+      if (viewport>0 && travel>1 && (whole || rect.height>window.innerHeight)) {
+        const offset=inset.current-rect.top;
+        const percent=offset>=travel-0.5 ? 100 : Math.max(0,Math.floor(100*offset/travel));
+        lastDistance.current={chapterId:selected.chapterId,pageIndex:selected.pageIndex,whole,percent};
+      }
+    }
+    onDistance(distanceLabel.current);
     if (!selected) return;
     active.current = { chapterId: selected.chapterId, pageIndex: selected.pageIndex };
     fraction.current = Math.max(0, Math.min(1, (line - selected.rect.top) / Math.max(1, selected.rect.height)));
@@ -50,7 +79,7 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
     callback.current(active.current, states.current.get(key(selected.chapterId, selected.pageIndex)) === "ready", selected.rect.bottom <= window.innerHeight - footer.current + 2,
       moved && selected.rect.height > window.innerHeight ? fraction.current : undefined, moved && intent.current);
     if (moved) intent.current = false;
-  }, []);
+  }, [onDistance]);
   const onLayout = useCallback(() => {
     layoutVersion.current += 1;
     cancelAnimationFrame(frame.current ?? 0);
@@ -76,6 +105,7 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
     if (!enabledRef.current) return;
     cancelAnimationFrame(jumpFrame.current ?? 0);
     intent.current = false;
+    lastDistance.current=undefined;
     const request = { chapterId, pageIndex, fraction: offset, started: performance.now(), version: layoutVersion.current, stable: 0 };
     pending.current = request; setTarget({ chapterId, pageIndex });
     active.current = { chapterId, pageIndex };
@@ -120,7 +150,10 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
   }, [jump]);
 
   const onImageState = useCallback((chapterId: number, pageIndex: number, state: LoadState) => {
-    states.current.set(key(chapterId, pageIndex), state);
+    const id = key(chapterId,pageIndex);
+    const delta = Number(state === "ready") - Number(states.current.get(id) === "ready");
+    if (delta) readyCounts.current.set(chapterId, (readyCounts.current.get(chapterId) ?? 0) + delta);
+    states.current.set(id, state);
     onLayout();
   }, [onLayout]);
   const onHeaderRef = useCallback((element: HTMLDivElement | null) => {
@@ -178,5 +211,5 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
     };
   }, [enabled, finish, realign, onLayout, canNavigate]);
   useEffect(() => () => headerObserver.current?.disconnect(), []);
-  return { jump, fraction, intent, realign, cancel: finish, target, onAnchor, onLayout, onImageState, onHeaderRef, headerInset, headerHeight };
+  return { jump, fraction, onDistance, intent, realign, cancel: finish, target, onAnchor, onLayout, onImageState, onHeaderRef, headerInset, headerHeight };
 }

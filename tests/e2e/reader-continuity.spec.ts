@@ -20,7 +20,7 @@ const picture = (chapter: number, index: number, height: number) => `<svg xmlns=
 
 async function fixture(page: Page, options: { vertical?: boolean; flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; infinite?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
   const records = new Map([
-    [12, { name: "First chapter", number: 1, heights: options.single ? [400] : options.tallPages ? [400, 3200, 2400, 3000] : [400, 900, 700, 500], page: options.saved ?? 0, read: false, bookmarked: false }],
+    [12, { name: "First chapter", number: 1, heights: options.single ? [options.tallPages?3200:400] : options.tallPages ? [400, 3200, 2400, 3000] : [400, 900, 700, 500], page: options.saved ?? 0, read: false, bookmarked: false }],
     [13, { name: "Second chapter", number: 2, heights: [500, 1000], page: 0, read: false, bookmarked: false }],
     [14, { name: "Third chapter", number: 3, heights: [650, 550, 800], page: 0, read: false, bookmarked: false }],
   ]);
@@ -1231,4 +1231,60 @@ test("immediate browser Back during a picker jump leaves a usable reading surfac
   const slider=page.locator(".folio-slider input");
   await slider.press("ArrowRight");
   await expect(slider).toHaveValue("2");
+});
+
+test("one tall page reports measured chapter distance and reverses without completing",async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const data=await fixture(page,{single:true,tallPages:true,infinite:false});
+  const hint=page.locator(".strip-distance");
+  const surface=readingSurface(page);
+  await expect(surface).toHaveAttribute("aria-busy","false");
+  await expect(hint).toHaveText("Chapter 0%");
+  await page.mouse.move(450,350);
+  await page.mouse.wheel(0,900);
+  const value=()=>hint.evaluate(el=>Number(el.textContent?.match(/\d+/)?.[0]??-1));
+  await expect.poll(value).toBeGreaterThan(5);
+  const middle=await value();
+  expect(middle).toBeLessThan(90);
+  await page.screenshot({path:info.outputPath("chapter-percent.png"),animations:"disabled"});
+  await page.mouse.wheel(0,-550);
+  await expect.poll(value).toBeLessThan(middle);
+  expect(data.writes.some(w=>w.patch.isRead)).toBe(false);
+  await expect(page).toHaveURL(/\/reader\/12$/);
+});
+
+test("unmeasured chapter pages never contribute invented distance or requests",async({page})=>{
+  const data=await fixture(page,{saved:1,tallPages:true,infinite:false});
+  await expect(readingSurface(page)).toHaveAttribute("aria-busy","false");
+  const hint=page.locator(".strip-distance");
+  await expect(hint).toHaveText(/^Page \d+%$/);
+  await page.mouse.move(440,380);
+  await page.mouse.wheel(0,700);
+  await expect.poll(()=>hint.evaluate(el=>parseInt(el.textContent!.split(" ")[1]))).toBeGreaterThan(5);
+  expect(data.pageFetches).toEqual([12]);
+  await expect(page.locator(".folio-slider input")).toHaveValue("1");
+  await page.mouse.click(500,320);
+  await expect(hint).toHaveCount(0);
+});
+
+test("a loaded chapter measures its own bounds without counting the next chapter",async({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await fixture(page,{saved:3});
+  const second=fullPage(page,13,0);
+  await expect(second).toHaveCSS("opacity","1");
+  await second.evaluate(el=>{
+    const top=el.getBoundingClientRect().top;
+    window.scrollBy({top:top-100,behavior:"instant"});
+  });
+  await expect(page).toHaveURL(/\/reader\/13$/);
+  await expect(fullPage(page,13,1)).toHaveCSS("opacity","1");
+  const hint=page.locator(".strip-distance");
+  await expect(hint).toHaveText(/^Chapter \d+%$/);
+  await expect(hint).toHaveAttribute("data-cursor","13:0");
+  await expect.poll(()=>hint.evaluate(el=>parseInt(el.textContent!.split(" ")[1]))).toBeLessThan(10);
+  await page.mouse.move(450,340);
+  await page.mouse.wheel(0,320);
+  await expect.poll(()=>hint.evaluate(el=>parseInt(el.textContent!.split(" ")[1]))).toBeGreaterThan(10);
+  await page.mouse.wheel(0,-320);
+  await expect.poll(()=>hint.evaluate(el=>parseInt(el.textContent!.split(" ")[1]))).toBeLessThan(10);
 });

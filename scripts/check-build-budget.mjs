@@ -66,7 +66,7 @@ const limits = {
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
-  readerPageBytes: 126 * 1024,
+  readerPageBytes: 127 * 1024, // measured strip position in the existing scroll frame
   readerChromeBytes: 19 * 1024, // 1 KiB for the lazy chapter picker filter, result count and reset
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
@@ -110,7 +110,7 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 130 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 132 additional
   // messages. Only the selected language is loaded.
   readingTranslationPerLanguageBytes: 47 * 1024,
   setupGuideTranslationBytes: 15 * 1024,

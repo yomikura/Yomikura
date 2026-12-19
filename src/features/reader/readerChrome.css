@@ -83,6 +83,8 @@
 .folio-side.on-left .folio-peek { right:auto; left:calc(100% + 18px); }
 .yomi-reader-page-count { width: auto; min-width: 52px; padding-inline: 8px; white-space: nowrap; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .yomi-reader-page-count span span { color: var(--text-muted); font-weight: 500; }
+.strip-distance:not(:empty) { font-size:11px; color:var(--room-accent); line-height:1; min-width:10ch; }
+.strip-distance:empty { display:none; }
 .yomi-reader-seek input { --unread-track:color-mix(in srgb,var(--text-muted) 84%,var(--ink-900)); flex: 1; min-width: 0; height: 32px; appearance: none; cursor: pointer; touch-action: none; background: transparent; border-radius: 5px; }
 .yomi-reader-seek input::-webkit-slider-runnable-track { block-size: 5px; border-radius: 8px; background: linear-gradient(to var(--reader-progress-side), rgb(var(--yomi-signature)) var(--reader-progress), var(--unread-track) var(--reader-progress)); }
 .yomi-reader-seek input::-webkit-slider-thumb { width: 15px; height: 15px; margin-block-start: -5px; border: 2px solid var(--ink-900); border-radius: 50%; background: rgb(var(--yomi-signature)); appearance: none; }

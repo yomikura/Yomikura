@@ -115,6 +115,7 @@ interface ReaderOverlayProps {
   returnChapter?:{name:string;page:number;onReturn:()=>void};
   returnPage?: number;
   onReturn?: () => void;
+  onDistance?: (node:HTMLSpanElement|null)=>void;
   onHeaderRef?: (element: HTMLDivElement | null) => void;
   onFooterRef?: (element: HTMLDivElement | null) => void;
   isAutoScrolling: boolean;
@@ -160,7 +161,7 @@ export function ReaderOverlay({
   onToggleOverride,
   buildPageUrl,
   onJumpToPage, returnPage, onReturn, returnChapter,
-  onHeaderRef,
+  onDistance, onHeaderRef,
   onFooterRef,
   isAutoScrolling,
   onToggleAutoScroll,
@@ -337,6 +338,9 @@ export function ReaderOverlay({
             <span className="sr-only">{t("reader_page_previews")}</span>
             <span className="sr-only">{t("reader_pages_total", { page: shownPage + 1, total: totalPages })}</span>
             <span aria-hidden="true">{shownPage + 1} <span>/ {totalPages}</span></span>
+            {onDistance && <span key={chapterPicker.activeChapterId+":"+currentPage} data-cursor={chapterPicker.activeChapterId+":"+currentPage} className="strip-distance"
+              ref={onDistance} data-page={t("strip_page")} data-chapter={t("strip_chapter")}
+              style={{visibility:seekPreview===null?"visible":"hidden"}}/>}
           </button>
           <ChapterLink id={nextChapterId} name={nextName} rtl={rtl} onContinue={onNext} />
         </div>

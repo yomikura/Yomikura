@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  strip_page: "페이지",
+  strip_chapter: "회차",
   sample_next: "다음 미열람 회차",
   sample_missing: "일치 항목 없음",
   sample_multiple: "여러 항목 일치",

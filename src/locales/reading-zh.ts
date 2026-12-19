@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  strip_page: "本页",
+  strip_chapter: "本章",
   sample_next: "下一未读章节",
   sample_missing: "无匹配",
   sample_multiple: "多个匹配项",

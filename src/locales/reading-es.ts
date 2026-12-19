@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  strip_page: "Página",
+  strip_chapter: "Capítulo",
   sample_next: "Siguiente sin leer",
   sample_missing: "Sin coincidencia",
   sample_multiple: "Varias coincidencias",

@@ -1,4 +1,6 @@
 export default {
+  strip_page: "Page",
+  strip_chapter: "Chapter",
   sample_next: "Next unread",
   sample_missing: "No match",
   sample_multiple: "Multiple matches",
