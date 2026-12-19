@@ -79,8 +79,9 @@ export default function NotificationSettings(){
     <h2 id="system-notifications" tabIndex={-1}><BellIcon aria-hidden="true"/>System notifications</h2>
     <p>{desktop?"While Yomikura is open, minimized or running in the tray. Quitting stops delivery.":"While a Yomikura tab or installed web app is running. A suspended tab may deliver late. No push service is connected."}</p>
     <div className="notice-access">
-      <span>{blocked?"Paused for privacy":on?"On for this device":access==="denied"?"Blocked by the system":access==="unavailable"?"Unavailable here":access?"Off for this device":"Checking permission…"}</span>
+      <span>{blocked?"Paused for privacy":on?"On for this device":access==="denied"?"Blocked by the system":access==="unavailable"?"Unavailable here":access==="default" && choices.enabled?"Browser permission required":access?"Off for this device":"Checking permission…"}</span>
       {on && <button className="yomi-button yomi-button-secondary" type="button" disabled={busy || blocked} onClick={()=>void test()}>Send test</button>}
+      {access==="default" && choices.enabled && !desktop && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || blocked} onClick={()=>void enable()}>Allow in browser</button>}
       {choices.enabled ? <button className="yomi-button yomi-button-secondary" type="button" onClick={()=>save({enabled:false})}>Turn off</button> :
         <button className="yomi-button yomi-button-primary" type="button" disabled={busy || blocked || !access || access==="denied" || access==="unavailable"} onClick={()=>void enable()}>Enable notifications</button>}
     </div>
@@ -94,8 +95,10 @@ export default function NotificationSettings(){
       {!choices.private && option("artwork","Show cover art","Use a locally available cover for a single book. It may remain in system notification history.")}
       <h3>Notify me about</h3>
       <p>Progress updates are silent and replace each other. {choices.private && "Turn off Hide activity details to see percentages."}</p>
+      <div className="notice-topics">
       {(Object.keys(categories) as Category[]).map(k=>option(k,categories[k], k==="chapters" ?
         (mockMode?"Connect a library for new chapters.":"Follows your release filters. Also enables in-app chapter notices.") : undefined))}
+      </div>
       <h3>Quiet hours</h3>
       <div className="yomi-preference-grid">
         <label className="yomi-preference-choice">Quiet hours start<input type="time" className="yomi-field" value={clock.quietFrom} onChange={e=>time({quietFrom:e.target.value})}/></label>

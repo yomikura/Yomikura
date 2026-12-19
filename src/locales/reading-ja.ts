@@ -3,6 +3,11 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "更新を確認",
   retain_cancelled: "キャンセル後もページを保持",
+  history_all: "すべて",
+  history_reading: "読書中",
+  history_membership: "ライブラリの登録状況",
+  history_all_titles: "すべての作品",
+  history_outside: "未登録",
   retention_duration: "保持期間",
   retention_budget: "ライブラリごとの容量",
   retention_shorten: "上限を下げると一時ページがすぐに削除されることがあります。保存済みの章は残ります。",

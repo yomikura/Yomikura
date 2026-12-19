@@ -1,7 +1,7 @@
 import { canSaveBrowserChapters } from "../../stores/useDownloadStore";
 import { SettingsLink } from "../SettingsLink";
 import { ThemedSelect } from "../ui/ThemedSelect";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { BookOpen, Palette, Plus, Sliders, Trash2 } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { type ReaderMode, isTauri, useSettingsStore } from "../../stores/useSettingsStore";
@@ -32,7 +32,6 @@ export function ReaderSettingsPanel() {
   const [addingPreset, setAddingPreset] = useState(false);
   const [recordingAction, setRecordingAction] = useState<ReaderKeyAction | null>(null);
   const [shortcutMessage, setShortcutMessage] = useState("");
-  const jumpTarget = useRef<HTMLElement | null>(null);
   const toggle = isTauri() ? "flex items-center gap-3 text-sm text-slate-300" : "yomi-preference-toggle room-toggle";
   const activeKeys = effectiveReaderKeys(store.customKeybinds);
   const saveKeys = (action: ReaderKeyAction, keys: string[]) => store.setCustomKeybinds({ ...store.customKeybinds, [action]: keys });
@@ -66,27 +65,6 @@ export function ReaderSettingsPanel() {
       <p className="mt-3 break-all text-sm text-slate-300">Current server: {legacyTarget?.isDemo ? "Demo sandbox" : legacyTarget?.serverBaseUrl ?? "Enter a valid server URL first"}</p>
       <button type="button" className="yomi-button yomi-button-secondary mt-4" disabled={!legacyTarget} onClick={() => void recoverLegacySettings()}>Use earlier settings on this server</button>
     </section>}
-    {!isTauri() && <div className="room-index">
-      <ThemedSelect aria-label="Jump to reader preferences" className="yomi-field" value="" placeholder="Jump to section"
-        onValueChange={id => { jumpTarget.current = document.getElementById(id); }}
-        onCloseAutoFocus={event => {
-          const target = jumpTarget.current;
-          jumpTarget.current = null;
-          if (!target?.isConnected) return;
-          event.preventDefault();
-          target.tabIndex = -1;
-          target.focus({ preventScroll: true });
-          target.scrollIntoView({ block: "start", behavior: "instant" });
-        }}>
-        <option value="reading-display-title">Display</option>
-        <option value="chapter-continuation-title">Continuation</option>
-        <option value="reader-touch-title">Navigation and touch</option>
-        <option value="reader-wide-title">Wide pages</option>
-        <option value="chapter-swipes">Chapter swipes</option>
-        <option value="reader-presets-title">Presets</option>
-        <option value="reader-shortcuts-title">Shortcuts</option>
-      </ThemedSelect>
-    </div>}
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-preferences-title">
       <h2 id="reader-preferences-title" className="flex items-center gap-2 text-lg font-semibold text-white"><BookOpen className="h-5 w-5 text-yomi-jade" />Reader preferences</h2>
       <p className="mt-2 text-sm text-slate-400">Defaults apply everywhere unless a title has its own override.</p>
@@ -100,8 +78,8 @@ export function ReaderSettingsPanel() {
         <label className="text-sm text-slate-300">Concurrent chapter downloads<ThemedSelect id="reader-concurrent-downloads" aria-label="Concurrent chapter downloads" value={store.downloadConcurrency} onValueChange={(value) => store.setDownloadConcurrency(Number(value))} className="yomi-field mt-2 w-full"><option value={1}>1 — conservative</option><option value={2}>2 — recommended</option><option value={3}>3 — faster</option><option value={4}>4 — maximum</option></ThemedSelect></label>
         </>}
       </div>
-      <div className="mt-6"><StripPageGap id="reader-long-strip-gap" value={store.experience.reader.stripPageGap} onChange={(stripPageGap) => store.updateExperience((current) => ({ reader: { ...current.reader, stripPageGap } }))} /></div>
-      <div className="mt-6 space-y-3 border-t border-white/10 pt-6"><label className={toggle}><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{t("infinite_reading")}</label><label className={toggle}><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
+      <div className="reader-gap"><StripPageGap id="reader-long-strip-gap" value={store.experience.reader.stripPageGap} onChange={(stripPageGap) => store.updateExperience((current) => ({ reader: { ...current.reader, stripPageGap } }))} /></div>
+      <div className="reader-basics"><label className={toggle}><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{t("infinite_reading")}</label><label className={toggle}><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
     </section>
 
     {!isTauri() && <div className="room-policy">
@@ -130,14 +108,14 @@ export function ReaderSettingsPanel() {
       </label>
       <p className="mt-2 text-sm text-slate-400">Choose Record, then press a key. Esc cancels. Page keys follow the reading direction.</p>
       <p role="status" className="mt-2 text-sm text-yomi-jade">{shortcutMessage}</p>
-      <div className="mt-4 space-y-3">{readerKeyActions.map((action) => {
+      <div className="shortcut-rows">{readerKeyActions.map((action) => {
         const label = readerActionLabels[action];
         const saved = savedReaderKeys(store.customKeybinds, action);
         const keys = [...new Set(action === "toggleOverlay" ? ["escape", ...saved] : saved)];
-        return <div key={action} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-3">
+        return <div key={action} className="shortcut-row">
           <div>
             <p className="text-sm font-semibold">{label}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            <div className="flex flex-wrap gap-1.5 text-xs">
               {keys.length ? keys.map((key) => <span key={key} className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1">
                 {readerKeyName(key)}{activeKeys.get(key) !== action && <span className="text-amber-200">· Inactive</span>}
                 {(key !== "escape" || action !== "toggleOverlay") && <button type="button" className="grid h-6 w-6 place-items-center rounded hover:bg-white/10" aria-label={`Remove ${readerKeyName(key)} from ${label}`} onClick={() => saveKeys(action, saved.filter((item) => item !== key))}>×</button>}

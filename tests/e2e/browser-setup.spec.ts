@@ -19,6 +19,18 @@ for (const [palette, mode, width] of [["ember", "dark", 1440], ["moonstone", "li
     await expect(page.getByRole("link", { name: "Download Yomikura Desktop", exact: true })).toHaveAttribute("href", "https://github.com/Yumekaz/Yomikura/releases/latest");
     await expect(page.getByRole("navigation", { name: "Browser setup steps" }).getByRole("link")).toHaveCount(4);
     await expect(page.getByRole("link", { name: "Download Suwayomi", exact: true })).toHaveAttribute("href", "https://github.com/Suwayomi/Suwayomi-Server/releases/latest");
+    if(width>=1024){
+      const steps=page.getByRole("navigation",{name:"Browser setup steps"});
+      await steps.getByRole("link").last().press("Enter");
+      await expect(page).toHaveURL(/\/setup#guide-read$/);
+      await expect(page.locator("#guide-read h2")).toBeInViewport();
+      await expect(steps).toBeInViewport();
+      await expect(page.locator("#guide-read h2")).toBeFocused();
+      await page.reload();
+      await expect(page.locator("#guide-read h2")).toBeInViewport();
+      await steps.getByRole("link").first().click();
+      await expect(page).toHaveURL(/\/setup#guide-install$/);
+    }
     await page.getByText("Which download should I choose?", { exact: true }).click();
     await expect(page.getByText(/The Windows ZIP includes Java/)).toBeVisible();
     await expect(page.getByText(/For a separate library, create an empty folder/)).toBeVisible();

@@ -1,3 +1,4 @@
+import {SettingsIndex} from "./SettingsIndex";
 import {signal as alertSignal} from "../notifications/signal";
 import { SettingsActivitySlot } from "../components/settings/SettingsActivity";
 import { ProfileSwitcher } from "../components/layout/ProfileSwitcher";
@@ -505,6 +506,8 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       <header className="prefs-head">
         <button className="prefs-mobile yomi-icon-button" aria-label={t("settings")} onClick={() => openIndex(false)}><ArrowLeft /></button>
         <h2 ref={heading} tabIndex={-1}>{t(SETTINGS_TAB_TRANSLATIONS[activeTab])}</h2>
+        {["reader","library","offline","advanced","backup","privacy"].includes(activeTab) &&
+          <SettingsIndex key={activeTab} content={content} section={activeTab}/>}
         <button className="prefs-mobile yomi-icon-button" aria-label="Find a setting" onClick={() => openIndex(true)}><Search /></button>
         <button type="button" className="yomi-icon-button" aria-label={t("close")} onClick={close}><X aria-hidden="true" /></button>
       </header>

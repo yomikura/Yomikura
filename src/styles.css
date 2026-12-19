@@ -1374,6 +1374,10 @@ a.yomi-text-link { text-decoration: underline; text-underline-offset: 3px; }
 .journal-tools { justify-content: space-between; margin: 20px 0 14px; gap: 12px; }
 .journal-tabs button { padding: 0 13px; min-height: 38px; border-radius: 10px; font-size: 13px; font-weight: 550; color: var(--text-muted); }
 .journal-tabs button[aria-pressed=true], .journal-tabs button:hover { color: var(--text-strong); background: var(--ink-800); }
+.yomi-history .journal-tools > .journal-tabs{flex:1 1 auto}
+.journal-tools .history-query{display:flex;gap:10px;align-items:flex-start;flex:1 1 300px;min-width:0;max-width:475px}
+.history-query .yomi-select-trigger{max-width:50%}
+.yomi-history .journal-tools .yomi-search{min-width:0}
 .yomi-history .journal-tools { padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
 .yomi-history .yomi-timeline-group { display: block; }
 .yomi-history .yomi-timeline-date { position: static; padding: 0; color: var(--text-strong); font: 580 24px var(--font-display); letter-spacing: -.03em; }

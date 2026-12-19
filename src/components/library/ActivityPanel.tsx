@@ -44,7 +44,7 @@ export default function ActivityPanel({close}: {close: () => void}) {
     onCancel={event=>{event.preventDefault();close()}}>
     <div>
       <header><h2>{t("activity_hub")}</h2><button type="button" className="yomi-icon-button" aria-label={t("close")} onClick={close}><X/></button></header>
-      <section>
+      <section data-idle={backend?.isDemo || enabled && !!info && !info.isRunning || undefined}>
         <h3><BookOpen/>{t("updates")}</h3>
         {backend?.isDemo ? t("no_activity") : !enabled || checks.isError ? unavailable : checks.isPending ? t("loading_updates") :
           !info ? unavailable : info.isRunning ? <><strong>{t("checking_titles")}</strong>
@@ -52,8 +52,8 @@ export default function ActivityPanel({close}: {close: () => void}) {
             <progress max={info.totalJobs} value={info.finishedJobs ?? 0} aria-label={t("updates")}/></>}
           </> : t("no_activity")}
       </section>
-      <section>
-        <h3><HardDrive/>{t("on_device")}<b>{count(jobs.length)}</b></h3>
+      <section data-idle={!jobs.length || undefined}>
+        <h3><HardDrive/>{t("on_device")}{jobs.length>0 && <b>{count(jobs.length)}</b>}</h3>
         {!jobs.length && t("no_activity")}
         {jobs.slice(0,5).map(([id,job])=><div key={id}>
           <TransferGlyph job={job} />
@@ -62,14 +62,14 @@ export default function ActivityPanel({close}: {close: () => void}) {
           {!!job.total && <b>{count(job.progress)} / {count(job.total)}</b>}
         </div>)}
       </section>
-      {!backend?.isDemo && <section>
-        <h3><Server/>{t("on_server")}{enabled && server.isSuccess && <b>{count(queue.length)}</b>}</h3>
+      {!backend?.isDemo && <section data-idle={enabled && server.isSuccess && !queue.length || undefined}>
+        <h3><Server/>{t("on_server")}{enabled && server.isSuccess && queue.length>0 && <b>{count(queue.length)}</b>}</h3>
         {!enabled || server.isError ? unavailable : server.isPending ? t("loading_server_queue") :
           !queue.length ? t("no_activity") : queue.slice(0,5).map(item=>{
             const phase = item.state==="ERROR" ? "failed" : item.state==="QUEUED" ? "queued" :
               server.data.downloadStatus.state==="STOPPED" ? "paused" : "active";
             return <div key={item.chapter.id}><TransferGlyph phase={phase} fraction={item.progress}/>
-              <span><bdi>{privateMode ? t("downloads") : item.chapter.name}</bdi><small>{t(phaseLabels[phase])}</small></span>
+              <span><bdi>{privateMode ? t("downloads") : item.manga.title+" · "+item.chapter.name}</bdi><small>{t(phaseLabels[phase])}</small></span>
             </div>;
           })}
       </section>}

@@ -231,17 +231,19 @@ export default function HistoryPage() {
       </div>
       <div className="journal-tools">
         <div className="journal-tabs">
-          {Object.entries({ all: language === "en" ? "All" : t("history"), reading: language === "en" ? "In progress" : t("reader_current_chapter"), finished: t("chapter_end_finished"), device: language === "en" ? "On device" : t("on_device") }).map(([value, label]) =>
+          {Object.entries({ all: t("history_all"), reading: t("history_reading"), finished: t("chapter_end_finished"), device: language === "en" ? "On device" : t("on_device") }).map(([value, label]) =>
             <button key={value} aria-pressed={filter === value} onClick={() => setView({ filter: value })}>{label}</button>)}
         </div>
-        <ThemedSelect className="!w-auto" aria-label="Library membership" value={libraryFilter} onValueChange={(value) => setView({ libraryFilter: value })}>
-          <option value="all">All titles</option>
+        <div className="history-query">
+        <ThemedSelect className="!w-auto" aria-label={t("history_membership")} value={libraryFilter} onValueChange={(value) => setView({ libraryFilter: value })}>
+          <option value="all">{t("history_all_titles")}</option>
           <option value="library" disabled={!membershipKnown}>{t("in_library")}</option>
-          <option value="outside" disabled={!membershipKnown}>Outside Library</option>
+          <option value="outside" disabled={!membershipKnown}>{t("history_outside")}</option>
         </ThemedSelect>
-        <div className="flex w-full max-w-xs flex-col gap-2"><label className="yomi-search !w-full"><Search aria-hidden="true" /><span className="sr-only">{t("search_history")}</span><input type="search" maxLength={120} value={searchQuery} onChange={(event) => setView({ searchQuery: event.target.value })} placeholder={language === "en" ? "Search history…" : t("search_history") + "…"} /></label>
+        <div className="flex min-w-0 flex-1 flex-col gap-2"><label className="yomi-search !w-full"><Search aria-hidden="true" /><span className="sr-only">{t("search_history")}</span><input type="search" maxLength={120} value={searchQuery} onChange={(event) => setView({ searchQuery: event.target.value })} placeholder={language === "en" ? "Search history…" : t("search_history") + "…"} /></label>
           {(!canSearchServer || historyError) && <p className="text-xs text-slate-400" role="status">{t("device_history_search")} {historyError && <button className="yomi-text-link" type="button" onClick={retryHistory}>{t("retry_server_history")}</button>}</p>}
           {canSearchServer && currentSearch && titleMatches.data?.capped && <p className="text-xs text-slate-400" role="status">Showing matches from the first 2,000 books. Use a longer title to narrow the search.</p>}
+        </div>
         </div>
       </div>
 

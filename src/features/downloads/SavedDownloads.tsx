@@ -90,8 +90,8 @@ export function StoragePanel({ savedBytes, onReview }: { savedBytes: number; onR
         {storageUsage >= storageQuota*.9 && <p role="status">Less than 10% of estimated site storage remains. Review saved copies before downloading more.</p>}
         <progress value={storageUsage} max={storageQuota} aria-label="Estimated site storage used" />
       </> : <p role="status">Storage estimate unavailable</p>}
-      <p>Offline chapters in this library <strong>{!savedBytes && !complete ? "Unknown" : (complete ? "" : "At least ") + storageSize(savedBytes)}</strong></p>
-      <p>The estimated {isTauri() ? "WebView2" : "browser"} quota includes other site data. Free disk space may differ.</p>
+      <p className="storage-total">Offline chapters in this library <strong>{!savedBytes && !complete ? "Unknown" : (complete ? "" : "At least ") + storageSize(savedBytes)}</strong></p>
+      <p className="storage-hint">The estimated {isTauri() ? "WebView2" : "browser"} quota includes other site data. Free disk space may differ.</p>
       {cachedChapters.length > 0 && <button type="button" className="yomi-button yomi-button-secondary" onClick={onReview}>Review copies</button>}
     </aside>
       {!isTauri() && owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}

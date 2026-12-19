@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useHref, useNavigate } from "react-router-dom";
+import { Link, useHref, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowRight, BookOpen, Check, CheckCircle2, Download, ExternalLink, HardDrive, Laptop, Link2, Loader2, Monitor, Play, Puzzle, Search, Server, WifiOff } from "lucide-react";
 import { BrandLogo, ReadingSpirit } from "../../components/Brand";
@@ -39,6 +39,15 @@ function BrowserSetupGuide({ copy, guideLanguage }: { copy: GuideMessages; guide
   const { t, language } = useTranslation();
   const navigate = useNavigate();
   const guideHref = useHref("/setup");
+  const {hash}=useLocation();
+  useEffect(()=>{
+    if(!/^#guide-(install|connect|sources|read)$/.test(hash))return;
+    // The guide is lazy. Restore the fragment after route scroll restoration.
+    const step=document.getElementById(hash.slice(1));
+    const heading=step?.querySelector("h2");
+    if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
+    step?.scrollIntoView({block:"start",behavior:"instant"});
+  },[hash]);
   const connectionStatus = useSettingsStore((state) => state.connectionStatus);
   const serverBaseUrl = useSettingsStore((state) => state.serverBaseUrl);
   const mockMode = useSettingsStore((state) => state.mockMode);
@@ -101,8 +110,9 @@ function BrowserSetupGuide({ copy, guideLanguage }: { copy: GuideMessages; guide
       </section>
     </div>
 
+    <div className="guide-process">
     <nav lang={guideLanguage} className="yomi-guide-steps-nav" aria-label={copy.steps}>
-      {[[ "guide-install", copy.install ], [ "guide-connect", copy.connect ], [ "guide-sources", copy.sources ], [ "guide-read", copy.read ]].map(([id, name], index) => <a key={id} href={`#${id}`}><span>{index + 1}</span>{name}</a>)}
+      {[[ "guide-install", copy.install ], [ "guide-connect", copy.connect ], [ "guide-sources", copy.sources ], [ "guide-read", copy.read ]].map(([id, name], index) => <a key={id} href={guideHref + "#" + id}><span>{index + 1}</span>{name}</a>)}
     </nav>
 
     <ol className="yomi-guide-steps" lang={guideLanguage}>
@@ -195,6 +205,7 @@ function BrowserSetupGuide({ copy, guideLanguage }: { copy: GuideMessages; guide
         <Diagram label={copy.nextChapter}><div className="yomi-guide-shelf-visual" aria-hidden="true"><Search /><span>{copy.findStory}</span><div className="yomi-guide-mini-books"><i /><i /><i /></div><div className="yomi-guide-reading-card"><BookOpen /><span>{copy.continue}</span><ArrowRight /></div></div></Diagram>
       </li>
     </ol>
+    </div>
 
     <section lang={guideLanguage} className="yomi-guide-keep" aria-labelledby="guide-keep-title">
       <div><HardDrive aria-hidden="true" /><h2 id="guide-keep-title">{copy.storageTitle}</h2></div>

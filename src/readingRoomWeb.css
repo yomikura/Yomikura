@@ -334,7 +334,7 @@
   .web-room .yomi-book-synopsis h2 { margin-bottom:9px; }
   .web-room .yomi-manga-detail .yomi-book-shortcuts { padding-top:6px; }
   .web-room .yomi-book-synopsis .yomi-book-genres { margin-block:10px; }
-  .web-room .yomi-history .journal-tools > div:last-child { flex:1 1 155px; min-width:0; }
+  .web-room .yomi-history .journal-tools > .history-query { flex:1 1 100%;max-width:none }
   .web-room .yomi-history .journal-tools > .journal-tabs { flex-basis:100%; }
   .web-room .yomi-history .journal-tools .yomi-search { min-width:0; }
   .web-room :is(.yomi-update-book-actions,.yomi-update-summary) { grid-column:2; }
@@ -721,4 +721,27 @@
   .web-room .feed-tabs { column-gap:10px }
   .web-room .feed-tabs button { gap:5px }
   .web-room .feed-toggle::before { margin-inline:2px }
+}
+
+/* The agenda follows the date grid in keyboard order at every width. */
+.room-insights { container-type:inline-size }
+.release-layout {display:grid; gap:20px; align-items:start}
+.release-layout>* {min-width:0}
+.release-list {border-block-start:1px solid var(--line);padding-block:16px}
+.release-list h2,.release-list strong {color:var(--text-strong)}
+.release-list .yomi-surface-row {grid-template-columns:minmax(0,1fr) auto;min-height:88px;gap:10px}
+.release-list :is(.yomi-row-title,.yomi-row-copy>p) {white-space:normal;overflow-wrap:anywhere}
+.release-list .yomi-row-copy>p {line-height:1.5;font-size:13px}
+.release-list .yomi-row-copy small {font-size:12px}
+.release-list .yomi-surface-row:hover{background:var(--ink-850)}
+.release-layout .yomi-calendar-day {min-height:clamp(46px,6.3vh,62px);gap:3px}
+@container (min-width: 700px) {
+  .release-layout:not([data-week]) {grid-template-columns:minmax(410px,1.6fr) minmax(250px,1fr);gap:clamp(16px,2vw,28px)}
+  .release-layout:not([data-week]) .release-list {padding-top:20px;border-color:var(--room-accent)}
+}
+@container (min-width:700px) and (max-width:870px){
+  .release-layout:not([data-week]) .room-calendar {padding:16px}
+  .release-layout:not([data-week]) .room-calendar>div:first-child{margin-bottom:8px}
+  .release-layout:not([data-week]) .room-calendar h2{font-size:20px}
+  .release-layout:not([data-week]) .room-calendar .yomi-button{padding-inline:8px}
 }

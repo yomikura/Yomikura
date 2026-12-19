@@ -74,3 +74,26 @@ test("history menu keyboard restores focus, confirms reset separately, and can r
   await reread.press("Enter");
   await expect(page).toHaveURL(/\/reader\/51$/);
 });
+
+test("translated History keeps membership and search together when filters wrap",async({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await page.route("**/api/graphql",route=>route.abort());
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+    mockMode:true,connectionStatus:"connected",language:"de",serverBaseUrl:"http://127.0.0.1:4567"
+  }})));
+  await page.goto("/history");
+  const tools=page.locator(".journal-tools");
+  const membership=tools.getByRole("combobox",{name:"Bibliotheksstatus"});
+  const search=tools.getByRole("searchbox");
+  await expect(membership).toContainText("Alle Titel");
+  await expect(tools.getByRole("button",{name:"Angefangen"})).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const box=await membership.boundingBox();
+  const field=await search.boundingBox();
+  expect(Math.abs(box!.y+box!.height/2-field!.y-field!.height/2)).toBeLessThan(3);
+  expect(field!.width).toBeGreaterThan(120);
+  expect(field!.x+field!.width).toBeLessThanOrEqual(1024);
+  await membership.focus();
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+});

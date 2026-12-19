@@ -3,6 +3,11 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "检查更新",
   retain_cancelled: "取消后保留页面",
+  history_all: "全部",
+  history_reading: "阅读中",
+  history_membership: "书库状态",
+  history_all_titles: "所有作品",
+  history_outside: "未加入书库",
   retention_duration: "保留时长",
   retention_budget: "每个书库的空间上限",
   retention_shorten: "降低上限可能会立即删除临时页面，已保存的章节不受影响。",

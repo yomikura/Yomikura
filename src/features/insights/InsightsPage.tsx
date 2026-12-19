@@ -248,7 +248,7 @@ function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; 
   for (const row of rows) if (row.estimate && !row.estimate.overdue) events.set(row.estimate.date, (events.get(row.estimate.date) ?? 0) + 1);
   const matching = rows.filter((row) => row.estimate && !row.estimate.overdue && (selected !== null ? row.estimate.date === selected : week ? row.estimate.date>=weekStart && row.estimate.date<weekStart+7*86400000 : row.estimate.date >= monthStart && row.estimate.date < nextMonth));
   return <>
-    <p className="mb-5 max-w-2xl text-sm leading-6 text-slate-400">These are estimates from recent chapter dates, never promised releases. Irregular, sparse and overdue patterns stay outside the calendar.</p>
+    <p className="mb-4 max-w-3xl text-sm leading-6 text-slate-400">These are estimates from recent chapter dates, never promised releases. Irregular, sparse and overdue patterns stay outside the calendar.</p>
     {categories.length > 0 && <div className="mb-5 text-sm text-slate-300">
       <details><summary ref={filterSummary} className="cursor-pointer">Filter collections</summary>
         <div className="mt-3 flex flex-wrap gap-2">{categories.map((item) => <button type="button" className="yomi-button yomi-button-secondary" aria-label={`${item.name}: ${filters[item.id] ?? "any"}`} key={item.id} onClick={() => setFilters((current) => ({ ...current, [item.id]: nextFilterChoice(current[item.id] ?? "any") }))}>{item.name}{filters[item.id] === "include" ? " · Include" : filters[item.id] === "exclude" ? " · Exclude" : ""}</button>)}</div>
@@ -259,6 +259,7 @@ function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; 
         <button type="button" className="yomi-text-link text-xs" onClick={() => { setFilters({}); filterSummary.current?.focus(); }}>Clear collection filters</button>
       </div>}
     </div>}
+    <div className="release-layout" data-week={week || undefined}>
     <section className="room-calendar yomi-surface p-4 sm:p-6" aria-label="Release calendar">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl text-slate-100" aria-live="polite">{date.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" })}</h2>
@@ -287,7 +288,8 @@ function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; 
         ><span>{new Date(day).getUTCDate()}</span>{events.has(day) && <small>{events.get(day)}<span className="sr-only"> estimated releases</span></small>}</button>)}
       </div>
     </section>
-    {selected!==null && <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+    <section className="release-list" aria-label="Release estimates">
+    {selected===null ? <h2 className="font-display text-xl">{week?"Weekly estimates":"Monthly estimates"}</h2> : <div className="flex flex-wrap items-center gap-3 text-sm">
       <strong>{new Date(selected).toLocaleDateString(undefined,{dateStyle:"full",timeZone:"UTC"})}</strong>
       <button type="button" className="yomi-text-link" onClick={()=>{setSelected(null);goTo(selected,true);}}>Show whole {week?"week":"month"}</button>
     </div>}
@@ -295,5 +297,7 @@ function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; 
       {matching.length ? <div className="yomi-surface">{matching.sort((a, b) => a.estimate!.date - b.estimate!.date).map(({ book, estimate }) => <BookLink key={book.id} bookId={book.id} className="yomi-surface-row"><div className="yomi-row-copy"><span className="yomi-row-title">{book.title}</span><p>Estimated {new Date(estimate!.date).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })} · Usually every {estimate!.interval} days</p><small>Based on {estimate!.samples} recent release days</small></div><ChevronRight className="h-4 w-4 text-slate-400" /></BookLink>)}</div> : <p className="py-6 text-sm text-slate-400">No reliable estimates {selected !== null ? "for this day" : week ? "in this week" : "in this month"}. Read at your own pace.</p>}
       {considered.length < candidates.length && <button className="yomi-button yomi-button-secondary mt-4" onClick={() => setLimit((value) => value + 24)}>Check more books</button>}
     </div>}
+    </section>
+    </div>
   </>;
 }

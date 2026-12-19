@@ -52,12 +52,39 @@ test("background-only alerts respect other focused windows and shared Incognito"
   const peer=await context.newPage();
   await peer.goto(baseURL+"/library");
   await peer.evaluate(async()=>{await navigator.serviceWorker.ready});
-  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("yomikura:notification-signal",{detail:{kind:"backup",backend:{key:JSON.stringify(["demo","http://127.0.0.1:4567"])}}})));
-  await page.waitForTimeout(300);
+  await expect(peer.getByRole("button",{name:"Activity",exact:true})).toBeVisible();
+  const allWindowsAway=()=>page.evaluate(async()=>{
+    const worker=(await navigator.serviceWorker.ready).active!;
+    const c=new MessageChannel();
+    return new Promise<boolean>(resolve=>{
+      c.port1.onmessage=e=>{c.port1.close();resolve(e.data.away===true)};
+      worker.postMessage({type:"yomikura-away"},[c.port2]);
+    });
+  });
+  const failBackup=()=>page.evaluate(()=>window.dispatchEvent(new CustomEvent("yomikura:notification-signal",
+    {detail:{kind:"backup",backend:{key:JSON.stringify(["demo","http://127.0.0.1:4567"])}}})));
+
+  // Wait for both WindowClients before exercising the cross-window gate.
+  await expect.poll(()=>peer.evaluate(()=>document.hasFocus())).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(false);
+  await expect.poll(allWindowsAway).toBe(false);
+  await failBackup();
+  await page.evaluate(()=>navigator.locks.request("yomikura-system-alerts",()=>undefined));
   expect(await alerts(page)).toHaveLength(0);
-  await peer.goto("about:blank");
-  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("yomikura:notification-signal",{detail:{kind:"backup",backend:{key:JSON.stringify(["demo","http://127.0.0.1:4567"])}}})));
-  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({slot:"backup"})]);
+  expect(await page.evaluate(()=>localStorage.getItem("yomikura-alert-stamp:backup"))).toBeNull();
+
+  // Transfer focus to a separate, non-app tab before closing the foreground
+  // client. Navigating that client to about:blank can inherit the old origin.
+  const away=await context.newPage();
+  await away.bringToFront();
+  await peer.close();
+  await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(false);
+  await expect.poll(allWindowsAway).toBe(true);
+  await failBackup();
+  // Confirm delivery has finished before asking Chrome to enumerate its OS-backed
+  // notifications. The stamp is written after showNotification resolves.
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem("yomikura-alert-stamp:backup"))).not.toBeNull();
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({slot:"backup",body:"A backup needs attention."})]);
   await page.evaluate(()=>{
     const state=JSON.parse(localStorage.getItem("yomikura-settings")!);
     state.state.experience.incognito=true;
@@ -243,4 +270,13 @@ test("notification pause and read target the live transfer and the saved chapter
   await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({body:"Download saved on this device.",icon:expect.stringContaining("data:image/png")})]);
   await action("read");
   await expect(page).toHaveURL(/\/reader\/\d+$/);
+});
+
+test("a saved opt-in with reset browser permission can be recovered without toggling it off",async({page,context})=>{
+  await context.clearPermissions();
+  await page.addInitScript(k=>localStorage.setItem(k,JSON.stringify({enabled:true})),key);
+  await open(page);
+  await expect(page.getByText("Browser permission required")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Allow in browser"})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Turn off",exact:true})).toBeEnabled();
 });

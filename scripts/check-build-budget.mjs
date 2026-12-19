@@ -31,7 +31,8 @@ const backupAllowance = 7 * 1024;
 // Web feedback, cross-route motion and responsive surfaces. Keep the JS
 // increment separate so unused stylesheet space cannot pay for scripts.
 const webMotionBytes = 3 * 1024;
-const webStylesBytes = 26 * 1024;
+// Section navigation, calendar agenda and paired controls for wide settings panes.
+const webStylesBytes = 29 * 1024;
 // Recovery fencing is shared with the offline queue. Navigation motion is CSS.
 // The Activity dialog and shared transfer indicator have their own on-demand cap.
 const checkpointBytes = 4 * 1024;
@@ -64,7 +65,7 @@ const limits = {
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
   historyAndDownloadsBytes: 50 * 1024,
-  downloadsVisualBytes: 52 * 1024,
+  downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
   libraryRoutesBytes: 123 * 1024,
   bookDetailsCssBytes: 20 * 1024,
@@ -100,7 +101,7 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  readingTranslationPerLanguageBytes: 38 * 1024,
+  readingTranslationPerLanguageBytes: 38 * 1024 + 256,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   largestJavaScriptBytes: 369 * 1024 + checkpointBytes,

@@ -3,6 +3,11 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "Buscar actualizaciones",
   retain_cancelled: "Conservar páginas al cancelar",
+  history_all: "Todo",
+  history_reading: "En curso",
+  history_membership: "Estado en la biblioteca",
+  history_all_titles: "Todos los títulos",
+  history_outside: "Fuera de la biblioteca",
   retention_duration: "Conservar durante",
   retention_budget: "Espacio por biblioteca",
   retention_shorten: "Reducir los límites puede eliminar páginas temporales de inmediato. Los capítulos guardados se conservan.",

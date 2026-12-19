@@ -33,8 +33,19 @@ test("statistics use the entire library and keep server and device counts separa
   await expect(grid.locator("div").filter({ has: page.getByText("Books in Completed", { exact: true }) }).locator("dd")).toHaveText("1");
 });
 test("calendar estimates are selectable, filterable and exclude completed publications", async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
   const data = await fixture(page); await page.goto("/upcoming"); const day = page.getByRole("button", { name: /Thursday, October 15, 2026, 1 estimated releases/ });
   await day.click(); await expect(day).toHaveAttribute("aria-pressed", "true"); await expect(page.getByRole("link", { name: /Weekly Lantern Estimated/ })).toBeVisible(); expect(data.samples).toEqual([10001]);
+  for(const width of [1440,1024]){
+    await page.setViewportSize({width,height:width===1440?900:768});
+    const release=page.getByRole("link",{name:/Weekly Lantern Estimated/});
+    await expect(release).toBeInViewport();
+    const grid=await page.locator(".room-calendar").boundingBox();
+    const result=await release.boundingBox();
+    expect(result!.x).toBeGreaterThan(grid!.x+grid!.width);
+    expect(await release.locator(".yomi-row-copy").evaluate(n=>n.clientWidth)).toBeGreaterThan(160);
+    expect(await release.locator("p").evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(1);
+  }
   await page.getByText("Filter collections", { exact: true }).click(); await page.getByRole("button", { name: "Reading: any", exact: true }).click(); await page.getByRole("button", { name: "Reading: include", exact: true }).click();
   await expect(page.getByText(/0 of 0 eligible books checked/)).toBeVisible(); await expect(page.getByRole("link", { name: /Weekly Lantern Estimated/ })).toHaveCount(0);
 });

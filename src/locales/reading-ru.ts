@@ -3,6 +3,11 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "Проверить обновления",
   retain_cancelled: "Сохранять страницы после отмены",
+  history_all: "Все",
+  history_reading: "Читаю",
+  history_membership: "В библиотеке или вне её",
+  history_all_titles: "Все книги",
+  history_outside: "Вне библиотеки",
   retention_duration: "Срок хранения",
   retention_budget: "Место на библиотеку",
   retention_shorten: "При снижении лимита временные страницы могут исчезнуть сразу. Главы останутся.",

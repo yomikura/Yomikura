@@ -115,3 +115,12 @@
   .yomi-guide-footer > a { margin-left: 0; flex-basis: 100%; }
   .yomi-guide-paths .yomi-button { white-space: normal; text-align: left; }
 }
+
+@media(min-width:960px) and (min-height:620px){
+  .yomi-guide-steps-nav{position:sticky;top:0;z-index:2;background:var(--ink-950);padding:10px 0;gap:4px 12px}
+  .yomi-guide-steps-nav a{padding:6px 10px;border-radius:8px;font-size:13px}
+  .yomi-guide-steps-nav a:is(:hover,:focus-visible){background:var(--ink-850)}
+  .guide-process :is(.yomi-guide-step,a,button,input,summary){scroll-margin-top:92px}
+  .yomi-guide-step{grid-template-columns:minmax(0,1.55fr) minmax(220px,1fr);align-items:center}
+}
+.yomi-guide-step h2:focus-visible{outline:2px solid rgb(var(--yomi-signature));outline-offset:5px;border-radius:4px}

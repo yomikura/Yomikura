@@ -6,3 +6,6 @@
 .system-notices p {margin-block:9px;color:var(--text-muted);font-size:13px;line-height:1.55}
 .system-notices p[role=status] {color:var(--text-strong)}
 .system-notices .yomi-preference-toggle {gap:16px}
+
+.notice-topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));column-gap:28px}
+.notice-topics>label:first-child{grid-column:1/-1}

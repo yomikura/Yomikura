@@ -3,6 +3,11 @@ import type { ReadingInterfaceKey } from "./englishReadingInterface";
 export default {
   check_arrivals: "업데이트 확인",
   retain_cancelled: "취소 후 페이지 유지",
+  history_all: "전체",
+  history_reading: "읽는 중",
+  history_membership: "보관함 등록 여부",
+  history_all_titles: "모든 작품",
+  history_outside: "보관함에 없음",
   retention_duration: "보관 기간",
   retention_budget: "보관함당 용량",
   retention_shorten: "한도를 낮추면 임시 페이지가 바로 삭제될 수 있습니다. 저장된 챕터는 유지됩니다.",

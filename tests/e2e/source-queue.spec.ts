@@ -109,3 +109,43 @@ for (const stale of [false,true]) test(stale?"retry stops on a changed server at
   await expect.poll(()=>retries).toEqual(stale?[3]:[3,5]);
   expect(canceled).toEqual([]);
 });
+
+test("uneven source groups use the open space under the shorter queue", async ({ page }) => {
+  const server="http://127.0.0.1:45678", marker="11111111-1111-4111-8111-111111111111";
+  await page.addInitScript(({server,marker})=>{
+    localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({[server]:{marker}}));
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{serverBaseUrl:server,connectionStatus:"connected",mockMode:false,themeMode:"dark",colorPalette:"ember",autoDownloadCount:0}}));
+  },{server,marker});
+  let queue=Array.from({length:15},(_,i)=>i+1).map(id=>({
+    position:id,progress:id===1?0.6:0,state:id===1?"DOWNLOADING":"QUEUED",tries:0,
+    chapter:{id,name:"Chapter "+id,chapterNumber:id,uploadDate:String(id)},
+    manga:{id:id<3?1:id,title:id<3?"Moonlit Courier":"Paper Garden",thumbnailUrl:null,sourceId:String(id<=9?100:id<=11?200:300),source:{name:id<=9?"Source A":id<=11?"Source B":"Source C"}}
+  }));
+  await page.route(server+"/api/graphql",async route=>{
+    const {query,operationName,variables}=route.request().postDataJSON();
+    const name=operationName||/\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1];
+    const send=(data:unknown)=>route.fulfill({json:{data}});
+    if(name==="YomikuraLibraryIdentity")return send({metas:{nodes:[{key:"yomikura.library.identity.v1",value:marker}]}});
+    if(name==="GetDownloadStatus")return send({downloadStatus:{queue,state:"STOPPED"}});
+    const method=(mockSdk as unknown as Record<string,(args:unknown)=>Promise<unknown>>)[name];
+    return send(method?await method(variables):{__typename:"Query"});
+  });
+  await page.goto("/downloads");
+  await page.getByRole("button",{name:/^On server/}).click();
+  await expect(page.locator(".dq-group")).toHaveCount(3);
+  await expect(page.getByText("60%")).toBeVisible();
+
+  for(const width of [1440,1024]){
+    await page.setViewportSize({width,height:width===1440?900:768});
+    const [a,b,c]=await page.locator(".dq-group").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+    expect(a.top).toBeCloseTo(b.top,0);
+    expect(c.left).toBeCloseTo(b.left,0);
+    expect(c.top-b.bottom).toBeLessThan(28);
+    expect(c.top).toBeLessThan(a.bottom);
+    expect(c.top).toBeLessThan(720);
+  }
+  await page.locator(".dq-group summary").first().press("Enter");
+  await expect(page.locator(".dq-group[open]")).toHaveCount(2);
+  await page.locator(".dq-group summary").first().press("Enter");
+  await expect(page.locator(".dq-row")).toHaveCount(15);
+});

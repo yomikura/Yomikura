@@ -14,7 +14,13 @@
 .dq-bar h2{font:600 24px/1.3 var(--font-display);letter-spacing:-.03em;overflow-wrap:anywhere}
 .dq-bar small,.dq-dialog p,.dq-hint,.dq-status{color:var(--text-muted);font-size:13px}
 .dq-bar button:first-of-type{margin-left:auto}
-.dq-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:20px}
+/* Flow whole sources in DOM order. One tall queue cannot strand a shorter neighbor. */
+.dq-groups{columns:21rem 2;column-gap:18px}
+.dq-group{break-inside:avoid;margin-bottom:18px}
+.dq-groups:has(>:only-child){columns:1}
+.dq .dq-scene[data-busy]{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;min-height:0;padding:15px 22px}
+.dq .dq-scene[data-busy] h2{font-size:25px;margin:0}
+.dq .dq-scene[data-busy] p{margin:0}
 .dq-group,.dq-dialog{background:var(--ink-900);border:1px solid var(--line);border-radius:16px;overflow:hidden;position:relative}
 .dq-group summary{padding:12px 14px 12px 18px;background:var(--ink-800);cursor:pointer}
 .dq-group summary strong,.dq-row a,.dq-row small span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -44,7 +50,7 @@
 .dq-dialog p{margin-bottom:12px}
 .dq-dialog>button:last-child{color:var(--ember)}
 .dq .lifting{opacity:.55}.dq .drop-before{box-shadow:inset 0 3px var(--ember)}.dq .drop-after{box-shadow:inset 0 -3px var(--ember)}
-@media(max-width:1100px){.dq-groups{grid-template-columns:1fr}}
+
 @media(max-width:700px){.dq-scene{padding:17px;background-position:center,82% center;text-shadow:0 1px 6px #1c1818}.dq-scene h2{font-size:28px;max-width:52%}.dq-tabs{gap:5px;justify-content:space-between}.dq-tabs button{gap:5px;font-size:13px}.dq-tabs small,.dq-bar small{display:none}.dq-bar h2{font-size:19px}.dq-row{gap:4px;padding:10px 2px}.dq-row button{width:32px}.dq-row .dq-cover{width:32px;height:48px}.dq-row a{font-size:13px}.dq-row small{font-size:11px}.dq-row>svg{margin:0 7px}.dq-bar .yomi-button{padding:0 9px;min-height:39px}}
 @media(max-width:395px){.dq-tabs svg,.dq-bar .yomi-button svg{display:none}.dq-row .dq-cover{display:none}}
 

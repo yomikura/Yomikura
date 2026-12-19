@@ -571,3 +571,48 @@ test("reader zoom follows a remembered title and clears with its override",async
   await page.reload();
   await expect(zoom).toHaveText("100%");
 });
+
+test("long settings keep a working directory in the header and aligned reader switches",async({page},info)=>{
+  await demo(page,true);
+  for(const width of [1024,1440]){
+    await page.setViewportSize({width,height:width===1024?768:900});
+    for(const [section,target] of [["reader","Shortcuts"],["library","System notifications"],["offline","Finished downloads"],["advanced","Developer and recovery tools"],["backup","Device recovery"],["privacy","Tracking preferences"]]){
+      await page.goto("/settings/"+section);
+      const jump=page.locator(".prefs-head").getByRole("combobox");
+      await expect(jump).toBeVisible();
+      if(section==="reader"){
+        const diff=await page.locator(".reader-basics input").evaluateAll(nodes=>Math.abs(nodes[0].getBoundingClientRect().top-nodes[1].getBoundingClientRect().top));
+        expect(diff).toBeLessThanOrEqual(1);
+      }
+      const container=page.locator(".yomi-settings-content");
+      await container.evaluate(n=>{n.scrollTop=n.scrollHeight});
+      await expect(jump).toBeInViewport();
+      await jump.press("Enter");
+      const item=page.getByRole("option",{name:target,exact:true});
+      await expect(item).toBeVisible();
+      await item.click();
+      const heading=container.getByRole("heading",{name:section==="reader"?"Keyboard shortcuts":target,exact:true});
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeInViewport();
+      expect(await container.evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(1);
+      if(section==="reader"||section==="library"||section==="offline")await page.screenshot({path:info.outputPath(section+"-"+width+".png")});
+    }
+  }
+});
+test("tablet history search and filters share a baseline and recovery options fit the workspace",async({page})=>{
+  await demo(page,true);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/history");
+  const tools=page.locator(".journal-tools");
+  await expect(tools.getByRole("searchbox")).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const centers=await tools.evaluate(el=>[...el.querySelectorAll(".journal-tabs button,.yomi-select-trigger,.yomi-search")].map(n=>{const r=n.getBoundingClientRect();return r.top+r.height/2}));
+  expect(centers.length).toBeGreaterThan(4);
+  expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
+  await page.goto("/downloads");
+  await page.getByRole("button",{name:"Storage",exact:true}).click();
+  const keep=page.getByRole("checkbox",{name:"Keep pages after cancelling"});
+  await expect(keep).toBeInViewport();
+  await keep.check();
+  await expect(page.getByRole("combobox",{name:"Space per library"})).toBeInViewport();
+});

@@ -74,7 +74,7 @@ export function OfflineSettingsPanel({
       </div>
 
       <div className="rounded-md border border-white/10 bg-ink-900 p-6 shadow-panel">
-        <h3 className="text-base font-semibold text-white flex items-center gap-2">
+        <h3 id="offline-copies-title" className="text-base font-semibold text-white flex items-center gap-2">
           <CheckCircle2 className="h-4.5 w-4.5 text-yomi-jade" />
           Offline chapters ({cachedChapters.length})
         </h3>

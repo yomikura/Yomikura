@@ -1,6 +1,11 @@
 export default {
   check_arrivals: "Check for updates",
   retain_cancelled: "Keep pages after cancelling",
+  history_all: "All",
+  history_reading: "In progress",
+  history_membership: "Library membership",
+  history_all_titles: "All titles",
+  history_outside: "Outside Library",
   retention_duration: "Keep for",
   retention_budget: "Space per library",
   retention_shorten: "Lower limits can remove temporary pages immediately. Saved chapters stay available.",
