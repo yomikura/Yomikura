@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_busy: "다른 창에서 다시 시도 중입니다. 완료 후 다시 시도하세요.",
+  check_report_title: "최근 서재 확인",
+  check_report_summary: "성공 {ok} · 실패 {failed} · 건너뜀 {skipped}",
+  check_report_hint: "책을 선택해 출처를 확인하세요. 확인 시작 시간",
+  check_report_loading: "결과 확인 중…",
+  check_report_unavailable: "최근 결과를 확인할 수 없습니다.",
+  check_retry_all: "실패한 책 다시 시도 ({count})",
+  retry_ok: "재시도하여 갱신됨",
+  retry_uncertain: "갱신을 확인할 수 없습니다. 다시 시도하기 전에 책을 확인하세요.",
   turn_zones: "터치 영역",
   turn_across: "가로",
   turn_down: "세로",

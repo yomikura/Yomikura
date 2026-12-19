@@ -1,0 +1,37 @@
+.update-report {
+  width:100%; min-width:0; color:var(--text);
+  border:1px solid var(--line); border-radius:14px; background:var(--ink-900);
+  font-size:13px; line-height:1.5; overflow-wrap:anywhere;
+}
+.yomi-updates>.update-report { margin:12px 0; }
+.update-report summary,.update-report li {
+  display:flex; align-items:center; gap:12px; padding:12px 16px;
+}
+.update-report summary { list-style:none; cursor:pointer; border-radius:inherit; }
+.update-report summary::-webkit-details-marker { display:none; }
+.update-report summary:hover { background:var(--room-wash); }
+.update-report summary svg,.update-report li svg { flex:none; width:16px; height:16px; color:var(--room-accent); }
+.update-report :is(summary,li)>span { flex:1; min-width:0; }
+.update-report summary strong,.update-report a { color:var(--text-strong); font-weight:600; }
+.update-report a:hover { text-decoration:underline; }
+.update-report small,.update-report>p { display:block; color:var(--text-muted); font-size:12px; }
+.update-report>p { padding:0 16px 12px; }
+.update-report ul { max-height:min(35dvh,360px); overflow:auto; overscroll-behavior:contain; }
+.update-report li { border-top:1px solid var(--line); }
+.update-report li .yomi-button { flex:none; min-height:34px; font-size:12px; padding:6px 10px; }
+.update-report>button { margin:10px 16px; }
+.update-report[open] summary svg:last-child { rotate:180deg; }
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .update-report summary svg:last-child { transition:rotate var(--room-feedback) var(--room-ease); }
+}
+
+.update-report summary:focus-visible { outline-offset:-4px; border-radius:12px; }
+.update-report summary { border:0; }
+.update-report>p { margin:0; }
+.update-report time { white-space:nowrap; }
+.update-report li a { display:block; margin:0; }
+.update-report li a small { font-weight:400; }
+.update-report .wait-label { padding:0 16px; }
+.update-report .yomi-button[aria-disabled=true] { cursor:default; }
+.update-report .yomi-button .page-turn { font-size:12px; }
+.yomi-updates>.update-report>ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); }

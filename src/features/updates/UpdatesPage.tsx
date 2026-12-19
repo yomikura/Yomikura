@@ -6,7 +6,7 @@ import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { SettingsLink } from "../../components/SettingsLink";
 import { LibraryRefresh } from "../../components/library/RefreshActions";
 import { useBookListView } from "../../app/BookNavigation";
-import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, CalendarDays, Search, Clock3, RefreshCw, Menu, BookOpen, Download, CheckCheck, SquareCheck, SlidersHorizontal, ChevronDown, type LucideIcon } from "lucide-react";
@@ -33,6 +33,7 @@ import { isLibraryDiscovery, nextUpdatePage, updateDayBoundaries, updateGroup, u
 import { UpdatesBookCard, UpdateTime, type UpdateRow } from "./UpdatesBookCard";
 import "./updatesPage.css";
 
+const UpdateReport = lazy(()=>import("./UpdateReport"));
 class UpdateIdentityError extends Error {}
 async function verifyFeed(backend:ProgressBackend) {
   if (backend.isDemo || !backend.libraryId) return;
@@ -435,6 +436,8 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
           ? `${visible.filter(row => !row.chapter.isRead).length} unread · ${books.size} ${books.size === 1 ? "title" : "titles"}${feed.hasNextPage ? " shown" : ""}`
           : t(mode === "discovered" ? "updates_discovered_hint" : "updates_published_hint")}</p>
     </div>
+    {!selecting && !privacy && !backend.isDemo && backend.libraryId && connected &&
+      <Suspense fallback={null}><UpdateReport backend={backend}/></Suspense>}
     <div className="journal-tools">
       <div className="feed-tabs">
         {feedFilter(Menu, language === "en" ? "All" : t("all_chapters"), !marked && reading === "all" && download === "all",

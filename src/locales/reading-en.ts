@@ -1,4 +1,13 @@
 export default {
+  check_busy: "Another window is already retrying. Try again when it finishes.",
+  check_report_title: "Last library check",
+  check_report_summary: "{ok} successful · {failed} failed · {skipped} skipped",
+  check_report_hint: "Select a book to review its source. Check started",
+  check_report_loading: "Checking results…",
+  check_report_unavailable: "Couldn’t verify the last check.",
+  check_retry_all: "Retry failed books ({count})",
+  retry_ok: "Refreshed on retry",
+  retry_uncertain: "Refresh unconfirmed. Check the book before retrying.",
   turn_zones: "Tap zones",
   turn_across: "Horizontal",
   turn_down: "Vertical",

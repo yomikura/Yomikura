@@ -1176,6 +1176,13 @@ export type GetLibraryUpdateResultsQueryVariables = Exact<{ [key: string]: never
 
 export type GetLibraryUpdateResultsQuery = { libraryUpdateStatus: { jobsInfo: { isRunning: boolean, skippedMangasCount: number }, mangaUpdates: Array<{ status: MangaJobStatus, manga: { id: number, title: string } }> } };
 
+export type GetFailedEditionsQueryVariables = Exact<{
+  ids: Array<number> | number;
+}>;
+
+
+export type GetFailedEditionsQuery = { mangas: { nodes: Array<{ id: number, title: string, sourceId: unknown, url: string, source: { name: string } | null }> } };
+
 export type GetMangaDetailsQueryVariables = Exact<{
   id: number;
 }>;
@@ -2441,6 +2448,21 @@ export const GetLibraryUpdateResultsDocument = gql`
   }
 }
     `;
+export const GetFailedEditionsDocument = gql`
+    query GetFailedEditions($ids: [Int!]!) {
+  mangas(first: 100, filter: {id: {in: $ids}, inLibrary: {equalTo: true}}) {
+    nodes {
+      id
+      title
+      sourceId
+      url
+      source {
+        name
+      }
+    }
+  }
+}
+    `;
 export const GetMangaDetailsDocument = gql`
     query GetMangaDetails($id: Int!) {
   manga(id: $id) {
@@ -3359,6 +3381,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     GetLibraryUpdateResults(variables?: GetLibraryUpdateResultsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetLibraryUpdateResultsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetLibraryUpdateResultsQuery>({ document: GetLibraryUpdateResultsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetLibraryUpdateResults', 'query', variables);
+    },
+    GetFailedEditions(variables: GetFailedEditionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetFailedEditionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<GetFailedEditionsQuery>({ document: GetFailedEditionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetFailedEditions', 'query', variables);
     },
     GetMangaDetails(variables: GetMangaDetailsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetMangaDetailsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetMangaDetailsQuery>({ document: GetMangaDetailsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetMangaDetails', 'query', variables);

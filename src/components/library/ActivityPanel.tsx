@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, HardDrive, Server, X } from "lucide-react";
@@ -9,6 +9,8 @@ import { useDownloadStore } from "../../stores/useDownloadStore";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { TransferGlyph, transferPhase } from "../ui/TransferGlyph";
 import "./activity.css";
+
+const UpdateReport=lazy(()=>import("../../features/updates/UpdateReport"));
 
 // Observe existing status queries only while open. Commands remain with their owners.
 export default function ActivityPanel({close}: {close: () => void}) {
@@ -50,7 +52,10 @@ export default function ActivityPanel({close}: {close: () => void}) {
           !info ? unavailable : info.isRunning ? <><strong>{t("checking_titles")}</strong>
             {!!info.totalJobs && <><span>{count(info.finishedJobs ?? 0)} / {count(info.totalJobs)}</span>
             <progress max={info.totalJobs} value={info.finishedJobs ?? 0} aria-label={t("updates")}/></>}
-          </> : t("no_activity")}
+          </> : !privateMode && backend && info.totalJobs>0 && info.finishedJobs===info.totalJobs ?
+            <Suspense fallback={<span role="status">{t("check_report_loading")}</span>}>
+              <UpdateReport backend={backend} close={close}/>
+            </Suspense> : t("no_activity")}
       </section>
       <section data-idle={!jobs.length || undefined}>
         <h3><HardDrive/>{t("on_device")}{jobs.length>0 && <b>{count(jobs.length)}</b>}</h3>

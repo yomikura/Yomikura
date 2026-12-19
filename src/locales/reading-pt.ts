@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_busy: "Outra janela já está tentando novamente. Aguarde a conclusão.",
+  check_report_title: "Última verificação da biblioteca",
+  check_report_summary: "Sucessos {ok} · Falhas {failed} · Ignorados {skipped}",
+  check_report_hint: "Selecione um livro para ver a fonte. Início da verificação",
+  check_report_loading: "Verificando resultados…",
+  check_report_unavailable: "Não foi possível confirmar a última verificação.",
+  check_retry_all: "Tentar novamente ({count})",
+  retry_ok: "Atualizado na nova tentativa",
+  retry_uncertain: "Atualização não confirmada. Confira o livro antes de tentar novamente.",
   turn_zones: "Zonas de toque",
   turn_across: "Horizontal",
   turn_down: "Vertical",

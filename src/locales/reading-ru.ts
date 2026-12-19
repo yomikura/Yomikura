@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_busy: "Проверка уже идёт в другом окне.",
+  check_report_title: "Последняя проверка библиотеки",
+  check_report_summary: "Успешно {ok} · Ошибок {failed} · Пропущено {skipped}",
+  check_report_hint: "Выберите книгу для проверки источника. Начало проверки",
+  check_report_loading: "Проверка результатов…",
+  check_report_unavailable: "Результат проверки не подтверждён.",
+  check_retry_all: "Повторить для книг с ошибками ({count})",
+  retry_ok: "Обновлено при повторе",
+  retry_uncertain: "Обновление не подтверждено. Проверьте книгу перед повтором.",
   turn_zones: "Зоны нажатия",
   turn_across: "По горизонтали",
   turn_down: "По вертикали",

@@ -19,3 +19,10 @@ query GetLibraryUpdateResults {
     }
   }
 }
+
+# Request only the failed IDs. Avoid fetching all metadata for each book in the library.
+query GetFailedEditions($ids: [Int!]!) {
+  mangas(first: 100, filter: {id: {in: $ids}, inLibrary: {equalTo: true}}) {
+    nodes { id title sourceId url source { name } }
+  }
+}

@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_busy: "Une autre fenêtre réessaie déjà. Réessayez ensuite.",
+  check_report_title: "Dernière vérification",
+  check_report_summary: "Réussites {ok} · Échecs {failed} · Ignorés {skipped}",
+  check_report_hint: "Sélectionnez un livre pour voir sa source. Début de la vérification",
+  check_report_loading: "Vérification des résultats…",
+  check_report_unavailable: "Dernière vérification non confirmée.",
+  check_retry_all: "Réessayer les échecs ({count})",
+  retry_ok: "Actualisé au nouvel essai",
+  retry_uncertain: "Actualisation non confirmée. Vérifiez le livre avant de réessayer.",
   turn_zones: "Zones tactiles",
   turn_across: "Horizontal",
   turn_down: "Vertical",

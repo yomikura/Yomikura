@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_busy: "別のウィンドウで再試行中です。完了後にお試しください。",
+  check_report_title: "前回のライブラリ確認",
+  check_report_summary: "成功 {ok} · 失敗 {failed} · スキップ {skipped}",
+  check_report_hint: "本を選ぶと配信元を確認できます。確認開始日時",
+  check_report_loading: "結果を確認中…",
+  check_report_unavailable: "前回の結果を確認できませんでした。",
+  check_retry_all: "失敗した本を再試行（{count}）",
+  retry_ok: "再試行で更新しました",
+  retry_uncertain: "更新を確認できません。再試行する前に本を確認してください。",
   turn_zones: "タップ領域",
   turn_across: "横方向",
   turn_down: "縦方向",

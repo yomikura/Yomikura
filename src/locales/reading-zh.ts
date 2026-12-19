@@ -1,6 +1,15 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_busy: "另一窗口正在重试。请在完成后再试。",
+  check_report_title: "上次检查书库",
+  check_report_summary: "成功 {ok} · 失败 {failed} · 跳过 {skipped}",
+  check_report_hint: "选择书籍以查看来源。检查开始时间",
+  check_report_loading: "正在核对结果…",
+  check_report_unavailable: "无法核实上次检查结果。",
+  check_retry_all: "重试失败的书籍（{count}）",
+  retry_ok: "重试后已更新",
+  retry_uncertain: "未能确认更新。请先检查书籍再重试。",
   turn_zones: "点按区域",
   turn_across: "横向",
   turn_down: "纵向",

@@ -48,6 +48,7 @@ const notificationHooks = 3 * 1024;
 const notificationWorker = 1536;
 // Shared page-turn, cancellable panel opening and status/skeleton styles.
 const waitJs = 2560;
+const reportEntry = 1024; // edition lookup document, shared refresh helper and lazy imports
 const smartEntry = 512; // lazy editor import and stylesheet index
 const waitCss = 5 * 1024;
 const limits = {
@@ -55,13 +56,13 @@ const limits = {
   // Preserve beta.5's measured application allowance, plus bounded legal text.
   // Keep the workspace chrome and offline fallback cover within a bounded allowance.
   // Includes reader preferences, durable queue ownership, and guarded cleanup.
-  totalBytes: smartEntry + waitJs + waitCss + releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
+  totalBytes: reportEntry + smartEntry + waitJs + waitCss + releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
   licenseNoticeBytes: 128 * 1024,
   identityBytes: 768 * 1024 + themedArtworkAllowance,
   // Allow the shared cover lookup, stable Local chapter IDs and runtime diagnostics.
   // Allow 1 KiB each for shared contextual navigation and progress storage.
   // Includes reader preferences, shortcuts and storage checks shared by offline routes.
-  javascriptBytes: smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
+  javascriptBytes: reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
@@ -109,9 +110,9 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves and reader controls use 111 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 120 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 45 * 1024 + 512,
+  readingTranslationPerLanguageBytes: 46 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   largestJavaScriptBytes: 369 * 1024 + checkpointBytes + releaseShellBytes,
@@ -216,8 +217,8 @@ try {
   const activity = sizes.filter(({file}) => /^(ActivityPanel|TransferGlyph)-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const activityJs = activity.filter(({file}) => file.endsWith(".js")).reduce((sum,item)=>sum+item.bytes,0);
   const activityCss = activity.filter(({file}) => file.endsWith(".css")).reduce((sum,item)=>sum+item.bytes,0);
-  if (activity.length !== 4 || !activityJs || !activityCss || activityJs > 6 * 1024 || activityCss > 3 * 1024)
-    failures.push("Activity and transfer assets must be separate and fit 6 KiB JS and 3 KiB CSS");
+  if (activity.length !== 4 || !activityJs || !activityCss || activityJs > 6.5 * 1024 || activityCss > 3 * 1024)
+    failures.push("Activity and transfer assets must be separate and fit 6.5 KiB JS and 3 KiB CSS");
   console.log("Activity and transfers:", activityJs, "JS bytes,", activityCss, "CSS bytes");
   const notifications = sizes.filter(({file}) => /^(NotificationMonitor|NotificationSettings|noticeModel|delivery)-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const alertsJs = notifications.filter(({file}) => file.endsWith(".js")).reduce((sum,item)=>sum+item.bytes,0);
@@ -244,10 +245,16 @@ try {
   if(!smartJs || !smartCss || smartJs>7*1024 || smartCss>4*1024)
     failures.push("Smart collection editor must stay lazy and fit 7 KiB JS and 4 KiB CSS.");
   console.log("Smart collection editor:",smartJs,"JS,",smartCss,"CSS");
-  const optionalBytes = smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const reports = sizes.filter(({file})=>/^UpdateReport-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const reportJs = reports.find(a=>a.file.endsWith(".js"))?.bytes;
+  const reportCss = reports.find(a=>a.file.endsWith(".css"))?.bytes;
+  if(!reportJs || !reportCss || reportJs>9*1024 || reportCss>2*1024)
+    failures.push("Library check report must stay lazy and fit 9 KiB JS and 2 KiB CSS.");
+  console.log("Library check report:",reportJs,"JS,",reportCss,"CSS");
+  const optionalBytes = (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");
