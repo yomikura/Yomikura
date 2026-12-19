@@ -107,6 +107,7 @@ interface ReaderOverlayProps {
   onToggleOverride: () => void;
   buildPageUrl: (pageIndex: number) => string;
   onJumpToPage: (pageIndex: number) => void;
+  returnChapter?:{name:string;page:number;onReturn:()=>void};
   returnPage?: number;
   onReturn?: () => void;
   onHeaderRef?: (element: HTMLDivElement | null) => void;
@@ -153,7 +154,7 @@ export function ReaderOverlay({
   hasOverride,
   onToggleOverride,
   buildPageUrl,
-  onJumpToPage, returnPage, onReturn,
+  onJumpToPage, returnPage, onReturn, returnChapter,
   onHeaderRef,
   onFooterRef,
   isAutoScrolling,
@@ -254,6 +255,10 @@ export function ReaderOverlay({
       <div ref={onFooterRef} className="yomi-reader-bottom yomi-reader-dock">
         <div className="yomi-reader-seek">
           <ChapterLink id={prevChapterId} previous />
+          {returnChapter && <button type="button" className="yomi-reader-control reader-return"
+            aria-label={t("jump_back",{page:returnChapter.page+1})+" · "+returnChapter.name} data-tooltip="" onClick={returnChapter.onReturn}>
+            <Undo2 aria-hidden="true"/><bdi className="max-w-32 truncate">{returnChapter.name}</bdi>
+          </button>}
           {returnPage !== undefined && <button type="button" className="yomi-reader-control reader-return"
             aria-label={returnTitle} data-tooltip="" onClick={onReturn}>
             <Undo2 aria-hidden="true"/><span>{returnPage+1}</span>

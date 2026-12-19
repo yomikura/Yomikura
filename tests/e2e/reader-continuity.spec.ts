@@ -18,7 +18,7 @@ async function chooseMode(page: Page, mode: string) {
 }
 const picture = (chapter: number, index: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${height}"><rect width="600" height="${height}" fill="${chapter === 12 ? "#264653" : "#563d55"}"/><text x="35" y="100" font-size="30" fill="white">Chapter ${chapter} / Page ${index + 1}</text></svg>`;
 
-async function fixture(page: Page, options: { flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
+async function fixture(page: Page, options: { flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; infinite?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
   const records = new Map([
     [12, { name: "First chapter", number: 1, heights: options.single ? [400] : options.tallPages ? [400, 3200, 2400, 3000] : [400, 900, 700, 500], page: options.saved ?? 0, read: false, bookmarked: false }],
     [13, { name: "Second chapter", number: 2, heights: [500, 1000], page: 0, read: false, bookmarked: false }],
@@ -33,10 +33,10 @@ async function fixture(page: Page, options: { flow?: "LTR" | "RTL"; pause?: bool
   const metadataFetches: number[] = [];
   let allowNext = !options.failNext;
   let online = !options.offline;
-  await page.addInitScript(({ backend, paged, fitWidth, libraryMarker, flow, pause }) => { localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: libraryMarker } })); if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ state: {
+  await page.addInitScript(({ backend, paged, fitWidth, libraryMarker, flow, pause, infinite }) => { localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: libraryMarker } })); if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ state: {
     serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: flow ?? (paged ? "LTR" : "WEBTOON"), experience: {reader:{continuous:!!flow,pauseBetweenChapters:pause}}, fitMode: fitWidth ? "FIT_WIDTH" : "FIT_SCREEN", autoDownloadCount: 0,
-    autoDeleteReadChapters: false, infiniteChapterReading: true, pageTransition: "none",
-  }, version: 0 })); }, { backend, flow:options.flow, pause:options.pause, paged: options.paged ?? false, fitWidth: options.fitWidth ?? false, libraryMarker });
+    autoDeleteReadChapters: false, infiniteChapterReading: infinite, pageTransition: "none",
+  }, version: 0 })); }, { backend, flow:options.flow, pause:options.pause, infinite:options.infinite??true, paged: options.paged ?? false, fitWidth: options.fitWidth ?? false, libraryMarker });
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend || !online) return route.abort("connectionrefused");
     const { query, variables = {}, operationName } = route.request().postDataJSON();
@@ -992,4 +992,134 @@ test("return after scrubbing recovers the same position in a tall page", async (
   await expect.poll(async()=>Math.abs((await pos())-before)).toBeLessThan(4);
   await expect(surface).toBeFocused();
   await expect(back).toHaveCount(0);
+});
+
+test("chapter picker detour returns to the original tall-page offset across two jumps",async({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  const data=await fixture(page,{saved:1,tallPages:true});
+  const seek=page.locator(".folio-slider input");
+  await expect(readingSurface(page)).toHaveAttribute("aria-busy","false");
+  await expect(seek).toHaveValue("1");
+  await page.mouse.move(480,360);
+  await page.mouse.wheel(0,690);
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(620);
+  await page.waitForTimeout(250);
+  const pos=()=>fullPage(page,12,1).evaluate(im=>im.getBoundingClientRect().top);
+  const before=await pos();
+  const back=page.getByRole("button",{name:"Return to page 2 · First chapter"});
+  for(const [name,id] of [["Third chapter",14],["Second chapter",13]] as const){
+    await page.getByRole("button",{name:"Chapters",exact:true}).click();
+    const picker=page.getByRole("region",{name:"Chapters",exact:true});
+    await picker.getByRole("link",{name,exact:true}).press("Enter");
+    await expect(page).toHaveURL(new RegExp("/reader/"+id+"$"));
+    await expect(back).toBeVisible();
+  }
+  await back.press("Enter");
+  await expect(page).toHaveURL(/\/reader\/12$/);
+  await expect(seek).toHaveValue("1");
+  await expect(readingSurface(page)).toHaveAttribute("aria-busy","false");
+  await expect.poll(async()=>Math.abs((await pos())-before)).toBeLessThan(4);
+  await expect(back).toHaveCount(0);
+  // The restore guard must release on actual reading input.
+  await page.mouse.move(480,360);
+  const distance=await fullPage(page,12,1).evaluate(im=>im.getBoundingClientRect().bottom+80);
+  await page.mouse.wheel(0,distance);
+  await expect(seek).toHaveValue("2");
+  await expect.poll(()=>data.records.get(12)!.page).toBe(2);
+});
+
+test("chapter picker detour never restores a volatile origin after reload",async({page})=>{
+  await fixture(page,{saved:1,paged:true});
+  await page.getByRole("button",{name:"Chapters",exact:true}).click();
+  await page.getByRole("region",{name:"Chapters",exact:true}).getByRole("link",{name:"Third chapter",exact:true}).click();
+  await expect(page).toHaveURL(/\/reader\/14$/);
+  const back=page.getByRole("button",{name:/Return to page 2 · First chapter/});
+  await expect(back).toBeVisible();
+  await page.reload();
+  await expect(pagedImage(page,1)).toBeVisible();
+  await expect(page.locator(".yomi-reader-top strong")).toHaveText("Third chapter");
+  await expect(back).toHaveCount(0);
+});
+
+test("paged detours restore the exact page without marking the origin complete",async({page})=>{
+  const state=await fixture(page,{saved:1,paged:true});
+  await expect(pagedImage(page,2)).toBeVisible();
+  await page.getByRole("button",{name:"Chapters",exact:true}).click();
+  await page.getByRole("region",{name:"Chapters",exact:true}).getByRole("link",{name:"Third chapter",exact:true}).click();
+  await page.getByRole("button",{name:"Return to page 2 · First chapter"}).click();
+  await expect(page).toHaveURL(/\/reader\/12$/);
+  await expect(pagedImage(page,2)).toBeVisible();
+  expect(state.writes.some(row=>row.id===12 && row.patch.isRead)).toBe(false);
+});
+
+test("a newer server position wins over a picker return and is not rewritten",async({page})=>{
+  const data=await fixture(page,{saved:1,paged:true,tallPages:true});
+  await expect(pagedImage(page,2)).toHaveCSS("opacity","1");
+  await page.getByRole("button",{name:"Chapters",exact:true}).click();
+  await page.getByRole("region",{name:"Chapters",exact:true}).getByRole("link",{name:"Third chapter",exact:true}).click();
+  const back=page.getByRole("button",{name:"Return to page 2 · First chapter"});
+  await expect(back).toBeVisible();
+  await expect.poll(()=>data.writes.some(w=>w.id===12)).toBe(true);
+  await expect(page.getByRole("status",{name:"Progress synchronization"})).toHaveCount(0);
+  data.setRemotePage(12,2);
+  const before=data.writes.length;
+  await back.click();
+  await expect(pagedImage(page,3)).toHaveCSS("opacity","1");
+  await page.waitForTimeout(850);
+  expect(data.writes.slice(before).filter(w=>w.id===12)).toEqual([]);
+  expect(data.records.get(12)!.page).toBe(2);
+});
+
+test("returning to page one in a two-page spread never advances or completes it",async({page})=>{
+  const data=await fixture(page,{paged:true});
+  const choose=async(name:string)=>{
+    await page.getByRole("button",{name:"Chapters",exact:true}).click();
+    await page.getByRole("region",{name:"Chapters",exact:true}).getByRole("link",{name,exact:true}).click();
+  };
+  await choose("Second chapter");
+  await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
+  await page.reload();
+  await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
+  await choose("Third chapter");
+  await layout(page).click();
+  await page.getByText("Double",{exact:true}).first().click();
+  await page.keyboard.press("Escape");
+  const back=page.getByRole("button",{name:"Return to page 1 · Second chapter"});
+  await expect(back).toBeVisible();
+  await expect.poll(()=>data.writes.some(w=>w.id===13)).toBe(true);
+  await expect(page.getByRole("status",{name:"Progress synchronization"})).toHaveCount(0);
+  const before=data.writes.length;
+  await back.click();
+  await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
+  await expect(pagedImage(page,2)).toHaveCSS("opacity","1");
+  await page.waitForTimeout(850);
+  expect(data.writes.slice(before).filter(w=>w.id===13)).toEqual([]);
+  expect(data.records.get(13)).toMatchObject({read:false,page:0});
+});
+
+for(const infinite of [false,true])test("a short strip return waits for deliberate input, infinite="+infinite,async({page})=>{
+  const data=await fixture(page,{single:true,paged:true,infinite});
+  await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
+  await page.getByRole("button",{name:"Chapters",exact:true}).click();
+  await page.getByRole("region",{name:"Chapters",exact:true}).getByRole("link",{name:"Third chapter",exact:true}).click();
+  await layout(page).click();
+  await chooseMode(page,"Long strip");
+  await page.keyboard.press("Escape");
+  await expect.poll(()=>data.writes.some(w=>w.id===12)).toBe(true);
+  await expect(page.getByRole("status",{name:"Progress synchronization"})).toHaveCount(0);
+  data.setRemotePage(12,0);
+  data.records.get(12)!.read=false;
+  const before=data.writes.length;
+  await page.getByRole("button",{name:"Return to page 1 · First chapter"}).click();
+  await expect(fullPage(page,12,0)).toHaveCSS("opacity","1");
+  await page.waitForTimeout(1400);
+  await expect(page).toHaveURL(/\/reader\/12$/);
+  expect(data.writes.slice(before).filter(w=>w.id===12)).toEqual([]);
+  expect(data.records.get(12)!.read).toBe(false);
+  if(infinite){
+    await expect(page.locator('[data-reader-chapter="13"][data-reader-page="0"]')).toBeAttached();
+    await readingSurface(page).press("]");
+    await expect(page).toHaveURL(/\/reader\/13$/);
+    await expect.poll(()=>data.writes.slice(before).some(w=>w.id===13)).toBe(true);
+  }
 });

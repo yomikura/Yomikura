@@ -1,3 +1,4 @@
+import {quickOwner} from "../../app/quickDraft";
 import { pageLayout, spreadAt, stripTags } from "./readerLayout";
 import { stripRecorder, withStripHint } from "./stripHint";
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, type CSSProperties } from "react";
@@ -50,21 +51,50 @@ const HorizontalStrip = lazy(() => import("./HorizontalStrip"));
 const ReaderSync=lazy(()=>import("./ReaderSync"));
 const ReaderChapterActions = lazy(() => import("./ReaderChapterActions"));
 
+type ExcursionOrigin = ReaderCursor & {
+  owner:string; mangaId:number; name:string; number:number; count:number; fraction?:number;
+  epoch:number; title:string; order:number; local?:string; timestamp?:number;
+};
+type Excursion = {point:ExcursionOrigin; to:number; token:string; returning:boolean};
+
 export default function ReaderPage() {
   const { chapterId } = useParams<{ chapterId: string }>();
   const location = useLocation();
   const profile = useSettingsStore(s => s.activeProfileId);
   const incognitoAtEntry = useSettingsStore((state) => state.experience.incognito);
   const newToken = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-  const [session, setSession] = useState(() => ({ startId: chapterId!, token: newToken(), entryKey: location.key }));
+  // The history entry carries only a nonce. Coordinates live for this mounted reader.
+  const [next,stage]=useState<Excursion>();
+  const [session, setSession] = useState<{startId:string;token:string;entryKey:string;trip?:Excursion}>(
+    () => ({ startId: chapterId!, token: newToken(), entryKey: location.key }));
+  const navigate=useNavigate();
+  const curtain=useSettingsStore(s=>s.experience.privacyCurtain);
+  const owner=quickOwner();
+  useLayoutEffect(()=>{
+    if(session.trip && (session.trip.point.owner!==owner || curtain || incognitoAtEntry)){
+      setSession(s=>({...s,trip:undefined}));
+    }
+  },[session.trip,owner,curtain,incognitoAtEntry]);
+  const jumpChapter=(to:number,point:ExcursionOrigin,returning:boolean)=>{
+    const token=newToken();
+    stage({point,to,token,returning});
+    navigate("/reader/"+to,{state:{pickerJump:token}});
+  };
   if (location.key !== session.entryKey && location.state?.readerSession !== session.token) {
-    setSession({ startId: chapterId!, token: newToken(), entryKey: location.key });
+    const trip=next;
+    stage(undefined);
+    setSession({startId:chapterId!,token:newToken(),entryKey:location.key,
+      trip:trip && trip.to===Number(chapterId) && trip.token===location.state?.pickerJump &&
+        trip.point.owner===quickOwner() ? trip : undefined});
     return null;
   }
-  return <ReaderSession key={`${profile}:${session.token}:${incognitoAtEntry}`} incognitoAtEntry={incognitoAtEntry} startChapterId={session.startId} sessionToken={session.token} />;
+  const trip=session.trip?.point.owner===owner && owner && !incognitoAtEntry && !curtain ? session.trip : undefined;
+  return <ReaderSession trip={trip} jumpChapter={jumpChapter} key={`${profile}:${session.token}:${incognitoAtEntry}`} incognitoAtEntry={incognitoAtEntry} startChapterId={session.startId} sessionToken={session.token} />;
 }
 
-function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEntry }: { startChapterId: string; sessionToken: string; incognitoAtEntry: boolean }) {
+function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEntry,trip,jumpChapter }: {
+  trip?:Excursion; jumpChapter:(to:number,point:ExcursionOrigin,returning:boolean)=>void;
+  startChapterId: string; sessionToken: string; incognitoAtEntry: boolean }) {
   const { t, language } = useTranslation();
   const { confirm, notify } = useFeedback();
   const { chapterId: routeChapterId } = useParams<{ chapterId: string }>();
@@ -557,6 +587,8 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
 
   const recorder = useRef<ReturnType<typeof stripRecorder>>();
   const restored = useRef<ReaderCursor>();
+  // A short page can put the end sentinel onscreen before the reader moves.
+  const awaitingStripInput=useRef(!!trip?.returning);
   useEffect(() => {
     const flush = () => recorder.current?.finish();
     window.addEventListener("pagehide", flush);
@@ -589,6 +621,10 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const publishCursor = useCallback((cursor: ReaderCursor, ready: boolean, endVisible = true, offset?: number, deliberate = false) => {
     const owner = streamRef.current.find((item) => item.id === cursor.chapterId);
     if (!owner) return;
+    if(deliberate && awaitingStripInput.current){
+      awaitingStripInput.current=false;
+      setReadyPageVersion(v=>v+1);
+    }
     const previous = cursorRef.current;
     cursorRef.current = cursor;
     if (previous.chapterId !== cursor.chapterId) setActiveChapterId(cursor.chapterId);
@@ -599,7 +635,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       navigate(`/reader/${cursor.chapterId}`, { replace: true, preventScrollReset: true, state: { readerSession: sessionToken, readerPage: cursor.pageIndex } });
     }
     const gesture = zoomProgressFence.current;
-    if (ready && !gesture?.pinching.current && Date.now() >= (gesture?.suppressUntil.current ?? 0)) {
+    if (!(readerMode==="WEBTOON" && awaitingStripInput.current) && ready && !gesture?.pinching.current && Date.now() >= (gesture?.suppressUntil.current ?? 0)) {
       if (restored.current?.chapterId !== cursor.chapterId || restored.current.pageIndex !== cursor.pageIndex ||
           (deliberate && endVisible)) {
         restored.current = undefined;
@@ -607,7 +643,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       }
       if (offset !== undefined && !incognitoAtEntry) recorder.current?.sample(offset);
     }
-  }, [navigate, saveProgress, sessionToken, incognitoAtEntry]);
+  }, [navigate, saveProgress, sessionToken, incognitoAtEntry,readerMode]);
   // Keep artwork and the chapter-end threshold at the same position when the controls hide.
   const visibleFooterInset = footerHeight + 16;
   const webtoon = useWebtoonNavigation(readerMode === "WEBTOON", publishCursor, visibleFooterInset, canTapReadingSurface);
@@ -647,7 +683,20 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   useLayoutEffect(() => {
     if (initialized.current || !pagesData?.pages.length) return;
     initialized.current = true;
-    const root = pagesData;
+    const point=trip?.returning ? trip.point : undefined;
+    // A picker return is a view, never a progress write. Fresh projection
+    // wins over a staged position, including a reset in a second window.
+    const root=pagesData;
+    const match=point && !root.syncedPosition && !root.syncConflict && !experience.privacyCurtain &&
+      !incognitoAtEntry && point.owner===quickOwner() && point.epoch===root.progressEpoch &&
+      point.chapterId===root.id && point.mangaId===root.mangaId && point.number===root.chapterNumber &&
+      point.name===root.name && point.count===root.pages.length && point.pageIndex===root.lastPageRead &&
+      point.title===root.mangaTitle && point.order===root.sourceOrder && point.local===root.localPath &&
+      point.timestamp===root.remoteTime;
+    if(point){
+      restored.current={chapterId:root.id,pageIndex:root.lastPageRead};
+      lastSavedPagesRef.current.set(root.id,root.lastPageRead+":false");
+    }
     if (root.syncedPosition) syncResumePages.current.set(root.id, root.lastPageRead);
     streamRef.current = [root];
     setStreamChapters([root]);
@@ -658,10 +707,10 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         restored.current = cursorRef.current;
         recorder.current = stripRecorder(progressTarget, root, root.lastPageRead, Promise.resolve({sequence: root.stripHint.sequence, stripRevision: root.stripHint.revision}));
       }
-      webtoon.jump(root.id, root.lastPageRead, incognitoAtEntry ? undefined : root.stripHint?.fraction);
+      webtoon.jump(root.id, root.lastPageRead, incognitoAtEntry ? undefined : root.stripHint?.fraction ?? (match ? point.fraction : undefined));
     }
     else {
-      if (root.lastPageRead > 0) pagedPosition.current = "layout";
+      if (point || root.lastPageRead > 0) pagedPosition.current = "layout";
       publishCursor(cursorRef.current, false);
     }
   }, [pagesData, readerMode, webtoon.jump, publishCursor]);
@@ -727,7 +776,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
 
   // Page Transitions Engine
   const changePageWithTransition = useCallback((nextIndex: number, options: { fromEnd?: boolean; exactPage?: boolean; instant?: boolean } = {}) => {
-    if (readerMode === "WEBTOON" && activeChapter) { restored.current = undefined; webtoon.jump(activeChapter.id, nextIndex); return; }
+    if (readerMode === "WEBTOON" && activeChapter) { awaitingStripInput.current=false; restored.current = undefined; webtoon.jump(activeChapter.id, nextIndex); return; }
     clearTimeout(transitionTimer.current);
     const applyPage = () => {
       setShowPagedStart(false);
@@ -904,6 +953,22 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   }, [currentPage, aligningStrip, isTransitioning]);
   const returnPoint = origin && activeChapter?.id === origin.chapterId && origin.pageIndex !== currentPage &&
     origin.pageIndex < pages.length ? origin : undefined;
+  const away=trip && trip.point.owner===quickOwner() && !trip.returning && !incognitoAtEntry && !experience.privacyCurtain &&
+    activeChapter?.mangaId===trip.point.mangaId && activeChapter.id!==trip.point.chapterId &&
+    pickerChapters?.some(c=>c.id===trip.point.chapterId && c.name===trip.point.name &&
+      c.chapterNumber===trip.point.number) ? trip.point : undefined;
+  const visitChapter=(to:number)=>{
+    const owner=quickOwner();
+    if(!activeChapter || !owner || incognitoAtEntry || experience.privacyCurtain || (away && away.owner!==owner) ||
+       !isCurrentProgressBackend(progressTarget) || !pickerChapters?.some(c=>c.id===to))return false;
+    const point=away ?? {owner,mangaId:activeChapter.mangaId,chapterId:activeChapter.id,
+      name:activeChapter.name,number:activeChapter.chapterNumber,count:pages.length,
+      epoch:activeChapter.progressEpoch, title:activeChapter.mangaTitle,order:activeChapter.sourceOrder,
+      local:activeChapter.localPath,timestamp:activeChapter.remoteTime,
+      pageIndex:currentPage,fraction:readerMode==="WEBTOON"?webtoon.fraction.current:undefined};
+    jumpChapter(to,point,to===point.chapterId);
+    return true;
+  };
   const returnToPage = () => {
     if (!returnPoint) return;
     setIsAutoScrolling(false);
@@ -993,6 +1058,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
 
     let nextTimer: ReturnType<typeof setTimeout> | undefined;
     const canAdvance = () => {
+      if(awaitingStripInput.current)return false;
       if (profile !== useSettingsStore.getState().activeProfileId || !isCurrentProgressBackend(progressTarget)) return false;
       if (document.hidden || !document.hasFocus() || document.querySelector('[aria-modal="true"], .yomi-privacy-curtain, .yomi-context-menu, .yomi-reader-panel:not([data-panel="scroll"]):not([data-panel="pages"])')) return false;
       const gesture = zoomProgressFence.current;
@@ -1204,6 +1270,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         } else if (readerMode === "WEBTOON" && canJoin && streamRef.current.some(ch => ch.id === id)) {
           // Use the buffered strip in both directions instead of discarding its
           // measured image heights and creating a second reading session.
+          awaitingStripInput.current=false;
           restored.current = undefined;
           webtoon.jump(id, 0);
         } else navigate("/reader/" + id);
@@ -1433,7 +1500,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         mangaTitle={activeChapter.mangaTitle}
         chapterName={activeChapter.name}
         chapterPicker={{
-          chapters: pickerChapters, bookmarks: chapterBookmarks,
+          chapters: pickerChapters, bookmarks: chapterBookmarks,visitChapter,
           download: !mockMode && !activeChapter.localPath && connectionStatus === "connected" && progressTarget.libraryId && !readingSequence.data?.offline
             ? {backend: progressTarget, profile, mangaId:activeChapter.mangaId, title:activeChapter.mangaTitle} : undefined,
           activeChapterId: activeChapter.id, currentPage, pending: readingSequence.isPending,
@@ -1474,6 +1541,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         onToggleOverride={handleToggleOverride}
         buildPageUrl={buildPageUrl}
         onJumpToPage={jumpFromControls}
+        returnChapter={away ? {name:away.name,page:away.pageIndex,onReturn:()=>visitChapter(away.chapterId)} : undefined}
         returnPage={returnPoint?.pageIndex}
         onReturn={returnToPage}
         onHeaderRef={webtoon.onHeaderRef}
@@ -1553,9 +1621,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
               <div key={streamCh.id} className="flex w-full flex-col">
                 {ci > 0 && (
                   <div className="border-t border-white/5 bg-ink-950/80 py-2 text-center text-xs font-semibold uppercase tracking-widest text-slate-500">
-                    {isTauri() ? streamCh.name : <span className="chapter-seam">
+                    <span className="chapter-seam">
                     <span>{t("reader_end_next")}</span><bdi>{streamCh.name}</bdi>
-                  </span>}
+                  </span>
                   </div>
                 )}
                 <div className="flex flex-col" style={{ rowGap: stripPageGap }}>
@@ -1574,6 +1642,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
                   ))}
                 </div>
                 <ChapterEndBoundary readiness={readyPageVersion} bottomInset={visibleFooterInset} onReached={() => {
+                  if(awaitingStripInput.current)return;
                   const gesture = zoomProgressFence.current;
                   if (gesture?.pinching.current || Date.now() < (gesture?.suppressUntil.current ?? 0)) return;
                   const { ready, failed } = chapterEndAvailability(streamCh);

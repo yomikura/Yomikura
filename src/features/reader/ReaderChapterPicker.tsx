@@ -1,3 +1,4 @@
+import {isPrimaryClick} from "../../app/BookNavigation";
 import {signal as alertSignal} from "../../notifications/signal";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { subscribeDesktopAuth } from "../../api/suwayomi/desktopAuth";
@@ -15,6 +16,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import type { PolicyChapter } from "../manga/chapterPolicy";
 
 export interface ChapterPickerProps {
+  visitChapter?:(id:number)=>boolean;
   download?: {backend: ProgressBackend; profile:string; mangaId:number; title:string};
   chapters?: readonly (Pick<PolicyChapter, "isBookmarked" | "isDownloaded" | "sourceOrder" | "name" | "chapterNumber" | "scanlator" | "pageCount" | "lastPageRead"> & { id: number })[];
   activeChapterId: number;
@@ -25,7 +27,7 @@ export interface ChapterPickerProps {
   onRetry: () => void;
 }
 
-export default function ReaderChapterPicker({ download, bookmarks, chapters, activeChapterId, currentPage, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
+export default function ReaderChapterPicker({ visitChapter,download, bookmarks, chapters, activeChapterId, currentPage, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
@@ -120,7 +122,8 @@ export default function ReaderChapterPicker({ download, bookmarks, chapters, act
         return <div className="flex min-w-0 items-center gap-1" key={chapter.id}>{current
           ? <button type="button" className="yomi-reader-chapter-option" key={chapter.id} ref={activeRow} aria-current="true" onClick={onClose}>
             {contents}<small className="yomi-reader-current-chapter">{t("reader_current_chapter")}</small></button>
-          : <Link className="yomi-reader-chapter-option" key={chapter.id} to={`/reader/${chapter.id}`}>
+          : <Link className="yomi-reader-chapter-option" key={chapter.id} to={`/reader/${chapter.id}`}
+            onClick={e=>{if(!e.defaultPrevented && isPrimaryClick(e) && visitChapter?.(chapter.id))e.preventDefault()}}>
             {contents}<ChevronRight aria-hidden="true" /></Link>}
           {saved || chapter.isDownloaded && !device ? <small className="shrink-0 text-xs">{saved ? "On device" : "On server"}</small>
             : download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
