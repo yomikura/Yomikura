@@ -277,3 +277,31 @@ test("a partially selected collection has a distinct dash and stays reversible b
   await page.keyboard.press("Escape");
   expect(collectionWrites).toEqual([]);
 });
+
+test("bulk requests acknowledge a delayed server and report a failed book separately",async({page},info)=>{
+  await fixture(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  let count=0;
+  await page.route("**/api/graphql",async r=>{
+    const {operationName}=r.request().postDataJSON();
+    if(operationName==="GetMangaDetails" && ++count===2){
+      await gate;
+      return r.fulfill({json:{errors:[{message:"Unavailable"}]}});
+    }
+    await r.fallback();
+  });
+  try {
+    await page.locator(".yomi-bookshelf").getByRole("link",{name:"Both copies",exact:true}).click({button:"right"});
+    await page.getByRole("button",{name:"Device only",exact:true}).click();
+    await page.getByRole("button",{name:"Download",exact:true}).click();
+    const progress=page.getByRole("progressbar",{name:"Requesting downloads"});
+    await expect(progress).toHaveAttribute("value","1");
+    await expect(progress).toHaveAttribute("max","2");
+    await expect(progress).toBeInViewport();
+    await page.screenshot({path:info.outputPath("09-library.png")});
+    release();
+    await expect(page.getByText(/Couldn’t finish requesting downloads for 1/)).toBeVisible();
+    await expect(progress).toHaveCount(0);
+  } finally {release()}
+});

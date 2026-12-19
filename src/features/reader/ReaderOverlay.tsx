@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { ActivityButton } from "../../components/library/ActivityButton";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -409,7 +410,7 @@ export function ReaderOverlay({
               </div>
             )}
 
-            {activeSubTab === "filters" && <Suspense fallback={null}>
+            {activeSubTab === "filters" && <Suspense fallback={<Waiting message="wait_settings"/>}>
               <ReaderImageFilters imageFilters={imageFilters} setImageFilters={setImageFilters}
                 cropBorders={cropBorders} setCropBorders={setCropBorders} />
             </Suspense>}

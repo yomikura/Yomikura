@@ -77,3 +77,29 @@ test("pulling Book Details refreshes only this title and never starts a library 
   expect(source.operations.filter(op=>op.name==="UpdateLibrary")).toEqual([]);
   expect(source.operations.filter(op=>op.name==="RefreshMigrationTarget").map(op=>op.variables.input)).toEqual([{id:42,fetchManga:true,fetchChapters:true}]);
 });
+
+test("a pending Suwayomi request acknowledges input and ignores repeated presses",async({page})=>{
+  await sourceActions(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  let count=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName!=="EnqueueChapterDownload")return route.fallback();
+    count++;
+    await gate;
+    await route.fulfill({json:{errors:[{message:"Download unavailable"}]}});
+  });
+  try {
+    await page.goto("/manga/42");
+    const button=page.getByRole("button",{name:"Download Read chapter through Suwayomi",exact:true});
+    await button.press("Enter");
+    await expect(button).toHaveAttribute("aria-busy","true");
+    await expect(button.locator("svg")).toHaveAttribute("data-phase","queued");
+    await page.keyboard.press("Enter");
+    await expect.poll(()=>count).toBe(1);
+    release();
+    await expect(button).toHaveAttribute("aria-busy","false");
+    await expect(button.locator("svg")).toHaveAttribute("data-phase","ready");
+    expect(count).toBe(1);
+  } finally {release()}
+});

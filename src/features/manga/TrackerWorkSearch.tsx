@@ -1,5 +1,6 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { LibraryCover } from "../../components/library/LibraryCover";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { bindTrackerWork, searchTrackerWorks, trackerExternalUrl, trackingErrorMessage, type TrackerSearchResult } from "../../api/suwayomi/trackingActions";
@@ -54,17 +55,18 @@ export function TrackerWorkSearch({ backend, mangaId, mangaTitle, trackerId, sup
         setSearched(false);
         setError("");
       }} disabled={!!busy} /></label>
-      <div className="flex gap-2"><button type="submit" disabled={!!busy || !query.trim()} className="yomi-button yomi-button-secondary">{busy === "search" ? <Loader2 className="animate-spin" /> : <Search />}Search tracker</button><button type="button" disabled={busy === "bind"} onClick={cancel} className="yomi-button yomi-button-secondary">Cancel</button></div>
+      <div className="flex gap-2"><button type="submit" disabled={!!busy || !query.trim()} className="yomi-button yomi-button-secondary"><Search />Search tracker</button><button type="button" disabled={busy === "bind"} onClick={cancel} className="yomi-button yomi-button-secondary">Cancel</button></div>
     </form>
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
+    {busy && <Waiting message={busy==="search"?"wait_tracker_search":"wait_saving"}/>}
     <div className="max-h-72 space-y-2 overflow-y-auto" role="group" aria-label="Tracker search results">{results.map((work) => <button type="button" key={`${work.trackerId}:${String(work.remoteId)}`} aria-pressed={selected?.remoteId === work.remoteId} disabled={!!busy} onClick={() => { setSelected(work); setPrivateTrack(work.private); }} className={`flex w-full gap-3 rounded-lg border p-3 text-left ${selected?.remoteId === work.remoteId ? "border-yomi-jade bg-yomi-jade/10" : "border-white/10 bg-ink-900/30"}`}>
       <LibraryCover cache={false} src={trackerExternalUrl(work.coverUrl, backend.serverBaseUrl) || undefined} alt="" className="h-16 w-11 rounded object-cover" />
       <span className="min-w-0"><span className="block text-sm font-semibold text-slate-200">{work.title}</span><span className="mt-1 block text-xs text-slate-400">{work.totalChapters || "Unknown"} chapters · {work.publishingType} · {work.publishingStatus}</span>{work.summary && <span className="mt-1 line-clamp-3 block text-xs text-slate-400">{work.summary}</span>}</span>
     </button>)}</div>
-    {searched && !results.length && <p className="text-xs text-slate-400">No matching tracker works found. Refine the title and search again.</p>}
+    {!busy && !error && searched && !results.length && <p className="text-xs text-slate-400">No matching tracker works found. Refine the title and search again.</p>}
     {selected && <div className="space-y-3 rounded-lg border border-white/10 p-3"><p className="text-xs text-slate-300">Selected · <strong>{selected.title}</strong></p>
       {supportsPrivate && <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={privateTrack} disabled={!!busy} onChange={(event) => setPrivateTrack(event.target.checked)} />Private tracker entry</label>}
-      <button type="button" disabled={!!busy} onClick={() => void bind()} className="yomi-button yomi-button-primary">{busy === "bind" && <Loader2 className="animate-spin" />}Link selected work</button>
+      <button type="button" disabled={!!busy} onClick={() => void bind()} className="yomi-button yomi-button-primary">Link selected work</button>
     </div>}
   </div>;
 }

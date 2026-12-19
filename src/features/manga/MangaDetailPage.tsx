@@ -1,3 +1,5 @@
+import { classifySourceProblem } from "../../api/suwayomi/errors";
+import { Waiting, Opening } from "../../components/ui/Waiting";
 import { BookTitle, useCopyTitle } from "./BookTitle";
 import { ReadingAvailability } from "../library/ReadingAvailability";
 import {releaseEstimate} from "../insights/libraryInsights";
@@ -6,7 +8,7 @@ import { PullRefresh } from "../../components/library/RefreshActions";
 import { lazy, Suspense, useMemo, useState, useEffect, useRef, type CSSProperties } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, Copy, ExternalLink, Link2, Loader2, MoreHorizontal, Play, RefreshCw, Tag } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, Copy, ExternalLink, Link2, MoreHorizontal, Play, RefreshCw, Tag } from "lucide-react";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { useCoverAccent } from "../../hooks/useCoverAccent";
 import { createGraphqlClient } from "../../api/graphql/client";
@@ -132,8 +134,8 @@ export default function MangaDetailPage() {
     return data?.manga;
   }, [data?.manga, isOfflineMode, offlineChapters, parsedMangaId]);
 
-  const { isLoading: chaptersLoading } = useQuery({
-    queryKey: ["manga-chapter-discovery", mangaId, serverBaseUrl],
+  const discovery = useQuery({
+    queryKey: ["manga-chapter-discovery", mangaId, serverBaseUrl, policyBackend.libraryId],
     // Initial discovery can fetch from the source. Later state changes read
     // the stored chapter list, including changes triggered by download cleanup.
     enabled: !!data?.manga && !data.manga.chapters?.nodes?.length && !isOfflineMode && !mockMode,
@@ -188,7 +190,7 @@ export default function MangaDetailPage() {
       }));
   }, [manga, offlineChapters, data]);
 
-  const isChaptersLoading = isOfflineMode ? false : chaptersLoading;
+  const isChaptersLoading = !isOfflineMode && !chapters.length && discovery.isFetching;
 
   const projectedChapters = useMemo(() => {
     if (!localProgress.data?.length) return chapters;
@@ -280,13 +282,12 @@ export default function MangaDetailPage() {
     finally { setRefreshing(false); }
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-ink-950">
-        <Loader2 className="h-8 w-8 animate-spin text-yomi-jade/60" />
-      </div>
-    );
-  }
+  if (isLoading) return <div className="yomi-workspace">
+    <Waiting message="wait_book" shape="book" />
+    <BookBackLink className="yomi-button yomi-button-secondary">
+      {destination => <><ArrowLeft aria-hidden="true"/>{destination[0].toUpperCase()+destination.slice(1)}</>}
+    </BookBackLink>
+  </div>;
 
   if (!manga || (isError && !isOfflineMode)) {
     return (
@@ -367,9 +368,7 @@ export default function MangaDetailPage() {
 
             <div className="yomi-book-primary-actions">
               {isChaptersLoading ? (
-                <button disabled className="yomi-button yomi-button-secondary yomi-book-read">
-                  <Loader2 aria-hidden="true" className="animate-spin" />{t("loading_chapters")}
-                </button>
+                <button type="button" disabled className="yomi-book-read yomi-button yomi-button-secondary">{t("loading_chapters")}</button>
               ) : firstUnreadChapter ? (
                 <Link to={`/reader/${firstUnreadChapter.id}`} aria-label={t(continuation.action)}
                   className="yomi-button yomi-button-primary yomi-book-read" data-tooltip={firstUnreadChapter.name}>
@@ -380,6 +379,9 @@ export default function MangaDetailPage() {
                 <Link to={`/reader/${continuation.first.id}`} className="yomi-button yomi-button-secondary yomi-book-read">
                   <Play aria-hidden="true" />{t("read_again")}
                 </Link>
+              ) : !isOfflineMode && discovery.isError ? (
+                <button type="button" className="yomi-button yomi-button-secondary yomi-book-read"
+                  onClick={()=>void discovery.refetch()}>{t("reader_retry_chapter_list")}</button>
               ) : <button disabled className="yomi-button yomi-button-secondary yomi-book-read">{t("no_chapters")}</button>}
               <button type="button" aria-haspopup="dialog" onClick={() => setPanel(manga.inLibrary ? "membership" : "add")} disabled={isOfflineMode}
                 data-tooltip={isOfflineMode ? "Reconnect to change library membership or categories" : undefined}
@@ -426,7 +428,7 @@ export default function MangaDetailPage() {
                 <ArrowRight aria-hidden="true" />
               </Link></div>
             </div>}
-            {loadingDetails && <p className="mt-4 text-sm text-slate-400" role="status">Getting book details…</p>}
+            {loadingDetails && <Waiting message="wait_book"/>}
             {estimate && !estimate.overdue && <p className="mb-4 text-sm text-slate-300">
               <Link className="yomi-text-link" to="/upcoming">Estimated next release · {new Date(estimate.date).toLocaleDateString(undefined,{month:"short",day:"numeric",timeZone:"UTC"})}</Link>
               <small className="block">Usually every {estimate.interval} days · Based on {estimate.samples} release days</small>
@@ -442,7 +444,7 @@ export default function MangaDetailPage() {
               {!!manga.genre?.length && <div className="yomi-book-genres">
                 {manga.genre.map((genre) => <Link key={genre} className="yomi-chip" to={metadataSearchLink("genre", genre)}>{genre}</Link>)}
               </div>}
-              {showTags && <Suspense fallback={null}>
+              {showTags && <Suspense fallback={<Waiting message="wait_panel"/>}>
                 <BookTags key={[policyBackend.key, policyBackend.libraryId, manga.id].join(":")}
                   backend={policyBackend} mangaId={manga.id} title={manga.title} />
               </Suspense>}
@@ -463,10 +465,11 @@ export default function MangaDetailPage() {
         <div className="yomi-book-chapters">
           <div className="yomi-content-surface rounded-xl">
             {isChaptersLoading ? (
-              <div className="flex min-h-48 items-center justify-center text-slate-400">
-                <Loader2 className="mr-3 h-5 w-5 animate-spin text-yomi-jade" />
-                Loading chapters...
-              </div>
+              <Waiting message="loading_chapters" shape="chapters"/>
+            ) : !isOfflineMode && !chapters.length && discovery.isError ? (
+              <SourceRecoveryPanel title={t("wait_chapters_failed")} problem={classifySourceProblem(discovery.error)}
+                sourceId={manga.sourceId} sourceName={manga.source?.name} searchedTitle={manga.title}
+                onRetry={() => void discovery.refetch()} retryLabel={t("retry")} />
             ) : chapters.length === 0 ? (
               <div className="p-5">
                 <SourceRecoveryPanel
@@ -488,7 +491,7 @@ export default function MangaDetailPage() {
 
       {panel === "cover" && <BookDetailDialog title="Cover preview" subtitle={manga.title} variant="cover" onClose={() => setPanel(null)}>
         <img className="yomi-book-cover-preview" src={coverArt} alt={manga.title} draggable={false} />
-        {coverScope && <Suspense fallback={null}>
+        {coverScope && <Suspense fallback={<Waiting message="wait_panel"/>}>
           <CoverActions key={`${coverScope}:${manga.id}`} scope={coverScope} book={manga.id} title={manga.title}
             source={manga.thumbnailUrl ? imageUrl : undefined} custom={customCover?.blob} />
         </Suspense>}
@@ -499,12 +502,12 @@ export default function MangaDetailPage() {
       {panel === "tracking" && <BookDetailDialog title="Tracking" subtitle={`Sync completed chapters for ${manga.title}.`}
         action={<Link to="/settings/advanced#tracker-accounts" className={secondaryAction} onClick={() => setPanel(null)}>Tracker settings</Link>}
         onClose={() => setPanel(null)}>
-        <Suspense fallback={<p role="status">Loading trackers…</p>}>
+        <Suspense fallback={<Waiting message="wait_tracker"/>}>
           <TrackerPanel mangaId={manga.id} mangaTitle={manga.title} />
         </Suspense>
       </BookDetailDialog>}
 
-      {(panel === "categories" || panel === "membership") && canOrganize && <Suspense fallback={null}>
+      {(panel === "categories" || panel === "membership") && canOrganize && <Suspense fallback={<Opening close={()=>setPanel(null)}/>}>
         <MangaCategoryModal key={[policyBackend.key, policyBackend.libraryId, manga.id].join(":")} backend={policyBackend}
           onClose={() => setPanel(null)} mangaId={manga.id} title={manga.title}
           currentCategoryIds={currentCategoryIds} allowRemoval={panel === "membership"} />

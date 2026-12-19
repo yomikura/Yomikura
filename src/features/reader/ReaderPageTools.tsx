@@ -1,3 +1,4 @@
+import { Opening } from "../../components/ui/Waiting";
 import type { SpreadPage } from "./spreadExport";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Download, Image, MoreHorizontal, RotateCw } from "lucide-react";
@@ -114,7 +115,7 @@ export function ReaderPageTools({ syncControls,ownerProfile, spread, open, onTog
       <button role="menuitem" type="button" disabled={busy} onClick={() => { onRotate(); onClose(); }}><RotateCw aria-hidden="true" />{t("reader_rotate_clockwise")}</button>
       <button role="menuitem" type="button" disabled={!url || busy} onClick={() => void openImage()}><Image aria-hidden="true" />{t("reader_open_page_image")}</button>
     </div>}
-    {preview && <Suspense fallback={null}>
+    {preview && <Suspense fallback={<Opening message="reader_opening_page" close={()=>{setPreview(undefined);trigger.current?.focus()}}/>}>
       <ReaderImagePreview file={preview.file} page={preview.page} onClose={() => {
         setPreview(undefined);
         requestAnimationFrame(() => trigger.current?.focus());

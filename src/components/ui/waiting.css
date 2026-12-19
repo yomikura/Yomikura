@@ -1,0 +1,90 @@
+.page-turn {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 1.55em;
+  height: 1.24em;
+  color: var(--room-accent);
+  perspective: 48px;
+}
+.page-turn::before,.page-turn::after,.page-turn i {
+  content:"";
+  position:absolute;
+  top:12%; bottom:6%; width:51%;
+  border:1.5px solid currentColor;
+  background:var(--room-wash);
+}
+.page-turn::before { left:0; border-radius:2px 48% 1px 2px; transform:skewY(5deg) }
+.page-turn::after,.page-turn i { right:0; border-radius:48% 2px 2px 1px; transform:skewY(-5deg) }
+.page-turn i { z-index:1; transform-origin:left; background:currentColor; transform:rotateY(-56deg) }
+.yomi-wait { min-width:0; color:var(--text-muted); font-size:14px; line-height:1.5 }
+.wait-label { display:flex; align-items:center; gap:12px; min-height:36px; overflow-wrap:anywhere }
+.yomi-wait[data-shape] { padding-block:16px }
+.wait-layout { display:grid; gap:12px; margin-top:14px; overflow:hidden }
+.wait-layout>div { display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--line); padding:6px 0 16px }
+.wait-layout i,.wait-layout span { display:block; background:var(--ink-850); border-radius:6px }
+.wait-layout i { width:48px; aspect-ratio:2/3; flex:none; box-shadow:inset 0 0 0 1px var(--line) }
+.wait-layout span { width:min(56%,320px); height:12px; position:relative; margin-bottom:22px }
+.wait-layout span::after { content:"";display:block; width:58%; height:8px; border-radius:8px; background:inherit; position:absolute; top:24px }
+.wait-layout>div:nth-child(even) span { width:min(40%,250px) }
+[data-shape=chapters] .wait-layout i { display:none }
+[data-shape=book] .wait-layout i { width:clamp(110px,13vw,185px); border-radius:12px }
+[data-shape=book] .wait-layout span { height:30px; margin-bottom:42px }
+[data-shape=book] .wait-layout span::after { top:50px; height:14px }
+[data-shape=shelf] .wait-layout { grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(10px,1.5vw,24px) }
+[data-shape=shelf] .wait-layout>div { display:block; border:0 }
+[data-shape=shelf] .wait-layout i { width:100%; border-radius:11px }
+[data-shape=shelf] .wait-layout span { width:82%; margin-top:14px }
+@media(max-width:1120px) {
+  [data-shape=shelf] .wait-layout { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  [data-shape=shelf] .wait-layout>div:nth-child(n+5) { display:none }
+}
+.wait-dialog {
+  margin:auto; padding:18px 22px; width:min(440px,92vw);
+  border-radius:18px; border:1px solid var(--line-strong);
+  background:var(--ink-900); color:var(--text); box-shadow:0 20px 90px #0005;
+}
+.wait-dialog[open] { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap }
+.wait-dialog::backdrop { background:#09070585 }
+.wait-dialog .wait-label { color:var(--text-strong) }
+.reader-leaf { background:var(--ink-900); padding:10px; border-radius:12px; line-height:0; font-size:17px }
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not(.reduce-motion) .page-turn i { animation:turn-leaf 1.25s var(--room-ease) 4 }
+  :root:not(.reduce-motion) .wait-layout { animation:wait-ink 1.5s ease-in-out 4 }
+  :root:not(.reduce-motion) .scope-refresh[aria-busy=true] svg { animation:refresh-loop .95s linear infinite }
+}
+@keyframes turn-leaf {
+  0% { transform:rotateY(-5deg); opacity:0 }
+  20%,75% { opacity:1 }
+  94%,100% { transform:rotateY(-176deg); opacity:0 }
+}
+@keyframes wait-ink { 50% { opacity:.56 } }
+@keyframes refresh-loop { to { rotate:1turn } }
+@media(forced-colors:active) {
+  .wait-layout { display:none }
+  .page-turn i { background:ButtonText;forced-color-adjust:none }
+}
+
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+  :root:not(.reduce-motion) .reader-leaf .page-turn i { animation-iteration-count:2 }
+}
+
+.batch-status {
+  display:flex; align-items:center; gap:14px; padding:12px 16px; flex-wrap:wrap;
+  font-size:13px; font-variant-numeric:tabular-nums; color:var(--text-strong);
+  border:1px solid var(--line); background:var(--ink-900); border-radius:12px;
+}
+.batch-status progress {flex:1;min-width:60px;max-width:100%;height:5px;accent-color:var(--room-accent)}
+.yomi-library-page>.batch-status {position:fixed; bottom:24px; inset-inline-end:32px; z-index:26;
+  box-shadow:0 8px 24px #0003; width:min(450px,80vw);pointer-events:none}
+@media(max-width:1023px){.yomi-library-page>.batch-status{bottom:88px}}
+
+@media (forced-colors:none) {
+  .web-room :is(.batch-status,.room-search-progress,.release-progress,.room-activity) progress[value] {
+    appearance:none; border:0; overflow:hidden; border-radius:8px; background:var(--ink-800)
+  }
+  .web-room :is(.batch-status,.room-search-progress,.release-progress,.room-activity) progress[value]::-webkit-progress-bar {background:var(--ink-800)}
+  .web-room :is(.batch-status,.room-search-progress,.release-progress,.room-activity) progress[value]::-webkit-progress-value {background:var(--room-accent);border-radius:8px}
+  .web-room :is(.batch-status,.room-search-progress,.release-progress,.room-activity) progress[value]::-moz-progress-bar {background:var(--room-accent)}
+}
+.web-room .room-search-progress progress {margin-top:8px;height:4px}

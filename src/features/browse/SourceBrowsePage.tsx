@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceScope, sourceVisible } from "./sourcePolicy";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { useQuickDraft } from "../../app/quickDraft";
@@ -6,7 +7,7 @@ import { PullRefresh } from "../../components/library/RefreshActions";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Pin, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Pin, Search, SlidersHorizontal } from "lucide-react";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { FetchSourceMangaType } from "../../api/graphql/generated/graphql";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -207,7 +208,10 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
         ? <p role="alert" className="yomi-route-empty">Reconnect your library to browse this source. <SettingsLink to="/settings/connection">Connection settings</SettingsLink></p>
         : <p role="status" className="yomi-route-empty">Waiting for your library to connect…</p>
         : filterError ? <div role="alert" className="space-y-3 rounded-xl border border-amber-200/20 bg-ink-900 p-5"><h2 className="font-semibold text-slate-200">Saved filters need review</h2><p className="text-sm text-slate-400">{filterError}</p><div className="flex flex-wrap gap-3"><button type="button" onClick={openFilters} className={secondary}>{model ? "Review filters" : "Retry filters"}</button><button type="button" onClick={clear} className={secondary}>Reset filters</button></div></div>
-        : !ready || catalog.isPending ? <div className="flex min-h-[40vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-yomi-jade" /></div>
+        : !ready && listing === "latest" && sources.isError
+          ? <SourceRecoveryPanel problem={classifySourceProblem(sources.error)} sourceId={sourceId} sourceName={sourceName}
+              onRetry={()=>void sources.refetch()} retryLabel={t("retry")} />
+        : !ready || catalog.isPending ? <Waiting message={ready ? "wait_catalog" : "loading_sources"} shape="shelf"/>
         : catalog.isError ? <SourceRecoveryPanel problem={problem} sourceId={sourceId} sourceName={sourceName} searchedTitle={query || null} onRetry={() => void catalog.refetch()} />
         : onlyLibraryMatches ? <div className="yomi-route-empty"><h2>These books are already in your library</h2><p>You can show them again or continue to another page.</p><button className={secondary} onClick={() => updateExperience({ hideLibraryEntries: false })}>Show library books</button></div>
         : !mangas.length ? <SourceRecoveryPanel title={t("source_no_results")} detail={t("source_adjust_query")} sourceName={sourceName} searchedTitle={query || null} onRetry={() => void catalog.refetch()} />

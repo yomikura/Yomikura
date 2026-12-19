@@ -1,11 +1,12 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
 import { useQuickDraft } from "../../app/quickDraft";
 import { SettingsLink } from "../../components/SettingsLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Globe, Loader2, Search } from "lucide-react";
-import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
+import { AlertTriangle, ArrowLeft, Globe, Search } from "lucide-react";
+import { useSettingsStore } from "../../stores/useSettingsStore";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { FetchSourceMangaType } from "../../api/graphql/generated/graphql";
 import { classifySourceProblem, getErrorMessage } from "../../api/suwayomi/errors";
@@ -209,7 +210,7 @@ export default function GlobalSearchPage() {
     void searchSourcesWithLimit({
       query: activeQuery, concurrency: experience.searchConcurrency, sdk, sources: scopedSources, signal: controller.signal,
       onResult: (outcome) => {
-        setSearch((current) => current?.key === searchKey ? { key: searchKey, outcomes: [...current.outcomes, outcome] } : current);
+        setSearch((current) => !controller.signal.aborted && current?.key === searchKey ? { key: searchKey, outcomes: [...current.outcomes, outcome] } : current);
       },
     });
     return () => controller.abort();
@@ -348,7 +349,7 @@ export default function GlobalSearchPage() {
         {sources && sources.length > 0 && (
           <div className="search-summary relative">
             <div className="flex items-center gap-2 flex-wrap">
-              {!isTauri() && !!pinned.length && <button type="button" className="yomi-button yomi-button-secondary room-pins"
+              {!!pinned.length && <button type="button" className="yomi-button yomi-button-secondary room-pins"
                 aria-pressed={onlyPins} onClick={()=>setView({selectedSourceIds: onlyPins ? [] : pinned})}>
                 {onlyPins ? "Search all sources" : "Pinned only"}
               </button>}
@@ -466,12 +467,7 @@ export default function GlobalSearchPage() {
           <div className="yomi-route-empty"><div><Search aria-hidden="true" /><h2>{t("search_sources_ready")}</h2><p lang="en">Choose your sources, then search by title.</p></div></div>
         )}
 
-        {activeQuery && canSearch && sourceList.isLoading && (
-          <div className="yomi-route-empty">
-            <Loader2 className="h-8 w-8 animate-spin text-yomi-jade mb-3" />
-            <span className="text-sm">Discovering installed sources...</span>
-          </div>
-        )}
+        {activeQuery && canSearch && sourceList.isLoading && <Waiting message="loading_sources" shape="rows" />}
 
         {activeQuery && canSearch && sourceList.isError && !sources && (
           <div role="alert" className="yomi-route-empty"><div>
@@ -503,20 +499,14 @@ export default function GlobalSearchPage() {
         )}
 
         {reportSearch && (
-          <div className="space-y-6">
-
-            {!isTauri() && <div className="room-search-progress">
-              {searchingSources && <progress aria-label="Sources checked" max={scopedSources.length} value={outcomes.length} />}
+          <div className="search-batch space-y-6">
+            <div className="room-search-progress">
+              {searchingSources && <progress aria-label={t("wait_check")} max={scopedSources.length} value={outcomes.length} />}
               {!!emptyOutcomes.length && <details><summary>{emptyOutcomes.length} {emptyOutcomes.length===1?"source":"sources"} with no visible matches</summary>
                 <p>{emptyOutcomes.map(({ source }) => source.name).join(" · ")}</p>
               </details>}
-            </div>}
-            {searchingSources && !outcomes.length && (
-              <div className="yomi-route-empty">
-                <Loader2 className="h-8 w-8 animate-spin text-yomi-jade mb-3" />
-                <span className="text-sm">Waiting for the first source…</span>
-              </div>
-            )}
+            </div>
+            {searchingSources && !outcomes.length && <Waiting message="wait_first" shape="shelf" quiet/>}
 
             {failedOutcomes.length > 0 && (
               <div className="yomi-surface p-4 text-sm">

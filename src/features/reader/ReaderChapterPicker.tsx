@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import {isPrimaryClick} from "../../app/BookNavigation";
 import {signal as alertSignal} from "../../notifications/signal";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
@@ -100,7 +101,7 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
   if (!chapters && failed) return <div role="alert" className="space-y-2">
     <p>{t("reader_continuation_failed")}</p><button type="button" className="yomi-text-link" onClick={onRetry}>{t("reader_retry_chapter_list")}</button>
   </div>;
-  if (!chapters && pending) return <p role="status">{t("loading_chapters")}</p>;
+  if (!chapters && pending) return <Waiting message="loading_chapters" shape="chapters" />;
   if (!chapters?.length) return <p>{t("chapter_list_empty")}</p>;
 
   return <>
@@ -129,7 +130,7 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
             : download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
             : requested.includes(chapter.id) ? <small>Requested</small> : download && <button className="yomi-icon-button shrink-0" type="button"
               aria-label={(device ? "Save on device · " : "Download on server · ") + chapter.name}
-              disabled={saving !== undefined} onClick={()=>void queue(chapter)}><TransferGlyph/></button>}
+              aria-busy={saving===chapter.id} disabled={saving !== undefined} onClick={()=>void queue(chapter)}><TransferGlyph phase={saving===chapter.id?"queued":"ready"}/></button>}
         </div>;
       })}
     </div> : <p role="status">{t("chapter_no_filter_matches")}</p>}

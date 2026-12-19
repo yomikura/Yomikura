@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
@@ -32,6 +33,7 @@ interface Props {
 }
 
 export function PullRefresh(props: Props) {
+  const {t}=useTranslation();
   const { notify } = useFeedback();
   const { key } = useLocation();
   const backend = useProgressBackend();
@@ -151,8 +153,9 @@ export function PullRefresh(props: Props) {
   }, [identity, connected]);
 
   return <>
-    {props.button && <button type="button" className="yomi-icon-button scope-refresh" disabled={pending}
+    {props.button && <button type="button" className="yomi-icon-button scope-refresh" aria-busy={pending} disabled={pending}
       data-tooltip="" aria-label={props.label} onClick={run}><RefreshCw aria-hidden="true" /></button>}
+    {pending && <span role="status" className="sr-only">{t("wait_refresh")}</span>}
     {createPortal(<button ref={bubble} type="button" className="pull-refresh" data-offer={offer || undefined}
       aria-label={props.label} data-tooltip={offer ? props.label : undefined} data-busy={pending || undefined} data-still={reduced || undefined} aria-hidden={!offer} tabIndex={offer ? 0 : -1}
       onClick={offer ? run : undefined}><RefreshCw aria-hidden="true" /></button>, document.body)}

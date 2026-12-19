@@ -96,3 +96,10 @@
 }
 @media(max-width:600px){.discover-filter input{max-width:none}.popular-books{gap:14px}}
 @media(max-width:370px){.discover .yomi-workspace-head h1{font-size:26px}.discover .yomi-workspace-head>div{gap:4px}}
+
+/* Match the 132px result strip and reserve its progress track until settled. */
+.search-batch .wait-layout { display:flex;gap:16px }
+.search-batch .wait-layout>div { flex:0 0 132px }
+.search-batch .yomi-wait[data-shape] { padding-block:4px 0 }
+.search-batch .wait-layout span { height:10px }
+.search-batch .wait-layout span::after { display:none }

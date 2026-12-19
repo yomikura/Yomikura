@@ -188,3 +188,21 @@ test("the Desktop release uses a landscape when the companion is hidden",async({
   await page.keyboard.press("Escape");
   await expect(offer(page)).toBeFocused();
 });
+
+test("cancelling a delayed release review cannot start the installation",async({page})=>{
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  await page.route(/\/ReleaseReview-.*\.js$/,async route=>{await gate;await route.continue()});
+  try{
+    await desktop(page);
+    await offer(page).press("Enter");
+    const wait=page.locator(".wait-dialog");
+    await expect(wait.getByRole("button",{name:"Cancel"})).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(offer(page)).toBeFocused();
+    release();
+    await page.waitForLoadState("networkidle");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await page.evaluate(()=>sessionStorage.getItem("updater"))).toBeNull();
+  } finally {release()}
+});

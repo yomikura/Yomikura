@@ -96,3 +96,56 @@ test("a denied GraphQL operation retains verified successes and does not try an 
   expect(state.actions).toEqual([{id:"first",patch:{update:true}},{id:"second",patch:{update:true}}]);
   expect(state.extensions[1].hasUpdate).toBe(true);
 });
+
+test("extension checks count processed sources without claiming a failed update succeeded", async ({page},info)=>{
+  const state=await extensionFixture(page);
+  state.denySecond=true;
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  await page.route("**/api/graphql",async route=>{
+    const {operationName,variables}=route.request().postDataJSON();
+    if(operationName==="ToggleExtensionInstall" && variables.input.id==="second")await gate;
+    await route.fallback();
+  });
+  try {
+    await page.goto("/library");
+    await page.getByRole("link",{name:"Review updates"}).click();
+    await page.getByRole("button",{name:"Update all (2)"}).click();
+    const progress=page.getByRole("progressbar",{name:"Checking extensions"});
+    await expect(progress).toHaveAttribute("value","1");
+    await expect(progress).toHaveAttribute("max","2");
+    await expect(page.getByText("Extension updates checked",{exact:true})).toHaveCount(0);
+    await expect(page.locator(".extension-catalog .animate-spin")).toHaveCount(1);
+    await expect(page.locator(".extension-catalog [aria-busy=true]")).toContainText("Second source");
+    await page.screenshot({path:info.outputPath("08-extensions.png")});
+    release();
+    await expect(progress).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({hasText:"Extension updates need attention"})).toContainText("1 unverified");
+    expect(state.actions).toHaveLength(2);
+  } finally {release()}
+});
+
+for (const width of [1024,1440]) test("extension details and commands stay separate at "+width, async ({page},info)=>{
+  await page.setViewportSize({width,height:width===1024?768:900});
+  const state=await extensionFixture(page);
+  const long="A long extension title · "+ "連載作品".repeat(12);
+  Object.assign(state.extensions[0],{name:long,contentWarning:"MIXED",isObsolete:true,versionName:"2026.10.19-preview.3"});
+  state.extensions[0].extensionStore.name="Publisher without spaces "+"A".repeat(45);
+  await page.goto("/extensions");
+  const cards=page.locator(".extension-catalog .yomi-catalog-item");
+  await expect(cards).toHaveCount(3);
+  await page.evaluate(()=>document.fonts.ready);
+  for(const card of await cards.all()){
+    const dimensions=await card.evaluate(node=>{
+      const copy=node.querySelector(".yomi-catalog-copy")!;
+      const actions=node.querySelector(".extension-controls")!;
+      const rect=copy.getBoundingClientRect();
+      const button=actions.getBoundingClientRect();
+      return {gap:button.left-rect.right,overflow:Math.max(...[node,copy,...copy.querySelectorAll("*")].map(el=>el.scrollWidth-el.clientWidth))};
+    });
+    expect(dimensions.gap).toBeGreaterThanOrEqual(8);
+    expect(dimensions.overflow).toBeLessThan(2);
+  }
+  await expect(page.getByRole("button",{name:"Update "+long,exact:true})).toBeVisible();
+  await page.screenshot({path:info.outputPath("extensions-"+width+".png")});
+});

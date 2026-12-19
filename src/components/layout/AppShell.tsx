@@ -1,3 +1,4 @@
+import { Opening } from "../../components/ui/Waiting";
 import { ActivityButton } from "../library/ActivityButton";
 import { SettingsActivity } from "../settings/SettingsActivity";
 import { quickOwner } from "../../app/quickDraft";
@@ -353,10 +354,10 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
         </ErrorBoundary>
       </main>
       <MobileNav openQuick={openQuick} />
-      {quick?.key === location.key && <Suspense fallback={null}>
+      {quick?.key === location.key && <Suspense fallback={<Opening message="wait_search" close={()=>setQuick(undefined)}/>}>
         <QuickOpen owner={quick.owner} close={() => setQuick(undefined)} />
       </Suspense>}
-      {showShortcuts && <Suspense fallback={null}><ReaderShortcutHelp onClose={() => setShowShortcuts(false)} /></Suspense>}
+      {showShortcuts && <Suspense fallback={<Opening message="reader_shortcuts" close={()=>setShowShortcuts(false)}/>}><ReaderShortcutHelp onClose={() => setShowShortcuts(false)} /></Suspense>}
     </div></>
   );
 }

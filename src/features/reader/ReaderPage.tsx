@@ -4,7 +4,7 @@ import { stripRecorder, withStripHint } from "./stripHint";
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, type CSSProperties } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Waiting } from "../../components/ui/Waiting";
 import { useTranslation } from "../../hooks/useTranslation";
 import { isTauri, useSettingsStore, FitMode, PageSpread, ReaderMode } from "../../stores/useSettingsStore";
 import { canSaveBrowserChapters, useDownloadStore } from "../../stores/useDownloadStore";
@@ -1334,8 +1334,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   if (!activeChapter && (chapterLoading || pagesLoading || !!pagesData?.pages.length)) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-ink-950">
-        <Loader2 className="h-8 w-8 animate-spin text-slate-500" />
-        <span role="status" className="mt-4 text-sm text-slate-400">{t("loading_chapter")}</span>
+        <Waiting message={chapterLoading ? "loading_chapter" : "wait_pages"}/>
       </div>
     );
   }
@@ -1651,7 +1650,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
               </div>
             ))}
             <div ref={tailAnchor} aria-hidden="true" className="h-px" />
-            {appending && <p role="status" className="p-5 text-center text-sm text-slate-400">Loading next chapter…</p>}
+            {appending && <div className="flex justify-center p-5"><Waiting message="wait_next" /></div>}
             {canJoin && appendError && <div role="alert" className="space-y-3 border-t border-white/10 bg-ink-950 p-5 text-center text-sm text-slate-300">
               <p>{language === "en" ? appendError : t("reader_next_unavailable")}</p><button type="button" className="yomi-button yomi-button-secondary" onClick={(event) => { event.stopPropagation(); void appendNextBingeChapter(); }}>{t("reader_retry_next")}</button>
             </div>}

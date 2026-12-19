@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { PageTurn } from "../../components/ui/Waiting";
 import { useTranslation } from "../../hooks/useTranslation";
 
 import { FitMode, ImageFilters, useSettingsStore } from "../../stores/useSettingsStore";
@@ -143,6 +143,7 @@ export function ReaderImage({
       id={`reader-page-${instanceId}`}
       className={containerClass}
       style={{ backgroundColor: "var(--reader-background, #000)", minHeight: mode === "webtoon" ? layout ? 0 : undefined : scrollable && !layout ? "50dvh" : undefined, touchAction: geometry.zoom > 1 ? "none" : horizontal ? "pan-x" : "pan-y" }}
+      aria-busy={!loaded && !error}
       data-border-crop={geometry.cropState}
       data-image-zoom={geometry.zoom.toFixed(2)}
       data-reader-half={artworkHalf === undefined ? "full" : String(artworkHalf)}
@@ -156,7 +157,7 @@ export function ReaderImage({
     >
       {!loaded && !error && (!usingTiles || tileLoaded?.source !== displayUrl || tileLoaded.urls.size === 0) && (
         <div className="absolute inset-0 flex items-center justify-center" style={{ backgroundColor: "var(--reader-background, #000)" }}>
-          <Loader2 className="h-8 w-8 animate-spin text-slate-500" />
+          <span className="reader-leaf" aria-hidden="true"><PageTurn /></span>
         </div>
       )}
       <div className={error ? "yomi-reader-page-error absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-6 text-center" : "sr-only"}>

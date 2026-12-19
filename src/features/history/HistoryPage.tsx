@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { LibraryEntryDialog } from "../../components/library/LibraryEntryDialog";
 import { PullRefresh } from "../../components/library/RefreshActions";
 import { unfinishedBarWidth } from "../manga/chapterProgressLabel";
@@ -330,5 +331,5 @@ function EmptyHistory({ title, detail, technical, action }: { title: string; det
 }
 
 function HistorySkeleton() {
-  return <div className="yomi-page" aria-label="Loading reading history"><div className="space-y-3">{[0, 1, 2, 3].map((item) => <div key={item} className="yomi-skeleton h-24 w-full rounded-2xl" />)}</div></div>;
+  return <div className="yomi-page"><Waiting message="wait_history" shape="rows"/></div>;
 }

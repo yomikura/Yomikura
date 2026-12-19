@@ -1,3 +1,4 @@
+import { Opening } from "../../components/ui/Waiting";
 import { useTranslation } from "../../hooks/useTranslation";
 import { SettingsLink } from "../SettingsLink";
 import { lazy, Suspense, useState } from "react";
@@ -34,7 +35,7 @@ export function TauriUpdaterRow() {
           <span className="text-xs font-bold text-slate-200">Update Available: v{updateInfo.version}</span>
           <button className="yomi-text-link text-sm" type="button" aria-haspopup="dialog" onClick={()=>show(updateInfo)}>{t("offer_new")}</button>
         </div>
-        {review===updateInfo && <Suspense fallback={null}><ReleaseReview close={()=>show(null)}/></Suspense>}
+        {review===updateInfo && <Suspense fallback={<Opening message="offer_new" close={()=>show(null)}/>}><ReleaseReview close={()=>show(null)}/></Suspense>}
         <button onClick={() => void install()} disabled={installing} className="w-full flex items-center justify-center gap-2 rounded-lg bg-yomi-jade py-2 px-4 text-xs font-bold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50">
           {installing ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>{percent!==null ? "Downloading: "+percent+"%" : "Installing update..."}</span></> : <span>Download &amp; Relaunch Update</span>}
         </button>

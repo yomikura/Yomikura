@@ -1,3 +1,4 @@
+import { BatchStatus, Opening, Waiting } from "../../components/ui/Waiting";
 import { useQuickDraft } from "../../app/quickDraft";
 import { bookPolicy } from "../manga/chapterPolicy";
 import { bookSequence } from "../reader/readerSequencePolicy";
@@ -362,7 +363,20 @@ export default function LibraryPage() {
     if (selectedMangaIds.size === visibleSelection.length) setIsSelectMode(false);
   };
 
-  const bulkDownloadSelected = async () => {
+  const [batch, reportBatch] = useState<{owner:string;done:number;total:number;queue:boolean}>();
+  const batchId = useRef(0);
+  const runBatch = async (queue: boolean, run: (advance:()=>void)=>Promise<void>) => {
+    if (!visibleSelection.length || batch?.owner===shelfKey) return;
+    const id = ++batchId.current;
+    const job = {owner:shelfKey, done:0, total:visibleSelection.length, queue};
+    reportBatch(job);
+    try {
+      await run(()=>{ if (id===batchId.current) reportBatch(current => current && {...current,done:current.done+1}); });
+    } finally {
+      if (id===batchId.current) reportBatch(undefined);
+    }
+  };
+  const bulkDownloadSelected = async (advance:()=>void) => {
     const backend = progressBackend(serverBaseUrl, mockMode);
     const device = isTauri() || backend.isDemo;
     const limit = Number(downloadLimit);
@@ -405,14 +419,14 @@ export default function LibraryPage() {
         }
       } catch {
         failures++;
-      }
+      } finally { advance(); }
     }
     if (!isSelectedLibrary(backend)) return;
     if (failures) notify("Couldn’t finish requesting downloads for " + failures + " title(s). Check Downloads before retrying.", "error");
     else notify(requested ? "Download requests sent. Check Downloads for progress." : "No eligible unread chapters to download.", "info");
   };
 
-  const bulkMarkReadStatus = async (isRead: boolean) => {
+  const bulkMarkReadStatus = async (isRead: boolean, advance:()=>void) => {
     const currentProfile = () => activeProfileId === useSettingsStore.getState().activeProfileId;
     const backend = progressBackend(serverBaseUrl, mockMode);
     let failed = 0;
@@ -435,7 +449,7 @@ export default function LibraryPage() {
       } catch (err) {
         failed += 1;
         console.error("Bulk mark read status failed for manga:", mangaId, err);
-      }
+      } finally { advance(); }
     }
     
     await invalidateChapterState(queryClient);
@@ -633,7 +647,8 @@ export default function LibraryPage() {
             <button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, bookmarked: "any" })}>Clear bookmark filter</button>
           </div>
         ) : isOfflineMode && filterChoices.completed !== "any" ? <div className="yomi-route-empty"><h2>Connect to check publication status</h2><p>Saved chapters don’t include a book’s current publication status.</p><button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, completed: "any" })}>Clear publication filter</button></div> : needsBookmarks && bookmarks.isError ? <div className="yomi-route-empty"><h2>Bookmarks couldn’t be checked</h2><p>Your filter is kept. Reconnect and try again.</p><button className={secondaryButton} onClick={() => void bookmarks.refetch()}>Retry bookmarks</button></div> : isLoading || needsBookmarks && bookmarks.isPending ? (
-          <div className="yomi-launch yomi-library-loading" role="status" aria-label="Loading library">
+          !isLoading ? <Waiting message="wait_refresh" shape="shelf"/> :
+          <div className="yomi-launch yomi-library-loading" role="status" aria-label={t("wait_library")}>
             <img src="yomikura-logo.png" alt="" />
           </div>
         ) : (
@@ -642,6 +657,7 @@ export default function LibraryPage() {
       </div>
 
       {/* Floating Batch Actions Bar */}
+      {batch?.owner===shelfKey && <BatchStatus message={batch.queue?"wait_queuing":"wait_books"} done={batch.done} total={batch.total}/>}
       {isSelectMode && (
         <div className="shelf-bulk">
           <div className="shelf-bulk-actions">
@@ -651,8 +667,8 @@ export default function LibraryPage() {
               <option value="10">Next 10 unread</option>
             </ThemedSelect>
             <button
-              onClick={bulkDownloadSelected}
-              disabled={isOfflineMode || !visibleSelection.length}
+              onClick={()=>void runBatch(true,bulkDownloadSelected)}
+              disabled={batch?.owner===shelfKey || isOfflineMode || !visibleSelection.length}
               className={secondaryButton}
             >
               Download
@@ -665,15 +681,15 @@ export default function LibraryPage() {
               Categories
             </button>
             <button
-              onClick={() => bulkMarkReadStatus(true)}
-              disabled={!visibleSelection.length}
+              onClick={() => void runBatch(false,advance=>bulkMarkReadStatus(true,advance))}
+              disabled={batch?.owner===shelfKey || !visibleSelection.length}
               className={secondaryButton}
             >
               Mark Read
             </button>
             <button
-              onClick={() => bulkMarkReadStatus(false)}
-              disabled={!visibleSelection.length}
+              onClick={() => void runBatch(false,advance=>bulkMarkReadStatus(false,advance))}
+              disabled={batch?.owner===shelfKey || !visibleSelection.length}
               className={secondaryButton}
             >
               Mark Unread
@@ -683,7 +699,7 @@ export default function LibraryPage() {
       )}
 
       {/* Categories management dialog */}
-      {isCategoryDialogOpen && <Suspense fallback={null}><CategoryDialog
+      {isCategoryDialogOpen && <Suspense fallback={<Opening close={()=>setIsCategoryDialogOpen(false)}/>}><CategoryDialog
         isOpen
         onClose={() => setIsCategoryDialogOpen(false)}
         categories={categories}

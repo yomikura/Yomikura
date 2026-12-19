@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,7 +45,7 @@ function SourcePreferences({ backend, sourceId }: { backend: ProgressBackend; so
     ? <button type="button" className="yomi-text-link text-xs" onClick={() => navigate(-1)}>Back to results</button>
     : <Link className="yomi-text-link text-xs" to="/browse/sources">Back to sources</Link>}
     <h1>{query.data?.source.name ?? "Source settings"}</h1><p>Preferences supplied by this source.</p></div></div>
-    {query.isPending ? <p role="status">Opening source settings…</p> : query.isError ? <p role="alert">Source preferences couldn’t be loaded. <button className="yomi-text-link" onClick={() => void query.refetch()}>Retry</button></p> : <section className="yomi-surface p-5 sm:p-6" aria-label="Source preferences">
+    {query.isPending ? <Waiting message="wait_settings" shape="chapters"/> : query.isError ? <p role="alert">Source preferences couldn’t be loaded. <button className="yomi-text-link" onClick={() => void query.refetch()}>Retry</button></p> : <section className="yomi-surface p-5 sm:p-6" aria-label="Source preferences">
       {fields?.map((field, index) => {
         if (!field.visible) return null; const title = field.title || field.key || `Setting ${index + 1}`, value = valueOf(field), disabled = !field.enabled || update.isPending;
         const save = (value: Value) => update.mutate({ index, field, value });
@@ -54,9 +55,10 @@ function SourcePreferences({ backend, sourceId }: { backend: ProgressBackend; so
           : Array.isArray(value) ? <fieldset className="mt-3 flex flex-wrap gap-4" disabled={disabled} aria-label={title}>{field.entries?.map((entry, option) => { const id = field.entryValues?.[option] ?? entry; return <label key={id} className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={value.includes(id)} onChange={(event) => save(event.target.checked ? [...value, id] : value.filter((item) => item !== id))} />{entry}</label>; })}</fieldset>
           : field.__typename === "ListPreference" ? <ThemedSelect className="yomi-field mt-3 max-w-sm" aria-label={title} value={value} disabled={disabled} onValueChange={save}>{field.entries?.map((entry, option) => <option key={option} value={field.entryValues?.[option] ?? entry}>{entry}</option>)}</ThemedSelect>
           : <div className="mt-3 flex flex-wrap gap-2"><input className="yomi-field min-w-0 flex-1" aria-label={title} type={sensitive && !revealed[index] ? "password" : "text"} value={drafts[index] ?? value} disabled={disabled} onChange={(event) => setDrafts({ ...drafts, [index]: event.target.value })} />{sensitive && <button className="yomi-button yomi-button-secondary" onClick={() => setRevealed({ ...revealed, [index]: !revealed[index] })}>{revealed[index] ? "Hide" : "Show"} {title}</button>}<button className="yomi-button yomi-button-secondary" disabled={disabled || drafts[index] === undefined} onClick={() => save(drafts[index])}>Save {title}</button></div>}
+          {update.isPending && update.variables.index === index && <Waiting message="wait_saving"/>}
         </div>;
       })}{!fields?.some((field) => field.visible) && <p className="text-sm text-slate-400">This source has no configurable preferences.</p>}
     </section>}
-    {update.isPending && <p role="status" className="mt-4 text-sm text-slate-400">Saving source preference…</p>}{update.isError && <p role="alert" className="mt-4 text-sm text-red-300">The change wasn’t confirmed. Your draft is kept; reload the source’s current preferences before trying again.</p>}{update.isSuccess && !update.isPending && <p role="status" className="mt-4 text-sm text-slate-400">Source preference confirmed.</p>}
+    {update.isError && <p role="alert" className="mt-4 text-sm text-red-300">The change wasn’t confirmed. Your draft is kept; reload the source’s current preferences before trying again.</p>}{update.isSuccess && !update.isPending && <p role="status" className="mt-4 text-sm text-slate-400">Source preference confirmed.</p>}
   </div>;
 }

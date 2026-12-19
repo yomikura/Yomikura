@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import {signal as alertSignal} from "../../notifications/signal";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { setDevicePin } from "../../api/suwayomi/offlineCache";
@@ -248,7 +249,7 @@ export default function DownloadsPage() {
     <div className="yomi-workspace-head"><h1 className="yomi-workspace-title">{t("downloads")}</h1><span className="yomi-status-chip">{cachedChapters.length} saved · {sizeLabel}</span></div>
     {tab!==2 && (desktop || tab===1 || cachedChapters.length > 0) && <div className="dq-scene" data-busy={tab===1 && queue.length>0 || undefined}><span>{tab===1?"Suwayomi":desktop?"Offline library":"In this browser"}</span>
       <h2>{tab===1?<>Download <em>queue.</em></>:<>{cachedChapters.length?"Ready":"Save"} <em>offline.</em></>}</h2>
-      <p>{tab===1?(unavailable||isLoading?status:queue.length+" chapters · "+groups.size+" sources"):desktop ? cachedChapters.length+" saved · "+formatBytes(savedBytes) : "Saved for this site. Clearing site data can remove these copies."}</p></div>}
+      <p role={tab===1 && isLoading ? "status" : undefined}>{tab===1?(unavailable||isLoading?status:queue.length+" chapters · "+groups.size+" sources"):desktop ? cachedChapters.length+" saved · "+formatBytes(savedBytes) : "Saved for this site. Clearing site data can remove these copies."}</p></div>}
     <div className="dq-tabs">{[desktop?"Downloaded":"This device",desktop?"Activity":"On server","Storage"].map((name,i)=>{
       const Icon=[BookOpen,desktop?Download:Server,HardDrive][i];
       return <button key={name} aria-pressed={tab===i} onClick={()=>{manage(false);select(i);}}><Icon/>{name}{i!==2&&<small>{i===0?cachedChapters.length:unavailable||isLoading?"–":queue.length}</small>}</button>;
@@ -256,7 +257,7 @@ export default function DownloadsPage() {
     {tab===2?<StoragePanel savedBytes={savedBytes} onReview={()=>select(0)}/>:<>
       {((tab===0 && cachedChapters.length>0) || (tab===1 && !mockMode)) && <div className="my-3">
         <button className="yomi-text-link" aria-expanded={managing} onClick={()=>manage(!managing)}>{tab===0 ? "Manage device copies" : "Manage server downloads"}</button>
-        {managing && <Suspense fallback={<p>Loading…</p>}><ManageCopies key={JSON.stringify([target,activeProfileId,tab])} backend={target} server={tab===1}/></Suspense>}
+        {managing && <Suspense fallback={<Waiting message="wait_panel"/>}><ManageCopies key={JSON.stringify([target,activeProfileId,tab])} backend={target} server={tab===1}/></Suspense>}
       </div>}
       {tab===0&&<>{saved}<button className="dq-status" onClick={()=>{manage(false);select(1);}}>{status}</button></>}
       {isError&&<div role="alert"><h2>{t("queue_unavailable")}</h2>{getErrorMessage(error)}<button className="yomi-button" onClick={()=>refetch()}><RefreshCw/> Retry</button></div>}

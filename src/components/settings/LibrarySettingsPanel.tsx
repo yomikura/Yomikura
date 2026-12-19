@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { SettingsLink } from "../SettingsLink";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -60,8 +61,8 @@ function LibraryPolicyEditor({ backend }: { backend: ProgressBackend }) {
     {(message || policy.isPending || collection.isPending) && <p className="!mb-0 mt-4 text-sm" role="status">{policy.isPending || collection.isPending ? "Saving library preferences…" : message}</p>}
     <label className="yomi-preference-toggle"><span><strong>Mark existing duplicate editions read</strong><small>Completing a numbered chapter also marks its matching editions read in this book. Explicit unread resets are kept; other editions gain no reading-history entry.</small></span><input type="checkbox" id="library-duplicates" aria-label="Mark existing duplicate editions read" checked={store.experience.duplicateReadLibraries[backend.key] === true} onChange={(event) => store.updateExperience((current) => ({ duplicateReadLibraries: { ...current.duplicateReadLibraries, [backend.key]: event.target.checked } }))} /></label>
     </section>
-    <Suspense fallback={null}><NotificationSettings /></Suspense>
-    {!backend.isDemo && <Suspense fallback={null}><ChapterNoticeSettings /></Suspense>}
+    <Suspense fallback={<Waiting message="wait_settings"/>}><NotificationSettings /></Suspense>
+    {!backend.isDemo && <Suspense fallback={<Waiting message="wait_settings"/>}><ChapterNoticeSettings /></Suspense>}
     {query.data && <section className="yomi-reader-preferences" aria-labelledby="collection-rules-title"><h2 id="collection-rules-title">Collection rules</h2><p>Included collections take priority over those following defaults. A book in an excluded collection stays excluded from automatic updates.</p><div className="space-y-5">{query.data.categories.nodes.map((item) => <fieldset key={item.id} className="rounded-xl border border-white/10 p-4"><legend className="px-2 text-sm font-semibold text-slate-200">{item.name}</legend>{item.id === 0 ? <p className="text-sm text-slate-400">Uncategorized books follow the library defaults.</p> : <><label className="mb-4 flex items-center gap-3 text-sm text-slate-300"><input type="checkbox" aria-label={`Add new books to ${item.name} by default`} disabled={collection.isPending} checked={item.default} onChange={(event) => collection.mutate({ id: item.id, patch: { default: event.target.checked } })} />Add new books here by default</label><div className="yomi-preference-grid">{([["includeInUpdate", "Automatic updates"], ["includeInDownload", "New-chapter downloads"]] as const).map(([key, title]) => <label key={key} className="yomi-preference-choice">{title}<ThemedSelect aria-label={`${title} for ${item.name}`} disabled={collection.isPending} value={item[key]} onValueChange={(value) => collection.mutate({ id: item.id, patch: { [key]: value as IncludeOrExclude } })}>{choices.map(([value, title]) => <option key={value} value={value}>{title}</option>)}</ThemedSelect></label>)}</div></>}</fieldset>)}</div></section>}
   </div>;
 }

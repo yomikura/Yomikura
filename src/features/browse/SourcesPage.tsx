@@ -1,3 +1,4 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
 import { useQuickDraft } from "../../app/quickDraft";
 import { SettingsLink } from "../../components/SettingsLink";
@@ -8,7 +9,7 @@ import { LibraryCover } from "../../components/library/LibraryCover";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Loader2, Globe, Settings, Pin, PinOff, X, Compass, Puzzle, RadioTower, Search, ArrowRight } from "lucide-react";
+import { BookOpen, Globe, Settings, Pin, PinOff, X, Compass, Puzzle, RadioTower, Search, ArrowRight } from "lucide-react";
 import { useSettingsStore, type SavedSearch } from "../../stores/useSettingsStore";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { fetchAllSources } from "../../api/library/fetchAllSources";
@@ -109,7 +110,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
       <button type="button" className={`yomi-utility-button ${pinned ? "is-pinned" : ""}`} aria-pressed={pinned} aria-label={`${pinned ? "Unpin" : "Pin"} ${source.name}`} onClick={() => toggleSourcePin(key, id, pins)}>{pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}</button>
     </div>;
   })}</div>;
-  if (sourcesQuery.isPending) return <div className="yomi-workspace flex min-h-[50vh] items-center justify-center" role="status" aria-label={t("loading_sources")}><Loader2 className="h-8 w-8 animate-spin text-yomi-jade" /></div>;
+  if (sourcesQuery.isPending) return <div className="yomi-workspace"><Waiting message="loading_sources" shape="rows"/></div>;
   if (sourcesQuery.isError) return <div className="yomi-workspace"><div className="yomi-route-empty"><Globe aria-hidden="true" /><h2>{t("sources_unavailable")}</h2><p>{t("discover_search_hint")}</p><button className="yomi-button yomi-button-primary" onClick={() => void sourcesQuery.refetch()}>{t("retry")}</button><SettingsLink className="yomi-button yomi-button-secondary" to="/settings/connection">{t("connection_settings")}</SettingsLink></div></div>;
   return <div className="yomi-workspace discover">
     <header className="yomi-workspace-head"><div><h1>{t("discover")}</h1></div><div className="flex flex-wrap items-center justify-end gap-2">
@@ -184,9 +185,10 @@ function Popular({ backend, source }: { backend: ProgressBackend; source: Source
   return <section>
     <div className="popular-head"><h2>Popular on {source.name}</h2><Link className="yomi-text-link" to={`/browse/${id}`}>View all</Link></div>
     {books?.length ? <div className="popular-books">{books.map(manga => <MangaCard key={manga.id} manga={manga} serverBaseUrl={backend.serverBaseUrl} onSaved={saved} />)}</div>
+      : catalog.isFetching ? <Waiting message="wait_catalog" shape="shelf" />
       : catalog.data ? <p>No visible books on this page.</p>
       : <button className="yomi-text-link" disabled={catalog.isFetching || !backend.isDemo && connectionStatus !== "connected"} onClick={() => void catalog.refetch()}>
-        {catalog.isFetching ? "Loading…" : catalog.isError ? "Retry preview" : "Load preview"}
+        {catalog.isError ? "Retry preview" : "Load preview"}
       </button>}
   </section>;
 }

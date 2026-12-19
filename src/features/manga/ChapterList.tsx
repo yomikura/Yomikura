@@ -1,3 +1,4 @@
+import { Opening, Waiting } from "../../components/ui/Waiting";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import type { Removal, CopyTarget } from "../downloads/manualRemoval";
 import { useChapterGroups } from "./useChapterGroups";
@@ -80,6 +81,8 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
   const copies = useMemo(() => new Map(cachedChapters.map(c => [c.id,c])), [cachedChapters]);
   const [selecting, setSelecting] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [requesting, setRequesting] = useState<Set<number>>(new Set());
+  const requests = useRef(new Set<number>());
   const [bulkMoreOpen, setBulkMoreOpen] = useState(false);
 
   const backend = useProgressBackend();
@@ -206,6 +209,11 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
     if (bulkBusy || !ids.length) return;
     if (offline && !mockMode) { notify("Reconnect before downloading new chapters. Your saved chapters are ready to read.", "info"); return; }
     if (bulk) setBulkBusy(true);
+    else {
+      if (requests.current.has(ids[0])) return;
+      requests.current.add(ids[0]);
+      setRequesting(new Set(requests.current));
+    }
     const queued: number[] = [];
     try {
       const target = progressBackend(serverBaseUrl, mockMode);
@@ -222,17 +230,21 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
     } finally {
       if (!onDevice && queued.length) void queryClient.invalidateQueries({ queryKey: ["downloads"] });
       if (bulk) { clearApplied(queued); setBulkBusy(false); }
+      else {
+        requests.current.delete(ids[0]);
+        setRequesting(new Set(requests.current));
+      }
     }
   };
 
   return (
     <div className="yomi-chapter-panel">
-      {presets && backend && mangaId!=null && mangaTitle && <Suspense fallback={<p>Loading chapters…</p>}>
+      {presets && backend && mangaId!=null && mangaTitle && <Suspense fallback={<Opening close={()=>showPresets(false)}/>}>
         <Presets key={JSON.stringify([backend,activeProfileId,mangaId,scope])} backend={backend} profile={activeProfileId}
           title={mangaTitle} mangaId={mangaId} sourceId={sourceId} chapters={chapters} matches={matches} policy={policy}
           close={()=>showPresets(false)} offered={()=>{if(onAdd)setPrompt(p=>p==="new"?"offer":p);}}/>
       </Suspense>}
-      {review && <Suspense fallback={<p role="status">Opening download choices…</p>}>
+      {review && <Suspense fallback={<Opening close={()=>setReview(undefined)}/>}>
         <RemoveCopies review={review} close={ids => { setReview(undefined); if (ids && selecting) clearApplied(ids); }} />
       </Suspense>}
       {prompt === "offer" && onAdd && <div className="fixed inset-x-3 bottom-24 z-40 mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-white/20 bg-ink-900 p-3 shadow-panel" role="status">
@@ -326,6 +338,7 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
         {compound && <button type="button" disabled={bulkBusy} className="yomi-text-link text-xs" onClick={() => {
           setUnknown(false); setTraits(["any","any","any"]);
         }}>Clear extra filters · {matches.length} matches</button>}
+        {bulkBusy && <Waiting message="wait_chapter_batch"/>}
         {selected.size > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-ink-950/50 p-3">
           <span role="status" className="mr-2 text-xs font-semibold text-slate-300">{t(hiddenSelectionCount ? "chapter_selected_hidden" : "chapter_selected", { count: visibleSelection.length, hidden: hiddenSelectionCount })}</span>
           <button type="button" disabled={bulkBusy || !visibleSelection.length} className={secondaryButton} onClick={() => void updateSelected({ isRead: true })}>{t("mark_read")}</button>
@@ -353,7 +366,8 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
           const isCached = cachedChapterIds.has(chapterId);
           const download = activeDownloads[chapterId];
           const downloadActive = download?.status === "downloading" || download?.status === "queued";
-          const canSaveBrowserCopy = (browserDeviceCopies || keepsLocalCopy && chapter.isDownloaded) && !isCached && !downloadActive;
+          const starting = requesting.has(chapterId);
+          const canSaveBrowserCopy = !starting && (browserDeviceCopies || keepsLocalCopy && chapter.isDownloaded) && !isCached && !downloadActive;
           const saving = download?.total ? download : undefined;
           const progress = !chapter.isRead && chapterProgressLabel(chapter, t);
           const pageCount = chapter.pageCount ?? 0;
@@ -390,9 +404,10 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
                 : chapter.isDownloaded && !keepsLocalCopy ? <span className={downloadButton} data-saved=""
                   role="img" aria-label={t("chapter_downloaded_on_server")} data-tooltip=""><TransferGlyph phase="saved" /></span>
                 : <button type="button" disabled={bulkBusy} className={downloadButton}
+                  aria-busy={starting} aria-disabled={starting}
                   aria-label={t(keepsLocalCopy ? "chapter_save_offline" : "chapter_download_engine", { chapter: chapter.name })}
-                  data-tooltip={t("chapter_download_action")} onClick={() => void queueChapters([chapterId], keepsLocalCopy)}>
-                  <TransferGlyph />
+                  data-tooltip={t(starting?"wait_queuing":"chapter_download_action")} onClick={() => void queueChapters([chapterId], keepsLocalCopy)}>
+                  <TransferGlyph phase={starting?"queued":"ready"} />
                 </button>}
               </div>}
             </ChapterRowFrame>

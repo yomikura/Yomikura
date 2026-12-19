@@ -1,3 +1,4 @@
+import { BatchStatus, Waiting } from "../../components/ui/Waiting";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { defaults, discoveryId, readLocal, seenReleases, storeLocal, useLocalValue, useUpdateScope, type Scope } from "./updateScope";
 import { isMetadataSnapshot } from "../../api/suwayomi/libraryMetadata";
@@ -96,7 +97,8 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     expanded: number[]; marked: boolean; search: string; mode: UpdateDateMode; reading: ReadingFilter; download: DownloadFilter;
   }>({ expanded: [], marked: false, search: "", mode: "discovered", reading: "all", download: "all" },JSON.stringify([scope.owner,scope.profile,scope.auth,backend.key]));
   const [selecting, setSelecting] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [batch, report] = useState<{done:number;total:number}>();
+  const busy=!!batch;
   const connected = useSettingsStore((state) => state.connectionStatus === "connected");
   const { cachedChapters, activeDownloads, loadCachedChapters, downloadChapter, saveChapterToDevice } = useDownloadStore();
   const downloadRequests = useRef(new Set<number>());
@@ -262,7 +264,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const apply = async (action: ChapterAction) => {
     const targets = action === "device" ? deviceTargets : action === "server" ? serverTargets : selected;
     if (busy || !canAct || !targets.length) return;
-    setBusy(true);
+    report({done:0,total:targets.length});
     const applied: number[] = [];
     let awaitingSync = 0;
     let failure = "";
@@ -280,6 +282,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
           }
           applied.push(chapter.id);
         } catch (error) { failure ||= getErrorMessage(error); }
+        report(current=>current && {...current,done:current.done+1});
       }
     } catch (error) {
       failure ||= getErrorMessage(error);
@@ -287,7 +290,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       selection.remove(applied);
       if (action === "server") await queryClient.invalidateQueries({ queryKey: ["downloads"] });
       await invalidateChapterState(queryClient);
-      setBusy(false);
+      report(undefined);
     }
     if(!current())return;
     if (failure) notify(`${applied.length} of ${targets.length} chapters applied. ${failure}`, "error");
@@ -499,10 +502,10 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       {bulkAction("bookmark", t("bookmark_chapter"))}
       {canSaveOnDevice && bulkAction("device", t("save_on_device"), deviceTargets.length)}
       {!storesOnDevice && bulkAction("server", t("download_on_server"), serverTargets.length)}
-      {busy && <span role="status" className="text-sm">Applying changes…</span>}
+      {batch && <BatchStatus message="wait_chapter_batch" {...batch}/>}
       {!canAct && <p className="text-sm">Connect to your library to apply chapter actions.</p>}
     </div>}
-    {feed.isLoading && <p role="status" className="py-10 text-center text-slate-400">{t("loading_updates")}</p>}
+    {feed.isLoading && <Waiting message="loading_updates" shape="rows"/>}
     {feed.isError && <div role="alert" className="yomi-surface mb-4 p-4 text-sm text-amber-200">
       <p>{getErrorMessage(feed.error)}</p>
       <button type="button" className="yomi-button yomi-button-secondary mt-3" onClick={() => void (feed.isFetchNextPageError ? feed.fetchNextPage() : feed.refetch())}>{t("retry_updates")}</button>

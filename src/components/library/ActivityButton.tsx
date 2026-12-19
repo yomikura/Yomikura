@@ -1,3 +1,4 @@
+import { Opening } from "../../components/ui/Waiting";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Activity } from "lucide-react";
@@ -23,6 +24,6 @@ export function ActivityButton({labelled = false}: {labelled?:boolean}) {
       data-active={active || undefined} data-tooltip="" aria-label={t("activity_hub")} onClick={()=>setEntry(pathname)}>
       <Activity aria-hidden="true"/>{labelled && <span>{t("activity_hub")}</span>}
     </button>
-    {entry===pathname && createPortal(<Suspense fallback={null}><Panel close={close}/></Suspense>,document.querySelector(".yomi-privacy-content") ?? document.body)}
+    {entry===pathname && createPortal(<Suspense fallback={<Opening message="wait_activity" close={close}/>}><Panel close={close}/></Suspense>,document.querySelector(".yomi-privacy-content") ?? document.body)}
   </>;
 }

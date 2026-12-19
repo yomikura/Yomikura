@@ -1,6 +1,7 @@
+import { Waiting } from "../../components/ui/Waiting";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2Off, Loader2, RefreshCw } from "lucide-react";
+import { Link2Off, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { editTrackerRecord, synchronizeLinkedTrackersNow, trackerExternalUrl, trackingErrorMessage, unlinkTrackerRecord, type BoundTrackerRecord } from "../../api/suwayomi/trackingActions";
@@ -42,7 +43,7 @@ function BookTrackers({ backend, mangaId, mangaTitle }: { backend: ProgressBacke
     catch (failure) { if (request === generation.current) setErrorMsg(trackingErrorMessage(failure)); }
     finally { await refresh(); if (request === generation.current) setBusy(false); }
   };
-  if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-yomi-jade" /></div>;
+  if (isLoading) return <Waiting message="wait_tracker" shape="chapters"/>;
   if (isError) return <div className="rounded-xl border border-white/10 bg-ink-900 p-4 text-center"><p role="alert" className="text-sm text-red-300">Trackers could not be loaded: {trackingErrorMessage(error)}</p><button type="button" onClick={() => void refetch()} className="yomi-button yomi-button-secondary mt-3"><RefreshCw />Retry trackers</button></div>;
   const trackers = data?.trackers.nodes ?? [];
   const records = data?.manga.trackRecords.nodes ?? [];

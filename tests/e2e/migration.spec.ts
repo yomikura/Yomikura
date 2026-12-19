@@ -425,3 +425,21 @@ test("return from chapter mapping restores migration search and Escape", async (
   await expect(dialog).toHaveCount(0);
   expect(data.events).toEqual(["refresh"]);
 });
+
+test("cancelling a delayed migration never opens the editor or refreshes a destination",async({page})=>{
+  const data=await fixture(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  await page.route(/\/SourceMigrationDialog-.*\.js$/,async route=>{await gate;await route.continue()});
+  try{
+    await page.goto("/manga/1");
+    const trigger=page.getByRole("button",{name:"Migrate Source",exact:true});
+    await trigger.press("Enter");
+    await page.locator(".wait-dialog").getByRole("button",{name:"Cancel"}).click();
+    await expect(trigger).toBeFocused();
+    release();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("dialog",{name:"Source migration"})).toHaveCount(0);
+    expect(data.events).toEqual([]);
+  } finally {release()}
+});

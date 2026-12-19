@@ -789,3 +789,18 @@
   .yomi-incognito-track,.yomi-switch>span{outline:1px solid ButtonText}
   .yomi-incognito-track::before,.yomi-switch>span::before{background:ButtonText!important;forced-color-adjust:none}
 }
+
+/* Extension names and publishers need their own column. Warnings wrap with
+   metadata, while the two actions keep a predictable target on the right. */
+.extension-catalog.yomi-catalog {grid-template-columns:repeat(auto-fill,minmax(min(100%,416px),1fr));gap:12px}
+.extension-catalog .yomi-catalog-item {min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px}
+.extension-catalog .yomi-catalog-copy {overflow-wrap:anywhere;line-height:1.35}
+.extension-catalog .yomi-catalog-copy>div:first-child {margin-bottom:4px;color:var(--text-strong)}
+.extension-controls {display:flex;gap:8px;align-items:center}
+.extension-controls .yomi-button {background:var(--room-wash);color:var(--room-accent);border-color:transparent}
+.extension-controls .yomi-button:enabled:hover {border-color:var(--room-accent)}
+.extension-catalog [aria-busy=true] {border-color:var(--room-accent)}
+@media(max-width:560px) {
+  .extension-catalog .yomi-catalog-item {grid-template-columns:auto minmax(0,1fr)}
+  .extension-controls {grid-column:1/-1;justify-content:flex-end}
+}

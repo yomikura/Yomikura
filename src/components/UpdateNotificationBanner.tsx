@@ -1,3 +1,4 @@
+import { Opening } from "../components/ui/Waiting";
 import { useTranslation } from "../hooks/useTranslation";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -33,7 +34,7 @@ export function UpdateNotificationBanner() {
   if (!serverUpdate && (dismissed || (!appUpdate && !error))) return null;
 
   return <>
-    {review === appUpdate && appUpdate && !dismissed && <Suspense fallback={null}>
+    {review === appUpdate && appUpdate && !dismissed && <Suspense fallback={<Opening message="offer_new" close={()=>show(null)}/>}>
       <ReleaseReview close={()=>show(null)}/>
     </Suspense>}
     <div
