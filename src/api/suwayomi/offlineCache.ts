@@ -66,6 +66,8 @@ export interface DownloadJob {
   mangaTitle?: string;
   chapterName?: string;
   expected?: { addOnly?:boolean; chapterUrl?:string; mangaId:number; name:string; chapterNumber:number; sourceOrder?:number; scanlator?:string|null; unread:boolean; sourceId?:string };
+  // Jobs predating this field have no proof that temporary reuse was allowed.
+  retentionEligible?: boolean;
   cancelledUntil?: number;
   discardPages?: VerifiedDownloadPage[];
   userPaused?: boolean;
@@ -184,7 +186,7 @@ async function cleanupDownloadAttempts(attempts: string[], urls: string[] = []) 
   await cleanupUnreferencedCachedPages(urls);
 }
 
-// Deferring cleanup is opt-in for this browser and library. These are still
+// Deferring cleanup is opt-in for this browser or WebView2 profile and library. These are still
 // incomplete pages, never available through the saved-chapter lookup.
 export type RetentionScope = { serverBaseUrl: string; isDemo: boolean; libraryId?: string };
 export const retentionKey = (owner: RetentionScope) =>
@@ -235,7 +237,7 @@ export async function sweepCancelled(owner: RetentionScope, clear = false) {
           job.jobKey !== storedKey(owner.serverBaseUrl, job.chapterId, owner.isDemo, owner.libraryId)) continue;
       const until=expires(job,hours);
       const size=temporarySize(job);
-      if(!clear && !job.discardPages && until>Date.now() && size<=remaining && retentionPreference(owner)!==false){
+      if(!clear && job.retentionEligible === true && !job.discardPages && until>Date.now() && size<=remaining && retentionPreference(owner)!==false){
         remaining-=size;
         if(until<job.cancelledUntil){
           if(!owner.isDemo)assertDeviceDataAddress(owner.serverBaseUrl,owner.libraryId);
@@ -273,7 +275,7 @@ export async function retainCancelled(owner: RetentionScope, id: number, token: 
     const store = tx.objectStore(DOWNLOAD_JOB_STORE_NAME);
     const rows = await offlineRead<DownloadJob[]>(store.getAll());
     const job = rows.find(row => row.jobKey === storedKey(owner.serverBaseUrl,id,owner.isDemo,owner.libraryId));
-    if (!permitted() || !job || job.chapterId !== id || !belongs(job,owner) || job.attempt !== token || job.repair || job.cancelledUntil ||
+    if (!permitted() || job?.retentionEligible !== true || job.chapterId !== id || !belongs(job,owner) || job.attempt !== token || job.repair || job.cancelledUntil ||
         !keepsCancelled(owner) || !job.checkpoint || !Object.keys(job.checkpoint.pages).length) return false;
     if (!owner.isDemo) assertDeviceDataAddress(owner.serverBaseUrl, owner.libraryId);
     const used = rows.filter(row => row.cancelledUntil && belongs(row,owner)).reduce((total,row) => total + temporarySize(row),0);
@@ -306,7 +308,7 @@ export async function saveDownloadJob(job: DownloadJobState, write?: JobWrite): 
     if (owned?.cancelledUntil) {
       if (!write?.claim || write.resumeFrom || write.resumePaused) throw new DownloadJobChangedError();
       if (write.automatic) throw new CancelledDownloadError();
-      if (owned.discardPages || expires(owned,retentionLimits({serverBaseUrl,isDemo,libraryId}).hours) <= Date.now() || !keepsCancelled({serverBaseUrl, isDemo, libraryId}))
+      if (owned.retentionEligible !== true || owned.discardPages || expires(owned,retentionLimits({serverBaseUrl,isDemo,libraryId}).hours) <= Date.now() || !keepsCancelled({serverBaseUrl, isDemo, libraryId}))
         throw new DownloadJobChangedError();
     }
     // Paused rows also use the dormant failure state so older clients do not
@@ -326,7 +328,10 @@ export async function saveDownloadJob(job: DownloadJobState, write?: JobWrite): 
     if (owned && owned.jobKey !== record.jobKey) store.delete(owned.jobKey);
     const abandonedAttempts = owned?.abandonedAttempts ?? [];
     if (write?.claim && owned?.attempt && owned.attempt !== write.token) abandonedAttempts.push(owned.attempt);
-    store.put({ ...record, attempt: write?.token ?? owned?.attempt, checkpoint: owned?.checkpoint, abandonedAttempts });
+    // A retry or resume cannot grant retention to an earlier, ineligible
+    // attempt. Keep the decision with the checkpoint across restarts.
+    const retentionEligible = record.retentionEligible === true && (!owned || owned.retentionEligible === true);
+    store.put({ ...record, retentionEligible, attempt: write?.token ?? owned?.attempt, checkpoint: owned?.checkpoint, abandonedAttempts });
     return abandonedAttempts;
   });
   if (!write?.claim || !abandoned.length) return;

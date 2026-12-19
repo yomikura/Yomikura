@@ -137,7 +137,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
   useDownloadCleanup();
 
   useEffect(() => {
-    if (isTauri() || !hasHydrated || !serverBaseUrl) return;
+    if (!hasHydrated || !serverBaseUrl) return;
     const sweep = () => {
       try {
         void sweepCancelled({ serverBaseUrl, isDemo:mockMode,

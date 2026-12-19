@@ -1,3 +1,4 @@
+import {desktopPreview} from "./fixtures/desktopPreview";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -486,8 +487,9 @@ test("Activity opens over the library and reader without losing keyboard focus",
 // would otherwise serve both demo pages before the delayed response.
 test.describe("browser recovery", () => {
   test.use({serviceWorkers:"block"});
-  test("opt-in cancellation keeps a verified browser page through reload and explicit retry",async({page})=>{
-    await demo(page);
+  for (const desktop of [false,true]) test("opt-in cancellation keeps a verified "+(desktop?"Desktop":"browser")+" page through reload and explicit retry",async({page},info)=>{
+    if(desktop) await desktopPreview(page,1024,768,"light");
+    else await demo(page);
     await page.goto("/downloads");
     await page.getByRole("button",{name:"Storage",exact:true}).click();
     const keep=page.getByRole("checkbox",{name:"Keep pages after cancelling"});
@@ -510,6 +512,7 @@ test.describe("browser recovery", () => {
     await page.reload();
     await page.getByRole("button",{name:"Storage",exact:true}).click();
     await expect(page.getByText(/Retry within 6 hours.*25 MiB/)).toBeVisible();
+    if(desktop) await page.screenshot({path:info.outputPath("desktop-temporary-storage.png")});
     let hold=true, first=0;
     let release!:()=>void;
     const gate=new Promise<void>(r=>{release=r});
@@ -542,7 +545,7 @@ test.describe("browser recovery", () => {
     await page.reload();
     await expect(save).toBeVisible();
     await save.click();
-    await expect(page.getByRole("button",{name:"Saved in this browser",exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:desktop?"Saved on this device":"Saved in this browser",exact:true})).toBeVisible();
     expect(first).toBe(1);
   });
 });

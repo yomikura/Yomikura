@@ -94,7 +94,7 @@ export function StoragePanel({ savedBytes, onReview }: { savedBytes: number; onR
       <p className="storage-hint">The estimated {isTauri() ? "WebView2" : "browser"} quota includes other site data. Free disk space may differ.</p>
       {cachedChapters.length > 0 && <button type="button" className="yomi-button yomi-button-secondary" onClick={onReview}>Review copies</button>}
     </aside>
-      {!isTauri() && owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}
+      {owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}
   </div>;
 }
 

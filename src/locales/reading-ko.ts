@@ -82,7 +82,7 @@ export default {
   retention_duration: "보관 기간",
   retention_budget: "보관함당 용량",
   retention_shorten: "한도를 낮추면 임시 페이지가 바로 삭제될 수 있습니다. 저장된 챕터는 유지됩니다.",
-  retention_note: "{hours}시간 내에 다시 시도하면 이 브라우저에서 검증된 페이지를 재사용합니다. 보관함당 최대 {mib} MiB입니다. 보관함이 열려 있을 때 만료된 페이지를 정리합니다. 끄면 임시 사본이 삭제됩니다.",
+  retention_note: "{hours}시간 내에 다시 시도하면 이 기기에서 검증된 페이지를 재사용합니다. 보관함당 최대 {mib} MiB입니다. 보관함이 열려 있을 때 만료된 페이지를 정리합니다. 끄면 임시 사본이 삭제됩니다.",
   saved_browser: "이 브라우저에 저장됨",
   saved_remote: "서버에 있음 · 연결 필요",
   saved_others: "다른 회차가 저장됨",

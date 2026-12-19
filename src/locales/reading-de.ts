@@ -82,7 +82,7 @@ export default {
   retention_duration: "Aufbewahrungszeit",
   retention_budget: "Speicher pro Bibliothek",
   retention_shorten: "Kleinere Limits können temporäre Seiten sofort entfernen. Gespeicherte Kapitel bleiben erhalten.",
-  retention_note: "Beim erneuten Versuch innerhalb von {hours} Stunden werden geprüfte Seiten im Browser wiederverwendet. Bis zu {mib} MiB pro Bibliothek. Bereinigung bei geöffneter Bibliothek. Deaktivieren löscht temporäre Kopien.",
+  retention_note: "Beim erneuten Versuch innerhalb von {hours} Stunden werden geprüfte Seiten auf diesem Gerät wiederverwendet. Bis zu {mib} MiB pro Bibliothek. Bereinigung bei geöffneter Bibliothek. Deaktivieren löscht temporäre Kopien.",
   saved_browser: "Im Browser gespeichert",
   saved_remote: "Auf dem Server · Verbindung nötig",
   saved_others: "Andere Kapitel hier gespeichert",

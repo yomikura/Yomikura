@@ -613,12 +613,12 @@ it("a migration download cannot replace bytes published while it was queued",asy
   expect(await saved(owner)).toMatchObject({cachedAt:777});
 });
 
-for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits", "expired", "disabled", "private", "wrong library", "default", "changed pages", "damaged", "keep ahead", "interrupted cleanup", "explicit removal", "preference unavailable"] as const) {
-  it("isolates cancelled Web checkpoints · "+policy, async () => {
-    mocks.native = false;
+for (const native of [false,true]) for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits", "expired", "disabled", "private", "curtain", "private start", "curtain start", "private restart", "late opt in", "legacy cancelled", "wrong library", "default", "changed pages", "damaged", "keep ahead", "interrupted cleanup", "explicit removal", "preference unavailable"] as const) {
+  it("isolates cancelled "+(native?"Desktop":"Web")+" checkpoints · "+policy, async () => {
+    mocks.native = native;
     vi.stubGlobal("isSecureContext", true);
     const owner = identifyLibrary();
-    if (policy !== "default") localStorage.setItem(cache.retentionKey(owner), "1");
+    if (policy !== "default" && policy !== "late opt in") localStorage.setItem(cache.retentionKey(owner), "1");
     if(policy==="limits"){
       localStorage.setItem(cache.retentionLimitsKey(owner),JSON.stringify({hours:-1,mib:1000}));
       expect(cache.retentionLimits(owner)).toEqual({hours:24,mib:100});
@@ -634,15 +634,55 @@ for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits",
       });
       return new Response(url,{headers:{"content-type":"image/png"}});
     });
+    // Native IPC does not accept an AbortSignal. Let a late second page
+    // finish only after cancellation, then ensure it is never published.
+    let finishNative!:()=>void;
+    const inFlight=new Promise<void>(resolve=>{finishNative=resolve});
+    releases.push(finishNative);
+    if (native) mocks.invoke.mockImplementation(async (command,{url})=>{
+      if(command!=="fetch_local_page")throw new Error("Unexpected transport");
+      if (hold && url===liveUrl(owner,1)) await inFlight;
+      return png(url);
+    });
     vi.stubGlobal("fetch", fetchPage);
+    const fetched=()=>native ? mocks.invoke.mock.calls.map(([,args])=>args.url) : fetchPage.mock.calls.map(([url])=>url);
     const jobs = () => cache.getDownloadJobs(owner.serverBaseUrl);
+    const restricted = ["private start","curtain start","private restart"].includes(policy);
+    if (restricted) Object.assign(mocks.settings,{experience:{
+      incognito:policy!=="curtain start",privacyCurtain:policy==="curtain start",downloads:DEFAULT_DOWNLOAD_EXPERIENCE,
+    }});
     await store.getState().saveChapterToDevice(12, undefined, owner);
     await vi.waitFor(async()=>expect((await jobs())[0]?.checkpoint?.pages[0]).toBeDefined());
-    if(policy==="private") Object.assign(mocks.settings,{experience:{incognito:true,downloads:DEFAULT_DOWNLOAD_EXPERIENCE}});
+    if (native) await vi.waitFor(()=>expect(fetched()).toContain(liveUrl(owner,1)));
+    if (restricted) Object.assign(mocks.settings,{experience:{downloads:DEFAULT_DOWNLOAD_EXPERIENCE}});
+    if (policy==="late opt in") localStorage.setItem(cache.retentionKey(owner),"1");
+    if (restricted || policy==="late opt in") expect((await jobs())[0].retentionEligible).toBe(false);
+    if(policy==="private restart"){
+      const paused=store.getState().pauseDownload(12,owner);
+      await vi.waitFor(async()=>expect((await jobs())[0]?.userPaused).toBe(true));
+      finishNative();
+      await paused;
+      await store.dispose();
+      store=createDownloadStore();
+      await store.getState().restoreDownloadJobs();
+      expect(store.getState().activeDownloads[12]?.userPaused).toBe(true);
+      // Hold the resumed page too. A new request in ordinary mode must not
+      // change the original checkpoint's eligibility.
+      if(native) mocks.invoke.mockImplementation(async (_command,{url})=>{
+        if(url===liveUrl(owner,1))await new Promise<void>(resolve=>{finishNative=resolve;releases.push(resolve)});
+        return png(url);
+      });
+      await store.getState().resumeDownload(12,owner);
+      await vi.waitFor(async()=>expect((await jobs())[0]?.status).toBe("downloading"));
+      expect((await jobs())[0].retentionEligible).toBe(false);
+    }
+    if(policy==="private" || policy==="curtain")
+      Object.assign(mocks.settings,{experience:{incognito:policy==="private",privacyCurtain:policy==="curtain",downloads:DEFAULT_DOWNLOAD_EXPERIENCE}});
     store.getState().cancelDownload(12, owner);
     await vi.waitFor(()=>expect(store.getState().activeDownloads[12]).toBeUndefined());
     expect(await saved(owner)).toBeNull();
-    if (policy==="default" || policy==="private") {
+    finishNative();
+    if (restricted || policy==="late opt in" || policy==="default" || policy==="private" || policy==="curtain") {
       // The queue hides the row on abort. Cache cleanup follows the IDB commit.
       await vi.waitFor(async () => {
         expect(await jobs()).toHaveLength(0);
@@ -655,6 +695,22 @@ for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits",
     expect(job.status).toBe("failed");
     expect(job.cancelledUntil).toBeGreaterThan(Date.now());
     const url=job.checkpoint!.pages[0].url;
+    if (policy==="legacy cancelled") {
+      const db=await cache.openDB();
+      const tx=db.transaction("download-jobs","readwrite");
+      delete job.retentionEligible;
+      tx.objectStore("download-jobs").put(job);
+      await new Promise<void>((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error)});
+      db.close();
+      // Even a client that races cleanup cannot reclaim unknown pages.
+      await expect(cache.saveDownloadJob({...job,retentionEligible:true,status:"queued"},{
+        claim:true,token:"replacement",
+      })).rejects.toBeInstanceOf(cache.DownloadJobChangedError);
+      await cache.sweepCancelled(owner);
+      expect(await jobs()).toHaveLength(0);
+      expect(objects.has(url)).toBe(false);
+      return;
+    }
     if(policy==="lower cap"){
       // Exercise the budget at realistic recorded sizes without allocating two large blobs.
       const db=await cache.openDB();
@@ -694,11 +750,12 @@ for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits",
     }
     await store.dispose();
     hold=false;
+    mocks.invoke.mockClear();
     fetchPage.mockClear();
     store=createDownloadStore();
     await store.getState().restoreDownloadJobs();
     expect(store.getState().activeDownloads[12]).toBeUndefined();
-    expect(fetchPage).not.toHaveBeenCalled();
+    expect(fetched()).toEqual([]);
     if (policy==="preference unavailable") {
       const get = vi.spyOn(Storage.prototype,"getItem").mockImplementation(()=>{throw Error("blocked")});
       await cache.sweepCancelled(owner);
@@ -709,7 +766,7 @@ for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits",
     }
     if (policy==="keep ahead") {
       await store.getState().saveChapterToDevice(12,undefined,owner,undefined,true);
-      expect(fetchPage).not.toHaveBeenCalled();
+      expect(fetched()).toEqual([]);
       expect((await jobs())[0].cancelledUntil).toBe(job.cancelledUntil);
     }
     if (policy==="interrupted cleanup") {
@@ -740,7 +797,7 @@ for (const policy of ["reuse", "lower cap", "shorter", "short expiry", "limits",
     await store.getState().saveChapterToDevice(12,undefined,owner);
     await vi.waitFor(async()=>expect(await saved(owner)).toMatchObject({id:12}));
     const reused=policy==="shorter" || policy==="limits" || policy==="reuse" || policy==="wrong library" || policy==="keep ahead";
-    expect(fetchPage.mock.calls.map(([u])=>u)).toEqual(reused?[liveUrl(owner,1)]:[liveUrl(owner),liveUrl(owner,1)]);
+    expect(fetched()).toEqual(reused?[liveUrl(owner,1)]:[liveUrl(owner),liveUrl(owner,1)]);
     await cache.sweepCancelled(owner,true);
     await vi.waitFor(()=>expect(objects.size).toBe(2));
   });

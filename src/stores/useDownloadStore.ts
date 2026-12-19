@@ -38,7 +38,7 @@ interface DownloadState {
   clearAll: (backend?: ProgressBackend) => Promise<void>;
 }
 type StopReason = "retain" | "hold" | "cancel" | "pause" | "retry";
-type Entry = { automatic?: boolean; expected?: DownloadJob["expected"]; key: string; storageKey: string; token: string; backend: ProgressBackend; chapterId: number; mangaTitle?: string; native: boolean; controller: AbortController;
+type Entry = { retentionEligible?: boolean; automatic?: boolean; expected?: DownloadJob["expected"]; key: string; storageKey: string; token: string; backend: ProgressBackend; chapterId: number; mangaTitle?: string; native: boolean; controller: AbortController;
   progress: DownloadProgress; running: boolean; reason?: StopReason; persist: Promise<void>; done: Promise<void>; settle: () => void; stopping?: Promise<void> };
 const targetFor = (target?: ProgressBackend) => {
   if (target) return target;
@@ -114,7 +114,7 @@ export function createDownloadStore() {
     };
     const update = (entry: Entry, patch: Partial<DownloadProgress>) => { if (entries.get(entry.key) === entry) { entry.progress = { ...entry.progress, ...patch }; publish(); } };
     const persist = (entry: Entry, status: "queued" | "downloading" | "failed", claim?: { resumeFrom?: string; resumePaused?: string }) => {
-      const job = { expected:entry.expected, userPaused: entry.reason === "hold" && status === "failed", serverBaseUrl: entry.backend.serverBaseUrl, isDemo: entry.backend.isDemo, libraryId: entry.backend.libraryId, chapterId: entry.chapterId, mangaTitle: entry.mangaTitle, chapterName: entry.progress.chapterName, repair: entry.progress.repair, status, progress: entry.progress.progress, total: entry.progress.total, attempts: entry.progress.attempts ?? 0, error: entry.progress.error, updatedAt: Date.now() };
+      const job = { retentionEligible:entry.retentionEligible, expected:entry.expected, userPaused: entry.reason === "hold" && status === "failed", serverBaseUrl: entry.backend.serverBaseUrl, isDemo: entry.backend.isDemo, libraryId: entry.backend.libraryId, chapterId: entry.chapterId, mangaTitle: entry.mangaTitle, chapterName: entry.progress.chapterName, repair: entry.progress.repair, status, progress: entry.progress.progress, total: entry.progress.total, attempts: entry.progress.attempts ?? 0, error: entry.progress.error, updatedAt: Date.now() };
       const saved = entry.persist.catch(() => undefined).then(() => saveDownloadJob(job, { token: entry.token, automatic:entry.automatic, claim: !!claim, resumeFrom: claim?.resumeFrom, resumePaused:claim?.resumePaused }));
       entry.persist = saved;
       return saved;
@@ -299,7 +299,7 @@ export function createDownloadStore() {
     };
     const mayRetain = (entry: Entry) => {
       const privacy = useSettingsStore.getState().experience;
-      return !entry.native && currentKey() === backendScope(entry.backend) && !privacy?.incognito &&
+      return currentKey() === backendScope(entry.backend) && !privacy?.incognito &&
         !privacy?.privacyCurtain && keepsCancelled(entry.backend);
     };
     const discard = (entry: Entry) => deleteDownloadJob(entry.backend.serverBaseUrl, entry.chapterId, entry.backend.isDemo,
@@ -346,6 +346,10 @@ export function createDownloadStore() {
       if (desktopUpdateInProgress()) throw new Error("Let the Yomikura update finish before starting a device download.");
       if (!Number.isSafeInteger(id) || id < 0) throw new Error("Choose a valid chapter to download.");
       const backend = targetFor(provided); const native = isTauri();
+      // Snapshot before waiting for an older attempt. Record only eligibility,
+      // never the reason (such as a private reading session).
+      const privacy = useSettingsStore.getState().experience;
+      const retentionEligible = !privacy?.incognito && !privacy?.privacyCurtain && keepsCancelled(backend);
       const key = jobKey(backend, id); const existing = entries.get(key);
       expected ??= existing?.expected ?? restoredJob?.expected;
       repair ||= !!(existing?.progress.repair || restoredJob?.repair);
@@ -373,10 +377,10 @@ export function createDownloadStore() {
       if (desktopUpdateInProgress()) throw new Error("Let the Yomikura update finish before starting a device download.");
       let settle!: () => void; const done = new Promise<void>((resolve) => { settle = resolve; });
       const storageKey = getChapterCacheKey(backend.serverBaseUrl, id, backend.isDemo, backend.libraryId ?? "");
-      const entry: Entry = { automatic, expected, key, storageKey, token: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, backend, chapterId: id, mangaTitle: title, native,
+      const entry: Entry = { retentionEligible, automatic, expected, key, storageKey, token: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, backend, chapterId: id, mangaTitle: title, native,
         controller: new AbortController(), progress: { progress: 0, total: 0, status: "queued", attempts, mangaTitle: title, chapterName, repair }, running: false, persist: Promise.resolve(), done, settle };
       entries.set(key, entry);
-      if (!native && !restoredJob && !resumePaused) entry.persist = sweepCancelled(backend);
+      if (!restoredJob && !resumePaused) entry.persist = sweepCancelled(backend);
       entry.persist = persist(entry, "queued", { resumeFrom: restoredJob?.jobKey, resumePaused });
       publish();
       try {

@@ -82,7 +82,7 @@ export default {
   retention_duration: "Conserva per",
   retention_budget: "Spazio per libreria",
   retention_shorten: "Limiti inferiori possono eliminare subito le pagine temporanee. I capitoli salvati restano disponibili.",
-  retention_note: "Riprova entro {hours} ore per riutilizzare le pagine verificate in questo browser. Fino a {mib} MiB per libreria. La pulizia avviene con la libreria aperta. Disattivando si eliminano le copie temporanee.",
+  retention_note: "Riprova entro {hours} ore per riutilizzare le pagine verificate su questo dispositivo. Fino a {mib} MiB per libreria. La pulizia avviene con la libreria aperta. Disattivando si eliminano le copie temporanee.",
   saved_browser: "Salvato nel browser",
   saved_remote: "Sul server · Connessione necessaria",
   saved_others: "Altri capitoli salvati qui",

@@ -108,3 +108,13 @@ The frontend must not execute APKs, translate Kotlin extension code, bypass sour
 - **Web/PWA:** App shell and preferences in browser storage; optional IndexedDB chapter cache.
 - **Desktop:** Same UI in Tauri; Suwayomi data + optional JRE in a user-chosen folder; system tray and auto-updater.
 - **All platforms:** No extension execution or content scraping in the Yomikura UI layer.
+
+### Cancelled device downloads
+
+The browser and the Desktop webview use the same device queue and verified page checkpoints. A native page request changes the transport only. Retaining completed pages after a user cancels is off by default and scoped to the current storage profile, server, verified library identity and demo status. The preference applies only to device downloads. It cannot change Suwayomi's server queue.
+
+A job must be eligible when requested and at cancellation. Jobs started in Incognito, under the privacy curtain, before opting in, or without a recorded eligibility decision cannot gain eligibility through a pause, retry or restart. The job stores only an eligibility flag. The cleanup pass retires previously cancelled temporary entries with no flag. This rule does not remove paused downloads or completed copies.
+
+An eligible cancellation can leave a dormant failed job with a bounded expiry. It is neither a saved chapter nor a request to resume. An explicit retry must still check the current chapter manifest and each cached page. Automatic requests cannot claim a retained job. Only complete, verified pages can be reused. Bytes from an interrupted image response are never spliced together.
+
+While the library is open, cleanup sweeps expired or excess temporary pages. Disabling retention also requests cleanup. Cleanup detaches the expired attempt before removing unreferenced bytes, and can retry if interrupted. Saved chapters have independent ownership. The host does not run a background service after exit.

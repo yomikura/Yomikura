@@ -82,7 +82,7 @@ export default {
   retention_duration: "Conservar durante",
   retention_budget: "Espacio por biblioteca",
   retention_shorten: "Reducir los límites puede eliminar páginas temporales de inmediato. Los capítulos guardados se conservan.",
-  retention_note: "Reintenta en {hours} horas para reutilizar páginas verificadas en este navegador. Hasta {mib} MiB por biblioteca. La limpieza se realiza con la biblioteca abierta. Desactivar borra las copias temporales.",
+  retention_note: "Reintenta en {hours} horas para reutilizar páginas verificadas en este dispositivo. Hasta {mib} MiB por biblioteca. La limpieza se realiza con la biblioteca abierta. Desactivar borra las copias temporales.",
   saved_browser: "Guardado en este navegador",
   saved_remote: "En el servidor · Requiere conexión",
   saved_others: "Otros capítulos guardados aquí",
