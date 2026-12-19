@@ -1,6 +1,17 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  desk_title: "読書デスク",
+  desk_open: "開いている本",
+  desk_recent: "最近閉じた本",
+  desk_keep: "開いたままにする",
+  desk_close: "本を閉じる",
+  desk_reopen: "再度開く",
+  desk_forget: "閉じた本の一覧を消去",
+  desk_hint: "履歴の本の横にある＋で、この端末のデスクに残せます。",
+  desk_empty: "章を読むと、ここに表示されます。",
+  desk_error: "セッションを確認できませんでした。ライブラリを確認して再試行してください。",
+  desk_device: "この端末",
   global_pick: "本を選択",
   strip_page: "ページ",
   strip_chapter: "章",

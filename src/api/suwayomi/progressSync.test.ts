@@ -4,7 +4,7 @@ import { progressBackend } from "./backendIdentity";
 import { getProgressHead, getProgressOperations, type ProgressIntent } from "./progressStorage";
 import { holdChapterSync, projectChapterProgress, readProgressHistory, resolveProgressConflict, saveProgressIntent, synchronizeProgress, writeChapterProgress } from "./progressSync";
 import * as storage from "./progressStorage";
-import { getCachedChapter, getReadingHistory, saveCachedChapter } from "./offlineCache";
+import { getCachedChapter, getReadingHistory, hideMangaReadingHistory, saveCachedChapter } from "./offlineCache";
 import { rememberedLibrary, assertLibrarySession } from "./librarySession";
 import { supportsConditionalProgress } from "./progressGuard";
 vi.mock("./librarySession", () => ({ rememberedLibrary: vi.fn(() => ({ marker: "11111111-1111-4111-8111-111111111111" })), assertLibrarySession: vi.fn() }));
@@ -321,8 +321,51 @@ describe("progress replay and acknowledgement", () => {
     expect(await getCachedChapter(first.serverBaseUrl, 12)).toMatchObject({ isRead: false, lastPageRead: 1, mangaTitle: "Fixture" });
     expect(await getCachedChapter(first.serverBaseUrl, 12, true)).toMatchObject({ isRead: true, lastPageRead: 3, mangaTitle: "[Demo] Fixture" });
     expect((await getReadingHistory(first.serverBaseUrl))[0]).toMatchObject({ isDemo: false, lastPageRead: 1 });
+    expect(await readProgressHistory(demo, true)).toEqual([
+      expect.objectContaining({ chapterId: 12, isDemo: true, lastPageRead: 3 }),
+    ]);
+    expect(await readProgressHistory(first, true)).toEqual([
+      expect.objectContaining({ chapterId: 12, isDemo: false, lastPageRead: 1 }),
+    ]);
     expect(await projectChapterProgress(demo, { ...remoteChapter(), manga: { title: "[Demo] Fixture" } })).toMatchObject({ isRead: true, lastPageRead: 3 });
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("projects pending progress onto the newest eligible event without rewriting an older duplicate", async () => {
+    await saveProgressIntent(first, reading(2));
+    const [event] = await getReadingHistory(first.serverBaseUrl);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("yomikura-offline");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("reading-history", "readwrite");
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        const history = tx.objectStore("reading-history");
+        history.put({ ...event, lastPageRead: 0 });
+        history.put({ ...event, historyKey: "legacy", readAt: event.readAt - 100, lastPageRead: 1 });
+      });
+    } finally { db.close(); }
+    expect(await readProgressHistory(first, true)).toEqual([
+      expect.objectContaining({ chapterId: 12, lastPageRead: 2 }),
+      expect.objectContaining({ historyKey: "legacy", chapterId: 12, lastPageRead: 1 }),
+    ]);
+    expect((await getReadingHistory(first.serverBaseUrl)).map(event => event.lastPageRead)).toEqual([0, 1]);
+  });
+
+  it("preserves a title cutoff separately from the pending chapter with the same ID", async () => {
+    await saveProgressIntent(first, reading(1));
+    await hideMangaReadingHistory(first.serverBaseUrl, {
+      ...chapter, libraryId: first.libraryId, isDemo: false, lastPageRead: 1, isRead: false,
+    }, Date.now()+5000);
+    await storage.setProgressHistoryHidden(first, chapter.chapterId);
+    const history=await readProgressHistory(first,true);
+    expect(history).toHaveLength(2);
+    expect(history.find(row=>row.hideMangaBefore)).toMatchObject({isHidden:true,chapterId:12});
+    expect(history.find(row=>!row.hideMangaBefore)).toMatchObject({isHidden:true,chapterId:12,lastPageRead:1});
   });
 
   it("keeps removed history hidden while its reading progress is pending and after acknowledgement", async () => {

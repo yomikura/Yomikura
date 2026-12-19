@@ -1,3 +1,4 @@
+import { DeskButton } from "../desk/DeskButton";
 import { useState, type MouseEvent } from "react";
 import { Bookmark, ExternalLink } from "lucide-react";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -42,6 +43,7 @@ export default function ReaderChapterActions({ chapter, backend, bookmarked, isA
   };
 
   return <>
+    <DeskButton currentBook={chapter.mangaId}/>
     <button type="button" className="yomi-icon-button" aria-label={t("reader_bookmark_chapter")} aria-pressed={bookmarked}
       data-tooltip={t(bookmarked ? "reader_remove_chapter_bookmark" : "reader_bookmark_chapter")} disabled={saving} onClick={() => void toggle()}>
       <Bookmark aria-hidden="true" className={bookmarked ? "fill-current text-yomi-jade" : undefined} />

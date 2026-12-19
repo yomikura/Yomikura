@@ -1,3 +1,4 @@
+import { deskGuard } from "../desk/deskTicket";
 import {quickOwner} from "../../app/quickDraft";
 import { pageLayout, spreadAt, stripTags } from "./readerLayout";
 import { stripRecorder, withStripHint } from "./stripHint";
@@ -247,10 +248,11 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   }, [streamChapters, reviewedSync, progressTarget, incognitoAtEntry]);
   useActiveReadingTime(progressTarget, visiblePageReady, incognitoAtEntry || experience.incognito);
 
+  const [checkEntry] = useState(() => deskGuard(location.state?.deskTicket));
   // Fetch chapter details
   const { data: chapterData, isLoading: chapterLoading, isError: chapterError, error: chapterErrorObject } = useQuery({
     queryKey: ["chapter", chapterId, progressTarget.key, sessionToken],
-    queryFn: async ({ signal }) => ({ chapter: await loadReaderChapterDetails(progressTarget, Number(chapterId), signal) }),
+    queryFn: async ({ signal }) => ({ chapter: await loadReaderChapterDetails(progressTarget, Number(chapterId), signal, checkEntry) }),
     enabled: !!serverBaseUrl && !!chapterId,
   });
 

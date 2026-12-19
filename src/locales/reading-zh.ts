@@ -1,6 +1,17 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  desk_title: "阅读书桌",
+  desk_open: "已打开的书",
+  desk_recent: "最近关闭",
+  desk_keep: "保持打开",
+  desk_close: "关闭书籍",
+  desk_reopen: "重新打开",
+  desk_forget: "清空最近关闭列表",
+  desk_hint: "点击历史记录中书籍旁的 +，将书保留在此设备的书桌上。",
+  desk_empty: "阅读一章即可开始。",
+  desk_error: "无法验证阅读会话。请检查书库并重试。",
+  desk_device: "此设备",
   global_pick: "选择书籍",
   strip_page: "本页",
   strip_chapter: "本章",

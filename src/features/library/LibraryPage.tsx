@@ -1,3 +1,4 @@
+import { DeskButton } from "../desk/DeskButton";
 import { matchesRule, rulePrefix, useSmartShelves } from "./smartRules";
 import { BatchStatus, Opening, Waiting } from "../../components/ui/Waiting";
 import { useQuickDraft } from "../../app/quickDraft";
@@ -586,6 +587,7 @@ export default function LibraryPage() {
           <p className="sr-only">{isOfflineMode && activeCategoryId === "smart:on_server" ? t("library_server_offline") : t(countLabel, { count })}</p>
         </div>
         {!isSelectMode && search}
+        {!isSelectMode && <DeskButton/>}
         <Link className="yomi-button yomi-button-primary" to="/browse/sources" aria-label={t("add_books")}><Plus aria-hidden="true" /><span>{t("add_books")}</span></Link>
       </header>
       {!isSelectMode && !String(activeCategoryId).startsWith("smart:") && !searchQuery && !metadataActive && !activeFilterCount && !experience.incognito && <ContinueReading copies={cachedChapters} key={shelfKey} compact={compact} toggle={() => setView({ compact: !compact })} offline={isOfflineMode} cachedChapterIds={cachedChapterIds} books={downloadedFallback ? mangas : libData?.mangas.nodes ?? []} />}

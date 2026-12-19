@@ -80,6 +80,14 @@ The sidebar and compact bar share one route tree. Compact navigation has four co
 
 Settings opened over a destination and Settings opened directly both use the same page. Quick Open and Settings search use the same eligibility rules. Lazy targets may claim focus after they mount only while the user has left focus on the fallback.
 
+### Reading desk
+
+Library and the reader open the same device-local desk. Readers explicitly keep a book, close it or reopen it. The desk remembers up to eight recently closed books. Clearing that list leaves reading progress and library membership alone. Launching the app never automatically opens a book.
+
+The IndexedDB store `yomikura-reading-desk/books` scopes the two ID lists to the active profile, endpoint, demo mode and library marker. Live libraries need a marker. The desk looks up titles and positions in visible device history each time it opens. It hides during Incognito and when the privacy curtain is enabled. Removing a title from history invalidates open desks. The lists contain numeric references and can outlive a hidden history entry. The reference becomes usable again if the reader reads that book again.
+
+Opening a book requires a matching progress record and either matching saved chapter metadata or a verified server response. A temporary in-memory check also verifies the chapter the reader actually receives before applying progress. Only an opaque ticket travels in navigation state. The existing reader owns page loading, conflict resolution and position writes.
+
 ### Desktop exit and reset
 
 Closing to the tray hides the window. Locking the window can pause device copies while the managed server continues to run. A normal window close, menu Quit or tray Quit asks the main webview for a device queue checkpoint. The native owner accepts a reply only for the outstanding quit request. Navigation to a new document invalidates an old request.

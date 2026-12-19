@@ -1,3 +1,4 @@
+import { historyVisibilityChanged } from "./historyVisibility";
 import { rememberedLibrary } from "./librarySession";
 import { assertDeviceDataAddress } from "./managedLibraryLocations";
 import { openDeviceDatabase } from "./deviceDatabase";
@@ -436,6 +437,7 @@ async function saveReadingHistoryEvent(event: ReadingHistoryEvent): Promise<void
     if (!isDemoCacheRecord(event)) assertDeviceDataAddress(event.serverBaseUrl, event.libraryId);
     await offlineRead(tx.objectStore(HISTORY_STORE_NAME).put(event));
   });
+  if (event.isHidden) historyVisibilityChanged();
 }
 
 export async function getReadingHistory(serverBaseUrl?: string, libraryId = serverBaseUrl ? rememberedLibrary(serverBaseUrl)?.marker : undefined, requireVisibility = false): Promise<ReadingHistoryEvent[]> {

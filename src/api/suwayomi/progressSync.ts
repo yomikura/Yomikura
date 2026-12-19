@@ -349,10 +349,20 @@ export async function resolveProgressConflict(backend: ProgressBackend, chapterI
 export async function readProgressHistory(backend: ProgressBackend, requireVisibility = false) {
   const events = await getReadingHistory(backend.serverBaseUrl, backend.libraryId ?? "", requireVisibility);
   const heads = await getProgressHeads(backend);
+  const library = !backend.isDemo && rememberedLibrary(backend.serverBaseUrl);
+  // Events are newest first. Keep the first match for each chapter and
+  // never replace a title-level removal with a chapter's progress.
+  const byChapter = new Map<number, number>();
+  events.forEach((event, index) => {
+    if (!event.hideMangaBefore && !byChapter.has(event.chapterId) &&
+        (event.isDemo ?? event.mangaTitle.startsWith("[Demo]")) === backend.isDemo) {
+      byChapter.set(event.chapterId, index);
+    }
+  });
   for (const head of heads) {
-    if (!backend.isDemo && rememberedLibrary(backend.serverBaseUrl) && head.libraryId !== rememberedLibrary(backend.serverBaseUrl)?.marker) continue;
+    if (library && head.libraryId !== library.marker) continue;
     if (!(backend.isDemo && head.hasActivity) && head.dirtyFields?.length && !head.dirtyFields.some((field) => field === "isRead" || field === "lastPageRead")) continue;
-    const index = events.findIndex((event) => !event.hideMangaBefore && event.chapterId === head.chapter.chapterId && (event.isDemo ?? event.mangaTitle.startsWith("[Demo]")) === backend.isDemo);
+    const index = byChapter.get(head.chapter.chapterId) ?? -1;
     if (head.sequence <= head.acknowledgedSequence && index >= 0 && !head.hideHistory && (head.activityAt ?? 0) < events[index].readAt) continue;
     if (!head.hasActivity && index < 0 && !head.hideHistory) continue;
     const event = { ...(index >= 0 ? events[index] : {}), historyKey: head.entityKey, serverBaseUrl: backend.serverBaseUrl,

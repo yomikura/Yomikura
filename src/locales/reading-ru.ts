@@ -1,6 +1,17 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  desk_title: "Стол для чтения",
+  desk_open: "Открытые книги",
+  desk_recent: "Недавно закрытые",
+  desk_keep: "Оставить открытой",
+  desk_close: "Закрыть книгу",
+  desk_reopen: "Открыть снова",
+  desk_forget: "Очистить список закрытых",
+  desk_hint: "Нажмите + рядом с книгой в истории, чтобы оставить её здесь на этом устройстве.",
+  desk_empty: "Прочитайте главу, чтобы начать.",
+  desk_error: "Не удалось проверить сеанс. Проверьте библиотеку и повторите попытку.",
+  desk_device: "На этом устройстве",
   global_pick: "Выбрать книги",
   strip_page: "Страница",
   strip_chapter: "Глава",

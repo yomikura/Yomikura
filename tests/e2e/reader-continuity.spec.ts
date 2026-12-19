@@ -1288,3 +1288,80 @@ test("a loaded chapter measures its own bounds without counting the next chapter
   await page.mouse.wheel(0,-320);
   await expect.poll(()=>hint.evaluate(el=>parseInt(el.textContent!.split(" ")[1]))).toBeLessThan(10);
 });
+
+for (const savedCopy of [false,true]) test("reading desk rejects a replaced chapter before progress observation or page requests, saved copy "+savedCopy,async({page})=>{
+  const data=await fixture(page,{paged:true,saved:1,cachedCount:savedCopy?1:undefined});
+  await expect.poll(()=>data.writes.length).toBeGreaterThan(0);
+  await page.goto("/library");
+  const button=page.getByRole("button",{name:"Reading desk",exact:true});
+  await button.click();
+  const desk=page.getByRole("dialog",{name:"Reading desk"});
+  const item=desk.getByRole("button",{name:/Reader continuity fixture.*First chapter/});
+  await expect(item).toBeVisible();
+  const pages=data.pageFetches.length;
+  const writes=data.writes.length;
+  let swapped=0;
+  await page.route("**/api/graphql",async route=>{
+    const operation=route.request().postDataJSON();
+    if(operation.operationName!=="GetChapter" || !operation.variables.checkKoReader)return route.fallback();
+    swapped++;
+    await route.fulfill({json:{data:{chapter:{id:12,name:"Wrong edition",chapterNumber:1,mangaId:92,sourceOrder:1,
+      pageCount:4,isRead:false,lastPageRead:0,isBookmarked:false,manga:{title:"Replacement"}}}}});
+  });
+  await item.click();
+  await expect(page).toHaveURL(/reader\/12$/);
+  await expect.poll(()=>swapped).toBeGreaterThan(0);
+  await expect(page.getByRole("button",{name:/Retry|Try again/i}).first()).toBeVisible({timeout:15000});
+  expect(data.pageFetches).toHaveLength(pages);
+  expect(data.writes).toHaveLength(writes);
+  await page.goto("/library");
+  await button.click();
+  await expect(item).toBeVisible();
+  await expect(desk).not.toContainText("Replacement");
+});
+
+test("reading desk resumes the exact saved chapter during an abrupt network loss",async({page})=>{
+  const data=await fixture(page,{paged:true,cachedCount:1});
+  await goToReaderPage(page,3);
+  await expect(pagedImage(page,3)).toHaveCSS("opacity","1");
+  await expect.poll(()=>data.writes.some(w=>w.patch.lastPageRead===2)).toBe(true);
+  await page.goto("/library");
+  await page.getByRole("button",{name:"Reading desk",exact:true}).click();
+  const desk=page.getByRole("dialog",{name:"Reading desk"});
+  const item=desk.getByRole("button",{name:/Reader continuity fixture.*First chapter.*Page 3/});
+  await expect(item).toBeVisible();
+  data.setOnline(false);
+  await item.click();
+  await expect(page).toHaveURL(/reader\/12$/);
+  await expect(pagedImage(page,3)).toHaveCSS("opacity","1");
+  expect(data.records.get(12)?.read).toBe(false);
+});
+
+test("Escape during a reading desk lookup cannot switch chapters later",async({page})=>{
+  const data=await fixture(page,{paged:true});
+  await expect.poll(()=>data.writes.length).toBeGreaterThan(0);
+  await page.goto("/library");
+  const trigger=page.getByRole("button",{name:"Reading desk",exact:true});
+  await trigger.click();
+  const desk=page.getByRole("dialog",{name:"Reading desk"});
+  let unblock!:()=>void;
+  const blocked = new Promise<void>(resolve=>unblock=resolve);
+  let requests=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName==="GetChapter"){
+      requests++;
+      await blocked;
+    }
+    await route.fallback();
+  });
+  try{
+    await desk.getByRole("button",{name:/Reader continuity fixture.*First chapter/}).click();
+    await expect(desk.getByRole("status")).toBeVisible();
+    await expect.poll(()=>requests).toBe(1);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  }finally{unblock()}
+  await trigger.click();
+  await expect(desk.getByText(title,{exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/library$/);
+});

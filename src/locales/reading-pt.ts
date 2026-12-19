@@ -1,6 +1,17 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  desk_title: "Mesa de leitura",
+  desk_open: "Livros abertos",
+  desk_recent: "Fechados recentemente",
+  desk_keep: "Manter aberto",
+  desk_close: "Fechar livro",
+  desk_reopen: "Reabrir",
+  desk_forget: "Limpar lista de fechados",
+  desk_hint: "Use + ao lado de um livro do histórico para mantê-lo aqui neste dispositivo.",
+  desk_empty: "Leia um capítulo para começar.",
+  desk_error: "Não foi possível verificar a sessão. Confira a biblioteca e tente novamente.",
+  desk_device: "Neste dispositivo",
   global_pick: "Escolher livros",
   strip_page: "Página",
   strip_chapter: "Capítulo",

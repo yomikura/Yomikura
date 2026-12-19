@@ -110,12 +110,13 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 133 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports and Reading desk use 144 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 47 * 1024,
+  readingTranslationPerLanguageBytes: 48 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
-  largestJavaScriptBytes: 369 * 1024 + checkpointBytes + releaseShellBytes,
+  // Cross-window history visibility invalidation (including storage fallback).
+  largestJavaScriptBytes: 256 + 369 * 1024 + checkpointBytes + releaseShellBytes,
 };
 
 async function collect(directory) {
@@ -257,10 +258,16 @@ try {
   if (!sampleJs || !sampleCss || sampleJs>6*1024 || sampleCss>3*1024)
     failures.push("Edition sample must stay lazy and fit 6 KiB JS and 3 KiB CSS.");
   console.log("Edition sample:",sampleJs,"JS,",sampleCss,"CSS");
-  const optionalBytes = (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const desk = sizes.filter(({file})=>/^(ReadingDesk|DeskButton|deskTicket)-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const deskJs = desk.filter(a=>a.file.endsWith(".js")).reduce((n,a)=>n+a.bytes,0);
+  const deskCss = desk.find(a=>a.file.endsWith(".css"))?.bytes;
+  if (!desk.some(a=>a.file.endsWith(".js") && path.basename(a.file).startsWith("ReadingDesk-")) || !deskCss || deskJs>10*1024 || deskCss>3*1024)
+    failures.push("Reading desk must stay lazy and fit 10 KiB JS and 3 KiB CSS.");
+  console.log("Reading desk:",deskJs,"JS,",deskCss,"CSS");
+  const optionalBytes = deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

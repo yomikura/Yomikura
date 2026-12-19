@@ -1,0 +1,37 @@
+.reading-desk {
+  margin:auto; padding:0; width:min(890px,94vw); max-height:86dvh;
+  color:var(--text); background:var(--ink-950); border-radius:20px;
+  border:1px solid var(--line-strong); box-shadow:0 20px 80px #0005;
+  font-size:14px; line-height:1.5; overscroll-behavior:contain;
+}
+.reading-desk::backdrop { background:#08070a99; backdrop-filter:blur(8px) }
+.reading-desk header,.reading-desk li,.desk-book { display:flex; align-items:center; gap:10px; justify-content:space-between }
+.reading-desk header { padding:20px 24px; border-bottom:1px solid var(--line); background:var(--ink-900) }
+.reading-desk h2 { font:570 30px/1.25 var(--font-display); letter-spacing:-.04em; color:var(--text-strong) }
+.desk-body { display:grid; grid-template-columns:1.12fr 1fr; align-items:start; gap:22px; padding:22px }
+.desk-body section { min-width:0; max-height:60dvh; overflow:auto; padding:3px; overscroll-behavior:contain }
+.desk-body h3 { font-weight:600; color:var(--text-strong); margin-bottom:12px; font-size:15px }
+.reading-desk li { border-top:1px solid var(--line); padding:5px 3px; gap:4px }
+.desk-body ul { margin-block:8px 16px }
+.desk-body input { width:100% }
+.desk-book { flex:1; min-width:0; text-align:start; padding:9px; border-radius:10px; font-weight:600; color:var(--text-strong); overflow-wrap:anywhere }
+.desk-book span { min-width:0 }
+.desk-book small { display:block; color:var(--text-muted); margin-top:3px; font-size:12px; font-weight:400 }
+.desk-book svg { flex:none; width:16px; color:var(--room-accent) }
+.desk-book:hover,.desk-book:focus-visible { background:var(--room-wash) }
+.reading-desk>p,.reading-desk>.yomi-wait { margin:16px 24px }
+.desk-body p { color:var(--text-muted); padding-block:8px }
+.desk-body .prefs-landscape { display:block; width:100%; height:88px; border-radius:14px; margin-bottom:16px }
+.reading-desk :focus-visible { outline:2px solid var(--room-accent); outline-offset:1px }
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .reading-desk[open]{ animation:room-arrive var(--room-reveal) var(--room-ease) }
+  :root:not(.reduce-motion) .desk-book{ transition:background-color var(--room-feedback) }
+}
+@media(max-width:700px){ .desk-body { grid-template-columns:1fr } }
+.reading-desk header small { text-transform:uppercase; letter-spacing:.13em; font-weight:600; color:var(--room-accent); font-size:11px }
+.reading-desk[data-wide=false] { width:min(510px,94vw) }
+.reading-desk[data-wide=false] .desk-body { display:block; padding:18px 22px }
+.reading-desk[data-wide=false] section { max-height:none; overflow:visible }
+.reading-desk ul:last-child { margin-bottom:0 }
+.reading-desk section+section { padding-top:13px }
+.reading-desk[data-wide=true] section+section { padding-top:3px }

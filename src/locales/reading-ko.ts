@@ -1,6 +1,17 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  desk_title: "독서 책상",
+  desk_open: "열린 책",
+  desk_recent: "최근 닫은 책",
+  desk_keep: "열어 두기",
+  desk_close: "책 닫기",
+  desk_reopen: "다시 열기",
+  desk_forget: "최근 닫은 목록 지우기",
+  desk_hint: "기록에서 책 옆의 +를 누르면 이 기기의 책상에 유지됩니다.",
+  desk_empty: "회차를 읽으면 시작할 수 있습니다.",
+  desk_error: "세션을 확인할 수 없습니다. 서재를 확인하고 다시 시도하세요.",
+  desk_device: "이 기기",
   global_pick: "책 선택",
   strip_page: "페이지",
   strip_chapter: "회차",

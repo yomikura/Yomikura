@@ -28,7 +28,8 @@ export type ReaderChapter = {
 
 const client = (backend: ProgressBackend, signal?: AbortSignal) => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { signal, libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live");
 
-export async function loadReaderChapterDetails(backend: ProgressBackend, id: number, signal?: AbortSignal) {
+export async function loadReaderChapterDetails(backend: ProgressBackend, id: number, signal?: AbortSignal,
+  check?: (chapter: ReturnType<typeof progressChapterIdentity>, offline: boolean) => Promise<void>) {
   const observedVersion = progressHeadVersion(await getProgressHead(backend, id).catch(() => undefined));
   let details: ChapterDetails;
   let offline = false;
@@ -49,6 +50,10 @@ export async function loadReaderChapterDetails(backend: ProgressBackend, id: num
     };
     offline = true;
   }
+  // Recheck the actual response before observing progress, including a
+  // connection coming back between the desk selection and this request.
+  if (check) await check(progressChapterIdentity(details), offline);
+  signal?.throwIfAborted();
   const saved = await projectChapterProgress(backend, details, { offline, observedVersion });
   return { ...saved, beforePageLoad, offline };
 }

@@ -1,3 +1,4 @@
+import { historyVisibilityChanged } from "./historyVisibility";
 import { chapterIdentityMatches, type ChapterProgressIdentity, type ProgressBackend } from "./backendIdentity";
 import { rememberedLibrary } from "./librarySession";
 import { assertDeviceDataAddress } from "./managedLibraryLocations";
@@ -207,6 +208,7 @@ export async function setProgressHistoryHidden(backend: ProgressBackend, chapter
     const head = await read<ProgressHead | undefined>(store.get(entityKey(backend, chapterId)));
     if (head) store.put({ ...head, hideHistory: true });
   });
+  historyVisibilityChanged();
   progressChanged(backend);
 }
 
@@ -344,6 +346,7 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     if (intent.recoveryKey) await read(tx.objectStore("recovered").add(sequence, intent.recoveryKey));
     return { head, accepted: true };
   });
+  if (result.accepted && result.head.hideHistory) historyVisibilityChanged();
   progressChanged(backend, result.accepted ? "queued" : "changed");
   return result;
 }
