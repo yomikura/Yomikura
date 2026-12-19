@@ -348,3 +348,25 @@ for (const outcome of ["failed","removed","saved"]) test("server job outcome "+o
     expect(await alerts()).toEqual(["Download saved on the server."]);
   }
 });
+
+test("Updates inversion keeps filtered chapters out of the action and restores them on reset",async({page},info)=>{
+  const state=await fixture(page);
+  await page.goto("/updates");
+  await button(page,"Select chapters").click();
+  await button(page,"Load older chapters").click();
+  await expect(page.getByRole("checkbox",{name:"Select Episode 1 from Title 42"})).toBeVisible();
+  const check=page.getByRole("checkbox",{name:"Select Episode 3 from Title 43"});
+  await check.check();
+  const search=page.getByRole("searchbox",{name:"Search titles"});
+  await search.fill("Title 42");
+  const flip=button(page,"Invert visible");
+  await flip.click();
+  await expect(page.getByText(/visible selected · 1 hidden/)).toBeVisible();
+  await expect(page.locator(".yomi-update-chapter-actions input:checked")).toHaveCount(2);
+  await page.screenshot({path:info.outputPath("invert-updates.png"),animations:"disabled"});
+  await flip.press("Control+i");
+  await expect(page.locator(".yomi-update-chapter-actions input:checked")).toHaveCount(0);
+  await search.fill("");
+  await expect(check).toBeChecked();
+  expect(state.mutations).toEqual([]);
+});

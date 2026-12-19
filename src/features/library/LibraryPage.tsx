@@ -363,7 +363,7 @@ export default function LibraryPage() {
   }, [sortDescending, sortMode, mangas, shuffleSeed]);
 
   const visibleIds = useMemo(() => displayMangas.map(({ id }) => id), [displayMangas]);
-  const { selected: selectedMangaIds, visible: visibleSelection, allVisible, toggle, toggleVisible, remove, clear } = useRangeSelection(visibleIds,
+  const { selected: selectedMangaIds, visible: visibleSelection, allVisible, toggle, toggleVisible, invertVisible, remove, clear } = useRangeSelection(visibleIds,
     JSON.stringify([shelfKey, searchQuery, activeCategoryId, activeRule, filterChoices, metadata, sortMode, sortDescending, shuffleSeed]));
 
   // A range must never carry over to another profile with overlapping book IDs.
@@ -620,7 +620,8 @@ export default function LibraryPage() {
         selectedCount={visibleSelection.length}
         hiddenSelectionCount={selectedMangaIds.size - visibleSelection.length}
         allVisibleSelected={allVisible}
-        hasVisibleBooks={visibleIds.length > 0}
+        hasVisibleBooks={visibleIds.length > 0 && batch?.owner!==shelfKey}
+        onInvert={invertVisible}
         onSelectAll={toggleVisible}
         onCancelSelect={handleClearSelection}
         onStartSelect={() => setIsSelectMode(true)}
@@ -748,9 +749,9 @@ export default function LibraryPage() {
       {/* Bulk category modal */}
       {bulkCategories && isSelectedLibrary(bulkCategories.backend) && <BulkCategoryModal
         {...bulkCategories}
-        onClose={() => {
+        onClose={applied => {
           setBulkCategories(null);
-          handleClearSelection();
+          if (applied) handleClearSelection();
         }}
       />}
     </div>

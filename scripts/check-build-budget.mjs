@@ -76,7 +76,7 @@ const limits = {
   historyAndDownloadsBytes: 51 * 1024 + 512,
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
-  libraryRoutesBytes: 129 * 1024, // includes local smart shelf rules and batch progress
+  libraryRoutesBytes: 131 * 1024 + 512, // shared selection controls and scoped keyboard handling
   bookDetailsCssBytes: 20 * 1024,
   bookOrganizationBytes: 9 * 1024,
   trackerPanelBytes: 16 * 1024,
@@ -110,7 +110,7 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 120 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 121 additional
   // messages. Only the selected language is loaded.
   readingTranslationPerLanguageBytes: 46 * 1024,
   setupGuideTranslationBytes: 15 * 1024,

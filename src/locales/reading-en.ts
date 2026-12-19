@@ -1,4 +1,5 @@
 export default {
+  invert_visible: "Invert visible",
   check_busy: "Another window is already retrying. Try again when it finishes.",
   check_report_title: "Last library check",
   check_report_summary: "{ok} successful · {failed} failed · {skipped} skipped",

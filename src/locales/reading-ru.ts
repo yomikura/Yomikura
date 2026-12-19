@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "Обратить выбор",
   check_busy: "Проверка уже идёт в другом окне.",
   check_report_title: "Последняя проверка библиотеки",
   check_report_summary: "Успешно {ok} · Ошибок {failed} · Пропущено {skipped}",

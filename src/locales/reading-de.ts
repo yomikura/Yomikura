@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "Auswahl umkehren",
   check_busy: "Ein anderes Fenster aktualisiert bereits. Versuche es danach erneut.",
   check_report_title: "Letzte Bibliotheksprüfung",
   check_report_summary: "{ok} erfolgreich · {failed} fehlgeschlagen · {skipped} übersprungen",

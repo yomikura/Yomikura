@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "表示分を反転",
   check_busy: "別のウィンドウで再試行中です。完了後にお試しください。",
   check_report_title: "前回のライブラリ確認",
   check_report_summary: "成功 {ok} · 失敗 {failed} · スキップ {skipped}",

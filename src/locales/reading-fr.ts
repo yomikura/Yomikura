@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "Inverser la sélection",
   check_busy: "Une autre fenêtre réessaie déjà. Réessayez ensuite.",
   check_report_title: "Dernière vérification",
   check_report_summary: "Réussites {ok} · Échecs {failed} · Ignorés {skipped}",

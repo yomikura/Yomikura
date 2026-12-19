@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "反选可见项",
   check_busy: "另一窗口正在重试。请在完成后再试。",
   check_report_title: "上次检查书库",
   check_report_summary: "成功 {ok} · 失败 {failed} · 跳过 {skipped}",

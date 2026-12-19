@@ -409,6 +409,13 @@ test("Book Details reaches every range of a 10037 chapter series", async ({page}
   await chooseOption(ranges,"50");
   await expect(rows).toHaveCount(37);
   await expect(rows.last()).toContainText("Chapter 10037");
+  await page.getByRole("button",{name:"Select chapters",exact:true}).click();
+  const invert=page.getByRole("button",{name:"Invert visible",exact:true});
+  await invert.click();
+  await expect(page.locator(".yomi-chapter-check input:checked")).toHaveCount(37);
+  await invert.click();
+  await expect(page.locator(".yomi-chapter-check input:checked")).toHaveCount(0);
+  await page.getByRole("button",{name:"Done",exact:true}).click();
   await page.getByRole("button",{name:"Previous range"}).click();
   await expect(rows.last()).toContainText("Chapter 10000");
   await page.getByRole("button",{name:"Chapter search and filters"}).click();

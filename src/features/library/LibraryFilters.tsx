@@ -1,3 +1,4 @@
+import { InvertSelection } from "../../components/ui/InvertSelection";
 import { groupLabels, type Grouping } from "./libraryFacets";
 import { CollectionBar, CollectionPicker, type Shelf } from "./CollectionBar";
 import { LibraryRefresh, PullPreference } from "../../components/library/RefreshActions";
@@ -44,6 +45,7 @@ interface LibraryFiltersProps {
   allVisibleSelected?: boolean;
   hasVisibleBooks?: boolean;
   onSelectAll?: () => void;
+  onInvert?: () => void;
   onCancelSelect?: () => void;
   onStartSelect?: () => void;
   viewMode: LibraryViewMode;
@@ -85,9 +87,12 @@ export function LibraryFilters(props: LibraryFiltersProps) {
 
   if (props.isSelectMode) return <div className="yomi-selection-bar flex-wrap">
     <button className="yomi-icon-button" onClick={props.onCancelSelect} aria-label="Cancel selection"><X /></button>
-    <div><strong role="status">{props.selectedCount} selected{props.hiddenSelectionCount ? " · " + props.hiddenSelectionCount + " hidden and excluded from actions" : ""}</strong><p className="mt-1 text-xs text-slate-400">Shift-click or press Shift+Space to select a range.</p></div>
+    <div><strong role="status">{props.selectedCount} selected{props.hiddenSelectionCount ? " · " + props.hiddenSelectionCount + " hidden and excluded from actions" : ""}</strong><p className="mt-1 text-xs text-slate-400">{t("chapter_range_hint")}</p></div>
     {props.search}
-    <div className="ml-auto flex gap-2"><button className="yomi-button yomi-button-secondary" onClick={props.onSelectAll} disabled={!props.hasVisibleBooks}>{props.allVisibleSelected ? "Deselect visible" : "Select visible"}</button><button className="yomi-button yomi-button-primary" onClick={props.onCancelSelect}>Done</button></div>
+    <div className="ms-auto flex flex-wrap gap-2"><button className="yomi-button yomi-button-secondary" onClick={props.onSelectAll} disabled={!props.hasVisibleBooks}>{props.allVisibleSelected ? "Deselect visible" : "Select visible"}</button>
+      {props.onInvert && <InvertSelection disabled={!props.hasVisibleBooks} invert={props.onInvert}/>}
+      <button className="yomi-button yomi-button-primary" onClick={props.onCancelSelect}>{t("chapter_selection_done")}</button>
+    </div>
   </div>;
 
   const reading = t("reading_status");

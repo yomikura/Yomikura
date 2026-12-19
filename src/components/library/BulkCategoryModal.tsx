@@ -16,7 +16,7 @@ interface BulkBook {
 
 interface BulkCategoryModalProps {
   backend: ProgressBackend;
-  onClose: () => void;
+  onClose: (applied?: boolean) => void;
   books: BulkBook[];
   categories: { id: number; name: string }[];
 }
@@ -83,7 +83,7 @@ export function BulkCategoryModal({ backend, onClose, books, categories }: BulkC
     onSuccess: (failures) => {
       if (!isSelectedLibrary(backend)) return;
       if (failures.length) setErrorMsg(`Changes could not be confirmed for ${failures.length} of ${books.length} titles. ${failures.join(" ")}`);
-      else onClose();
+      else onClose(true);
     },
     onError: (error) => setErrorMsg(getErrorMessage(error)),
   });

@@ -76,9 +76,17 @@
 .yomi-shelf-collection>button:first-child svg{transform:rotate(90deg)}
 .yomi-shelf-collection>button:last-child svg{transform:rotate(-90deg)}
 .shelf-picker i{display:block;width:14px;height:14px;border-inline:2px solid rgb(var(--yomi-signature));background:linear-gradient(75deg,transparent 52%,rgb(var(--yomi-signature)) 53% 65%,transparent 66%);box-shadow:inset 2px 0 var(--ink-950),inset 4px 0 rgb(var(--yomi-signature))}
-.shelf-bulk{position:fixed;bottom:80px;left:16px;right:16px;z-index:40;border:1px solid var(--line-strong);border-radius:14px;background:var(--ink-950);padding:12px;display:flex;justify-content:end}
-.shelf-bulk-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-@media(min-width:1024px){.shelf-bulk{left:288px}}
+.shelf-bulk {
+  position:sticky; bottom:80px; z-index:24; margin-top:16px;
+  padding:12px; background:var(--ink-900); border:1px solid var(--line-strong);
+  box-shadow:0 4px 18px #0002; border-radius:14px;
+}
+.shelf-bulk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:center }
+.shelf-bulk-actions .yomi-select-trigger { width:auto; min-width:150px; margin-inline-end:auto }
+@media(min-width:1024px){.shelf-bulk { bottom:20px }}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .shelf-bulk { animation:room-arrive var(--room-reveal) var(--room-ease) }
+}
 .shelf-bulk-actions button{font-size:12px;padding:6px 12px}
 .yomi-library-page .yomi-continue:not(:has([data-compact])) .yomi-continue-card{grid-template-columns:106px minmax(0,1fr);padding:22px 54px 22px 28px}
 .yomi-library-page .yomi-continue{margin-bottom:6px}

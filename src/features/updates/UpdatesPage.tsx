@@ -1,3 +1,4 @@
+import { InvertSelection } from "../../components/ui/InvertSelection";
 import { BatchStatus, Waiting } from "../../components/ui/Waiting";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { defaults, discoveryId, readLocal, seenReleases, storeLocal, useLocalValue, useUpdateScope, type Scope } from "./updateScope";
@@ -355,7 +356,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     return <div key={chapter.id} className="yomi-update-chapter" data-read={chapter.isRead || undefined}
       role="group" aria-label={chapter.name}>
       <div className="yomi-update-chapter-copy">
-        {selecting ? <span>{chapter.name}</span>
+        {selecting ? <span className="block">{chapter.name}</span>
           : <Link to={`/reader/${chapter.id}`} aria-label={t("read_chapter", { chapter: chapter.name })}>{chapter.name}</Link>}
         {chapter.scanlator && <small className="text-slate-400">{chapter.scanlator}</small>}
         {!!seenKey && mode==="discovered" && seen.has(discoveryId(chapter)) && <small> · Seen</small>}
@@ -498,13 +499,22 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       <p>Refresh feed reloads the list. Check for updates checks the eligible library. Marking listed chapters seen includes collapsed groups and keeps your reading progress.</p>
     </fieldset>}
     {selecting && <div className="yomi-surface mb-5 flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Selected update actions">
-      <p className="w-full text-sm" role="status">{selected.length} visible selected{hidden > 0 && ` · ${hidden} hidden by filters`}</p>
-      <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || !visible.length} onClick={selection.toggleVisible}>{selection.allVisible ? "Deselect visible" : "Select visible"}</button>
-      {bulkAction("read", t("mark_read"))}
-      {bulkAction("unread", t("mark_unread"))}
-      {bulkAction("bookmark", t("bookmark_chapter"))}
-      {canSaveOnDevice && bulkAction("device", t("save_on_device"), deviceTargets.length)}
-      {!storesOnDevice && bulkAction("server", t("download_on_server"), serverTargets.length)}
+      <div className="flex w-full flex-wrap items-center gap-2">
+        <p className="me-auto text-sm" role="status">{selected.length} visible selected{hidden > 0 && ` · ${hidden} hidden by filters`}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || !visible.length} onClick={selection.toggleVisible}>{t(selection.allVisible ? "chapter_deselect_visible" : "chapter_select_visible")}</button>
+          <InvertSelection disabled={busy || !visible.length} invert={selection.invertVisible}/>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {bulkAction("read", t("mark_read"))}
+        {bulkAction("unread", t("mark_unread"))}
+        {bulkAction("bookmark", t("bookmark_chapter"))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {canSaveOnDevice && bulkAction("device", t("save_on_device"), deviceTargets.length)}
+        {!storesOnDevice && bulkAction("server", t("download_on_server"), serverTargets.length)}
+      </div>
       {batch && <BatchStatus message="wait_chapter_batch" {...batch}/>}
       {!canAct && <p className="text-sm">Connect to your library to apply chapter actions.</p>}
     </div>}

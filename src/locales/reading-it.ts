@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "Inverti selezione",
   check_busy: "Un’altra finestra sta già riprovando. Attendi che finisca.",
   check_report_title: "Ultimo controllo della biblioteca",
   check_report_summary: "Riusciti {ok} · Errori {failed} · Ignorati {skipped}",

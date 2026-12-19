@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 import { chapterConnection } from "./fixtures/chapterConnection";
 const first = "http://127.0.0.1:45677", second = "http://127.0.0.1:45678";
-async function fixture(page: Page, beforeProgress?: () => Promise<void>) {
+async function fixture(page: Page, beforeProgress?: () => Promise<void>, mixedCategory = false) {
   const historyTime = Date.now() - 20_000;
   const queued: number[] = [];
   const collectionWrites: number[] = [];
@@ -14,6 +14,7 @@ async function fixture(page: Page, beforeProgress?: () => Promise<void>) {
     { id: 15, name: "Special chapter A", chapterNumber: -1, sourceOrder: 4, isRead: false, scanlator: "A", isBookmarked: true },
   ].map((chapter) => ({ ...chapter, mangaId: 42, isDownloaded: false, lastPageRead: 0, pageCount: 2, uploadDate: "1000" }));
   const mangas = [42, 43, 44, 45].map((id, index) => ({ id, title: ["Device only", "Server only", "Both copies", "No downloads"][index], downloadCount: index === 1 || index === 2 ? 1 : 0, unreadCount: 4, lastReadChapter: null, thumbnailUrl: null, categories: { nodes: [] as { id: number }[] } }));
+  if (mixedCategory) mangas[0].categories.nodes.push({ id: 2 });
   await page.addInitScript(({ first, second }) => {
     if (localStorage.getItem("yomikura-settings")) return;
     localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: first, mockMode: false, connectionStatus: "connected", readerMode: "LTR", pageSpread: "SINGLE", autoDownloadCount: 0, autoDeleteReadChapters: false, infiniteChapterReading: false, pageTransition: "none", activeProfileId: "first", profiles: [{ id: "first", name: "First", url: first }, { id: "second", name: "Second", url: second }] } }));
@@ -256,9 +257,9 @@ test("shuffled books retain their order after filtering and returning from a tit
 });
 
 test("a partially selected collection has a distinct dash and stays reversible by keyboard", async ({ page }) => {
-  const { mangas, collectionWrites } = await fixture(page);
-  mangas[0].categories.nodes.push({ id: 2 });
-  await page.reload();
+  // Seed before the initial fetch so a second reload cannot cancel the
+  // preceding library identity check and leave a read-only snapshot.
+  const { collectionWrites } = await fixture(page, undefined, true);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Library actions").click();
   await button("Select books").click();
@@ -304,4 +305,67 @@ test("bulk requests acknowledge a delayed server and report a failed book separa
     await expect(page.getByText(/Couldn’t finish requesting downloads for 1/)).toBeVisible();
     await expect(progress).toHaveCount(0);
   } finally {release()}
+});
+
+for(const list of [false,true]) test("invert visible preserves hidden books and leaves search alone, list="+list,async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const state=await fixture(page);
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  if(list){
+    await button("Display").click();
+    await button("List view").click();
+    await page.keyboard.press("Escape");
+  }
+  await button("Library actions").click();
+  await button("Select books").click();
+  await button("Device only").click();
+  const invert=button("Invert visible");
+  await invert.click();
+  await expect(button("Device only")).toHaveAttribute("aria-pressed","false");
+  await expect(page.getByText("3 selected",{exact:true})).toBeVisible();
+  await invert.press("Control+i");
+  await expect(button("Device only")).toHaveAttribute("aria-pressed","true");
+  const search=page.getByRole("searchbox",{name:"Search library"});
+  await search.fill("No downloads");
+  await search.press("Control+i");
+  await expect(button("No downloads")).toHaveAttribute("aria-pressed","false");
+  await invert.press("Enter");
+  await expect(button("No downloads")).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByText(/1 hidden and excluded/)).toBeVisible();
+  const dock=page.locator(".shelf-bulk");
+  const bar=page.locator(".yomi-selection-bar");
+  await expect(dock).toBeInViewport();
+  const box=(await dock.boundingBox())!, top=(await bar.boundingBox())!;
+  expect(Math.abs(box.x-top.x)).toBeLessThan(1);
+  expect(Math.abs(box.width-top.width)).toBeLessThan(1);
+  expect(box.height).toBeLessThan(85);
+  await page.screenshot({path:info.outputPath("invert-library.png"),animations:"disabled"});
+  await button("Categories").click();
+  await page.keyboard.press("Control+i");
+  await expect(page.getByText("Applying to 1 selected title",{exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await search.fill("");
+  await expect(button("Device only")).toHaveAttribute("aria-pressed","true");
+  await expect(button("No downloads")).toHaveAttribute("aria-pressed","true");
+  expect(state.collectionWrites).toEqual([]);
+  expect(state.queued).toEqual([]);
+});
+
+test("chapter inversion resets the range anchor and never opens a selected chapter",async({page},info)=>{
+  const state=await fixture(page);
+  await page.goto("/manga/42");
+  await page.getByRole("button",{name:"Select chapters",exact:true}).click();
+  const first=page.getByRole("checkbox",{name:"Select Read chapter A",exact:true});
+  await first.check();
+  const flip=page.getByRole("button",{name:"Invert visible",exact:true});
+  await flip.click();
+  await expect(first).not.toBeChecked();
+  await expect(page.locator(".yomi-chapter-check input:checked")).toHaveCount(3);
+  await flip.press("Control+i");
+  await expect(first).toBeChecked();
+  await page.getByRole("checkbox",{name:"Select Special chapter A",exact:true}).press("Shift+Space");
+  await expect(page.locator(".yomi-chapter-check input:checked")).toHaveCount(2);
+  await page.screenshot({path:info.outputPath("invert-chapters.png"),animations:"disabled"});
+  await expect(page).toHaveURL(/\/manga\/42$/);
+  expect(state.queued).toEqual([]);
 });

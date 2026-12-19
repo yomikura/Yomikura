@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  invert_visible: "표시 항목 반전",
   check_busy: "다른 창에서 다시 시도 중입니다. 완료 후 다시 시도하세요.",
   check_report_title: "최근 서재 확인",
   check_report_summary: "성공 {ok} · 실패 {failed} · 건너뜀 {skipped}",

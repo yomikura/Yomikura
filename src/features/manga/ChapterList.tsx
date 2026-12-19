@@ -1,3 +1,4 @@
+import { InvertSelection } from "../../components/ui/InvertSelection";
 import { Opening, Waiting } from "../../components/ui/Waiting";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import type { Removal, CopyTarget } from "../downloads/manualRemoval";
@@ -135,7 +136,7 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
   }, [candidates, cachedChapterIds]);
   const visibleById = useMemo(() => new Map(visibleChapters.map((chapter) => [Number(chapter.id), chapter])), [visibleChapters]);
   const visibleIds = useMemo(() => [...visibleById.keys()], [visibleById]);
-  const { selected, visible: visibleSelection, allVisible, toggle, toggleVisible, remove, clear, replaceVisible } = useRangeSelection(visibleIds,
+  const { selected, visible: visibleSelection, allVisible, toggle, toggleVisible, invertVisible, remove, clear, replaceVisible } = useRangeSelection(visibleIds,
     scope + index);
   const hiddenSelectionCount = selected.size - visibleSelection.length;
   const unsavedSelection = browserDeviceCopies ? visibleSelection.filter((id) => !cachedChapterIds.has(id)) : [];
@@ -257,8 +258,9 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
 
             {missingCount > 0 && <p className="text-xs text-amber-300">{t(missingCount === 1 ? "chapter_missing_one" : "chapter_missing_many", { count: missingCount })}</p>}
           </div>
-          {selecting ? <div className="flex items-center gap-2" role="group" aria-label={t("chapter_selection")}>
+          {selecting ? <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("chapter_selection")}>
             <button type="button" disabled={bulkBusy || !visibleIds.length} className={secondaryButton} onClick={toggleVisible}>{t(allVisible ? "chapter_deselect_visible" : "chapter_select_visible")}</button>
+            <InvertSelection disabled={bulkBusy || !visibleIds.length} invert={invertVisible}/>
             <button type="button" disabled={bulkBusy} className="yomi-button yomi-button-primary" onClick={() => { setSelecting(false); clear(); }}>{t("chapter_selection_done")}</button>
           </div> : <div className="yomi-chapter-toolbar-actions">
             {backend && mangaId!=null && mangaTitle && !offline && !!matches.length && (mockMode || !!backend.libraryId) &&
