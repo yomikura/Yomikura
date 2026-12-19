@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  remember_shelf: "最後に選んだコレクションを記憶",
+  remember_shelf_hint: "この端末で次回起動時に開きます。検索内容とスクロール位置はこのウィンドウ内でのみ保持されます。",
   keys_exit: "操作パネルを表示または終了",
   keys_fit: "表示サイズを切り替え",
   keys_spread: "見開き表示を切り替え",

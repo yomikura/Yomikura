@@ -1,3 +1,4 @@
+import {useDestination} from "./BookNavigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
@@ -26,6 +27,7 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
   const modal = useModalFocus(true, close, field);
   const location = useLocation();
   const navigate = useNavigate();
+  const resume=useDestination();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [choice, setChoice] = useState<string>();
@@ -128,10 +130,11 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
     }
     flushSync(close);
     const state = item.kind === "draft" ? stageQuickDraft(text, owner)
-      : item.kind === "book" ? { bookList: location.pathname + location.search + location.hash }
+      : item.kind === "book" ? { bookList: location.pathname }
       : item.path.startsWith("/settings") ? { settingsBackdrop: location.pathname.startsWith("/settings") ? undefined : location, settingsSectionFocus: item.section }
       : undefined;
-    navigate(item.path, { state });
+    const target=item.kind==="destination"?resume(item.path):undefined;
+    navigate(target?.to??item.path, { state:state??target?.state });
   }
 
   if (!current) return null;

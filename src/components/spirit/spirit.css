@@ -1,0 +1,15 @@
+.empty-spirit-frame {
+  pointer-events:none; user-select:none;
+  --ribbon:#bf3924; --fold:#ff7244; --glint:#ffa34c; --fur-light:#74391e;
+}
+[data-palette="sakura"] .empty-spirit-frame { --ribbon:#ab395e; --fold:#ff98b0; --glint:#f5979d; --fur-light:#743e54 }
+[data-palette="forest"] .empty-spirit-frame { --ribbon:#237365; --fold:#6ac8a0; --glint:#d1b760; --fur-light:#395749 }
+[data-palette="moonstone"] .empty-spirit-frame { --ribbon:#624eac; --fold:#bfadfa; --glint:#b8a5ff; --fur-light:#484169 }
+.empty-spirit-frame>svg { display:block; width:100%; height:100%; overflow:visible }
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .empty-spirit-frame>svg[data-arrive] { animation:spirit-land 320ms var(--room-ease,ease-out) both }
+  :root:not(.reduce-motion) .empty-spirit-frame [data-arrive] .glimmer { animation:spirit-light 1.4s ease-in-out 2 }
+}
+@keyframes spirit-land { from{opacity:0;transform:translateY(5px)} }
+@keyframes spirit-light { 50%{opacity:.5} }
+@media(forced-colors:active){.empty-spirit-frame { display:none!important }}

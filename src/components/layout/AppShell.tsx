@@ -1,3 +1,4 @@
+import {BrowseOutlet,useDestination} from "../../app/BookNavigation";
 import { Opening } from "../../components/ui/Waiting";
 import { ActivityButton } from "../library/ActivityButton";
 import { SettingsActivity } from "../settings/SettingsActivity";
@@ -106,6 +107,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
   } = useSettingsStore();
   const ownsLocalProfile = isTauri() && !!serverDataPath && (managedLibraryProfileId === activeProfileId || !managedLibraryProfileId && activeProfileId === "default" && /^https?:\/\/(?:127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(serverBaseUrl));
   const location = useLocation();
+  const resumeDestination = useDestination();
   const mainContentHref = useHref({ pathname: location.pathname, search: location.search, hash: "#main-content" });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -183,7 +185,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
         const destination = desktopNav[Number(e.key) - 1];
         if (!destination && e.key.toLowerCase() !== "k") return;
         e.preventDefault();
-        if (destination) navigate(destination.path);
+        if (destination) { const {to,state}=resumeDestination(destination.path); navigate(to,{state}); }
         else openQuick();
       } else if (e.key === "?" && readerShortcutAllowed(e)) {
         e.preventDefault();
@@ -193,7 +195,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [openQuick, location.pathname, showShortcuts, navigate]);
+  }, [openQuick, location.pathname, showShortcuts, navigate,resumeDestination]);
 
   const setupWasActive = useRef(false);
   useEffect(() => {
@@ -350,7 +352,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
         )}
         {!isGuideRoute && <RestoreRecoveryPanel />}
         <ErrorBoundary key={isGuideRoute ? "browser-setup-guide" : `${serverBaseUrl}::${mockMode}::${libraryRevision}`} resetKey={location.key}>
-          <Outlet />
+          <BrowseOutlet />
         </ErrorBoundary>
       </main>
       <MobileNav openQuick={openQuick} />
@@ -1032,6 +1034,7 @@ function SidebarNavIcon({ icon: Icon, selected, compact }: { icon: NavItem["icon
 function ShellNavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const location = useLocation();
   const { pathname } = location;
+  const destination=useDestination()(item.path);
   const settingsBackdrop = item.path === "/settings" && !pathname.startsWith("/settings") ? location : undefined;
   const isDiscovery = item.path === "/browse/sources" && (/^\/browse(?:\/|$)/.test(pathname) || /^\/extensions(?:\/|$)/.test(pathname));
   const Icon = item.icon;
@@ -1042,8 +1045,8 @@ function ShellNavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => 
       className={({ isActive }) =>
         `yomi-nav-link group ${isActive || isDiscovery ? "is-active" : ""}`
       }
-      to={item.path}
-      state={settingsBackdrop ? { settingsBackdrop } : undefined}
+      to={destination.to}
+      state={settingsBackdrop ? { settingsBackdrop } : destination.state}
       data-prefs={settingsBackdrop ? "" : undefined}
       aria-label={label}
       data-tooltip=""
@@ -1072,6 +1075,7 @@ function QuickButton({ open }: { open: () => void }) {
 }
 
 function MobileNav({ openQuick }: { openQuick: () => void }) {
+  const resumeDestination=useDestination();
   const { t } = useTranslation();
   const { pathname, key } = useLocation();
   const [menuRoute, setMenuRoute] = useState<string>();
@@ -1107,7 +1111,7 @@ function MobileNav({ openQuick }: { openQuick: () => void }) {
             <Link
               key={item.path}
               className={`${destinationClass} ${activeClass(active)}`}
-              to={item.path}
+              {...resumeDestination(item.path)}
               aria-label={label}
               aria-current={active ? "page" : undefined}
             >

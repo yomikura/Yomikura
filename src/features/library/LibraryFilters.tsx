@@ -1,3 +1,5 @@
+import { useLocation } from "react-router-dom";
+import { RememberShelf } from "./RememberShelf";
 import { InvertSelection } from "../../components/ui/InvertSelection";
 import { groupLabels, type Grouping } from "./libraryFacets";
 import { CollectionBar, CollectionPicker, type Shelf } from "./CollectionBar";
@@ -60,7 +62,8 @@ type Panel = "filters" | "display" | "actions";
 
 export function LibraryFilters(props: LibraryFiltersProps) {
   const { t } = useTranslation();
-  const [panel, setPanel] = useState<Panel | null>(props.detailFilters ? "filters" : null);
+  const location=useLocation();
+  const [panel, setPanel] = useState<Panel | null>(props.detailFilters && !location.state?.resumeEntry ? "filters" : null);
   const toolbarRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -161,6 +164,7 @@ export function LibraryFilters(props: LibraryFiltersProps) {
           {props.viewMode === "grid" && <label className="yomi-filter-sort-setting"><input type="checkbox" checked={!experience.hideUnreadBadge}
             onChange={e => updateExperience({ hideUnreadBadge: !e.target.checked })} />Unread badges on covers</label>}
         </div>
+        <RememberShelf selected={props.activeCategoryId??null}/>
       </LibraryToolbarPanel>
 
       <LibraryToolbarPanel label="Library actions" open={panel === "actions"} onOpenChange={setOpen("actions")}

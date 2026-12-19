@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  remember_shelf: "Запоминать последнюю коллекцию",
+  remember_shelf_hint: "Открывать коллекцию при следующем запуске на этом устройстве. Поиск и прокрутка сохраняются только в этом окне.",
   keys_exit: "Показать управление или выйти",
   keys_fit: "Сменить режим подгонки",
   keys_spread: "Сменить разворот",

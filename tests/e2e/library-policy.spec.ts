@@ -221,13 +221,23 @@ test("desktop smooth pulls refresh on release without a click, unlike wheel tick
   await page.goto("/library");
   await page.getByRole("group", {name:"Library views"}).getByRole("button", {name:"Default", exact:true}).click();
   await page.evaluate(() => Object.defineProperty(window, "isTauri", {value:true, configurable:true}));
-  const wheel = (deltaY: number) => page.locator("#main-content").dispatchEvent("wheel",{deltaY,deltaMode:0});
-  for (const delta of [-100,-100,-100,-100]) await wheel(delta);
+  // Model one physical gesture in one browser task. With a Playwright
+  // round trip per sample, a busy runner can exceed the 180ms release gap.
+  const burst = (samples: number[]) => page.locator("#main-content").evaluate((node, deltas) => {
+    for (const deltaY of deltas) node.dispatchEvent(new WheelEvent("wheel",{deltaY,deltaMode:0,bubbles:true}));
+  },samples);
+  await burst([-100,-100,-100,-100]);
   await page.waitForTimeout(260);
-  for (const delta of [-10,-32,-44,-62,20]) await wheel(delta);
+  await burst([-10,-32,-44,-62,20]);
   await page.waitForTimeout(260);
   expect(data.writes).toEqual([]);
-  for (const delta of [-10,-32,-44,-62]) await wheel(delta);
+  // Two shorter gestures must not add up to one pull.
+  await burst([-10,-32]);
+  await expect(page.locator(".pull-refresh")).not.toHaveAttribute("data-pulling","");
+  await burst([-44,-62]);
+  await expect(page.locator(".pull-refresh")).not.toHaveAttribute("data-pulling","");
+  expect(data.writes).toEqual([]);
+  await burst([-10,-32,-44,-62]);
   const bubble = page.locator(".pull-refresh");
   await expect(bubble).toHaveCSS("width","36px");
   await expect(bubble).toHaveCSS("height","36px");

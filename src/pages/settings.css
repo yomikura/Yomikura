@@ -12,7 +12,8 @@
 .prefs-side{grid-row:1/3;display:flex;flex-direction:column;min-height:0;background:var(--ink-900);border-right:1px solid var(--line);border-radius:24px 0 0 24px}
 .prefs-side header,.prefs-head,.prefs-platform,.yomi-settings-tabs button,.prefs-colors{display:flex;align-items:center;gap:12px}
 .prefs-side header,.prefs-head{min-height:78px;flex:none}
-.prefs-side header{padding:0 23px}
+.prefs-side header{padding:0 16px;gap:9px}
+.prefs-side header h1:lang(de),.prefs-side header h1:lang(fr),.prefs-side header h1:lang(pt){font-size:clamp(20px,2.2cqw,24px)}
 .prefs-side header img{width:36px;height:36px;border-radius:10px}
 .prefs-side h1,.prefs-head h2{font:570 27px/1.15 var(--font-display);letter-spacing:-.04em;flex:1;overflow-wrap:anywhere}
 .prefs-head{padding:0 28px 0 34px;border-bottom:1px solid var(--line)}

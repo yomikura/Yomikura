@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  remember_shelf: "Zuletzt gewählte Sammlung merken",
+  remember_shelf_hint: "Diese Sammlung auf diesem Gerät beim Neustart öffnen. Suche und Scrollposition bleiben in diesem Fenster.",
   keys_exit: "Steuerung anzeigen oder schließen",
   keys_fit: "Seitenanpassung wechseln",
   keys_spread: "Seitenansicht wechseln",

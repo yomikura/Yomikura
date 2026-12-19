@@ -1,8 +1,9 @@
+import {useBookListView} from "../../app/BookNavigation";
 import { BatchStatus, Waiting } from "../../components/ui/Waiting";
 import { LibraryCover } from "../../components/library/LibraryCover";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { useState, useMemo, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -52,15 +53,14 @@ export default function ExtensionsPage() {
   const { confirm } = useFeedback();
   const { serverBaseUrl, showNsfw, setShowNsfw, mockMode } = useSettingsStore();
   const queryClient = useQueryClient();
-  const [searchInput, setSearchInput] = useState("");
-  const [langFilter, setLangFilter] = useState(ALL_LANG_FILTER);
+  const [{searchInput,langFilter,visibleLimit},setBrowse]=useBookListView({searchInput:"",langFilter:ALL_LANG_FILTER,visibleLimit:100});
   const [activeExtensionPkgs, setActiveExtensionPkgs] = useState<Map<string, ExtensionAction["action"]>>(() => new Map());
   const [statusMessage, setStatusMessage] = useState<StatusMessage | null>(null);
-  const [visibleLimit, setVisibleLimit] = useState(100);
   const [searchParams, setSearchParams] = useSearchParams();
+  const location=useLocation();
   const view = searchParams.get("view") ?? "all";
   const { data, isLoading, isError, refetch, outdated: outdatedExtensions, backend, canCheck, refreshCatalog: checkCatalog } = useExtensionUpdates();
-  useEffect(() => setVisibleLimit(100), [searchInput, langFilter, showNsfw, view]);
+
 
   const sdk = useMemo(() => {
     const cleanUrl = serverBaseUrl.replace(/\/$/, "");
@@ -305,7 +305,7 @@ export default function ExtensionsPage() {
           </div>
 
           <div className="room-extension-tabs flex flex-wrap gap-2" role="group" aria-label="Extension list">
-            {[["all", "All extensions"], ["installed", `Installed (${extensionCounts.installed})`], ["updates", `Updates (${outdatedExtensions.length})`]].map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={`yomi-button ${view === value ? "yomi-button-primary" : "yomi-button-secondary"} min-h-8 text-xs`} onClick={() => setSearchParams((current) => { const next = new URLSearchParams(current); if (value === "all") next.delete("view"); else next.set("view", value); return next; }, { replace: true })}>{label}</button>)}
+            {[["all", "All extensions"], ["installed", `Installed (${extensionCounts.installed})`], ["updates", `Updates (${outdatedExtensions.length})`]].map(([value, label]) => <button key={value} type="button" aria-pressed={view === value} className={`yomi-button ${view === value ? "yomi-button-primary" : "yomi-button-secondary"} min-h-8 text-xs`} onClick={() => setSearchParams((current) => { const next = new URLSearchParams(current); if (value === "all") next.delete("view"); else next.set("view", value); return next; }, { replace: true,state:{editView:location.key} })}>{label}</button>)}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
@@ -316,7 +316,7 @@ export default function ExtensionsPage() {
                 aria-label="Search extensions"
                 placeholder="Search extensions..."
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
+                onChange={(e) => setBrowse({searchInput:e.target.value,visibleLimit:100})}
                 className="yomi-field py-2 !pl-10 pr-4"
               />
             </div>
@@ -324,7 +324,7 @@ export default function ExtensionsPage() {
               <ThemedSelect
                 aria-label="Filter extensions by language"
                 value={langFilter}
-                onValueChange={(value) => setLangFilter(value)}
+                onValueChange={(value) => setBrowse({langFilter:value,visibleLimit:100})}
                 className="yomi-field w-auto px-3 py-2"
               >
                 {languages.map(lang => (
@@ -503,7 +503,7 @@ export default function ExtensionsPage() {
             })}
           </div>
         )}
-        {!isLoading && !isError && filteredExtensions.length > 100 && <div className="mt-6 flex flex-wrap items-center justify-between gap-4"><p className="text-xs text-slate-400">Showing {Math.min(visibleLimit, filteredExtensions.length)} of {filteredExtensions.length} matching extensions. Search checks the full catalog.</p>{visibleLimit < filteredExtensions.length && <button className="yomi-button yomi-button-secondary" onClick={() => setVisibleLimit((value) => value + 100)}>Show more extensions</button>}</div>}
+        {!isLoading && !isError && filteredExtensions.length > 100 && <div className="mt-6 flex flex-wrap items-center justify-between gap-4"><p className="text-xs text-slate-400">Showing {Math.min(visibleLimit, filteredExtensions.length)} of {filteredExtensions.length} matching extensions. Search checks the full catalog.</p>{visibleLimit < filteredExtensions.length && <button className="yomi-button yomi-button-secondary" onClick={() => setBrowse({visibleLimit:visibleLimit+100})}>Show more extensions</button>}</div>}
       </div>
     </div>
   );

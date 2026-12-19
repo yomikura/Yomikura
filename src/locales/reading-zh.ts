@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  remember_shelf: "记住上次选择的合集",
+  remember_shelf_hint: "在此设备上重启应用时打开该合集。搜索和滚动位置仅保留在此窗口内。",
   keys_exit: "显示控制栏或退出",
   keys_fit: "切换适应模式",
   keys_spread: "切换跨页显示",

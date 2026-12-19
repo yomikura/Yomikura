@@ -107,3 +107,5 @@
  .yomi-shelf-controls .yomi-shelf-sort .yomi-shelf-sort-select>span:first-child{font-size:11px}
  .yomi-shelf-controls .yomi-toolbar-button{min-width:30px}
 }
+/* Virtual rows already reserve their height. Browser anchoring can shift the restored shelf. */
+.yomi-library-page { overflow-anchor:none }

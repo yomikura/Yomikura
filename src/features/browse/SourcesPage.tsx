@@ -1,3 +1,4 @@
+import {useBookListView} from "../../app/BookNavigation";
 import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
@@ -36,10 +37,9 @@ function Sources({ backend }: { backend: ProgressBackend }) {
   const { savedSearches, deleteSavedSearch, assignSavedSearch, experience, toggleSourcePin, updateExperience, activeProfileId, showNsfw } = useSettingsStore();
   const { notify } = useFeedback();
   const navigate = useNavigate();
-  const [quickTitle, setQuickTitle] = useState("");
+  const [{quickTitle,scope,filter},setBrowse]=useBookListView({quickTitle:"",scope:"",filter:""});
+  const setQuickTitle=(quickTitle:string)=>setBrowse({quickTitle});
   useQuickDraft(setQuickTitle);
-  const [scope, setScope] = useState("");
-  const [filter, setFilter] = useState("");
   const [assigning, setAssigning] = useState(false);
   const libraryKey = savedSearchLibraryKey(backend);
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
@@ -137,7 +137,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
       </div>
       <div className="discover-scope">
         <Globe aria-hidden="true" />
-        <ThemedSelect aria-label="Search in" value={scope} onValueChange={setScope}>
+        <ThemedSelect aria-label="Search in" value={scope} onValueChange={scope=>setBrowse({scope})}>
           <option value="">{visibility.length ? "All visible sources" : "All sources"}</option>
           <option value="pins" disabled={!pinnedIds.length}>Pinned sources</option>
           {unavailable && scope !== "pins" && <option value={scope} disabled>Unavailable</option>}
@@ -148,7 +148,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
     </form>}
     {sources.some(source => source.lang === "localsourcelang") && <div className="yomi-discover-guide"><BookOpen aria-hidden="true" /><div><h2>{t("discover_local_title")}</h2><p>{t("discover_local_hint")}</p></div><SettingsLink className="yomi-button yomi-button-secondary" to="/settings/advanced">{t("import_options")}</SettingsLink></div>}
     {sources.length > 1 && <div className="discover-filter">
-      <input className="yomi-field" type="search" placeholder="Filter sources by name or code" aria-label="Filter sources" value={filter} onChange={event => setFilter(event.target.value)} />
+      <input className="yomi-field" type="search" placeholder="Filter sources by name or code" aria-label="Filter sources" value={filter} onChange={event => setBrowse({filter:event.target.value})} />
       {!matches.length && <p role="status">No matching sources.</p>}
     </div>}
     {groups.pinned.length > 0 && <section aria-label={t("pinned_sources")}><h2 className="yomi-section-label mb-4">{t("pinned_sources")}</h2>{sourceRows(groups.pinned)}</section>}

@@ -1,3 +1,4 @@
+import {EmptySpirit} from "../../components/spirit/EmptySpirit";
 import { Waiting } from "../../components/ui/Waiting";
 import { LibraryEntryDialog } from "../../components/library/LibraryEntryDialog";
 import { PullRefresh } from "../../components/library/RefreshActions";
@@ -20,7 +21,6 @@ import { progressBackend, type ProgressBackend } from "../../api/suwayomi/backen
 import { isCurrentProgressBackend, readProgressHistory, writeChapterProgress } from "../../api/suwayomi/progressSync";
 import { loadReadingSequence } from "../reader/readingSequence";
 import { bookPolicy } from "../manga/chapterPolicy";
-import { ReadingSpirit } from "../../components/Brand";
 import { mergeReadingHistory, type HistoryItem } from "./historyModel";
 import { findHistoryBookIds, historyChapterFilter } from "./historySearch";
 import { HistoryRowMenu } from "./HistoryRowMenu";
@@ -275,7 +275,7 @@ export default function HistoryPage() {
       </div>
 
       <div className="yomi-timeline" aria-busy={searching}>
-        {items.length === 0 && (filter !== "all" || libraryFilter !== "all") && !searching ? <div className="yomi-route-empty"><h2>{libraryFilter !== "all" && !membershipKnown ? membership.isFetching ? "Loading library membership…" : "Library membership is unavailable" : t("history_no_matches")}</h2><button className="yomi-button yomi-button-secondary" onClick={() => setView({ filter: "all", libraryFilter: "all", searchQuery: "" })}>{t("clear_filters")}</button></div> : items.length === 0 && (searching ? <p role="status">{t("history_searching")}</p> : <div className="yomi-route-empty"><h2>{t(query ? "history_no_matches" : "history_device_empty")}</h2><p>{t(query ? "history_try_title" : "history_reconnect")}</p>{query && <button className="yomi-button yomi-button-secondary" onClick={() => setView({ searchQuery: "" })}>{t("clear_search")}</button>}</div>)}
+        {items.length === 0 && (filter !== "all" || libraryFilter !== "all") && !searching ? <div className="yomi-route-empty"><h2>{libraryFilter !== "all" && !membershipKnown ? membership.isFetching ? "Loading library membership…" : "Library membership is unavailable" : t("history_no_matches")}</h2><button className="yomi-button yomi-button-secondary" onClick={() => setView({ filter: "all", libraryFilter: "all", searchQuery: "" })}>{t("clear_filters")}</button></div> : items.length === 0 && (searching ? <p role="status">{t("history_searching")}</p> : <div className="yomi-route-empty"><EmptySpirit scene={query?"search":"journal"}/><h2>{t(query ? "history_no_matches" : "history_device_empty")}</h2><p>{t(query ? "history_try_title" : "history_reconnect")}</p>{query && <button className="yomi-button yomi-button-secondary" onClick={() => setView({ searchQuery: "" })}>{t("clear_search")}</button>}</div>)}
         {groups.map((group) => (
           <section key={localDateKey(group.timestamp)} className="yomi-timeline-group">
             <div className="yomi-timeline-date"><Clock3 aria-hidden="true" /><span>{dateLabel(group.timestamp, language)}</span></div>
@@ -327,7 +327,7 @@ export default function HistoryPage() {
 
 function EmptyHistory({ title, detail, technical, action }: { title: string; detail: string; technical?: string; action?: React.ReactNode }) {
   const { t } = useTranslation();
-  return <div className="yomi-empty-state"><ReadingSpirit mood="resting" className="yomi-empty-spirit" /><h1>{title}</h1><p>{detail}</p>{action ?? <Link className="yomi-button yomi-button-primary" to="/library">{t("open_library")}</Link>}{technical && <details className="yomi-error-details mt-5"><summary>Technical details</summary><pre>{technical}</pre></details>}</div>;
+  return <div className="yomi-empty-state"><EmptySpirit scene={technical || title!==t("history_empty") ? "lost":"journal"}/><h1>{title}</h1><p>{detail}</p>{action ?? <Link className="yomi-button yomi-button-primary" to="/library">{t("open_library")}</Link>}{technical && <details className="yomi-error-details mt-5"><summary>Technical details</summary><pre>{technical}</pre></details>}</div>;
 }
 
 function HistorySkeleton() {

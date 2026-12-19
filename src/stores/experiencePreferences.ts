@@ -26,13 +26,14 @@ export interface ExperiencePreferences {
   recentSources: Record<string, string[]>;
   hideLibraryEntries: boolean;
   applyContentFilterToInstalled: boolean;
+  libraryViews: Record<string,{layout?: "grid"|"list"; home?:string}>;
   libraryFilters: Record<string, LibraryFilterSet>;
   perCategoryFilters: boolean;
   hideUnreadBadge: boolean;
   perCategorySort: boolean;
   categorySorts: Record<string, { mode: string; descending: boolean }>;
 }
-export const DEFAULT_EXPERIENCE: ExperiencePreferences = { navigation: defaultNavigation, reader: DEFAULT_READER_EXPERIENCE, downloads: DEFAULT_DOWNLOAD_EXPERIENCE, chapterNotices: DEFAULT_CHAPTER_NOTICES, incognito: false, downloadedOnly: false, privacyCurtain: false, pureBlack: false, chapterDateFormat: "locale", duplicateReadLibraries: {}, trackingPolicies: {}, searchConcurrency: 6, bookDisplay: {}, sourceVisibility: {}, sourceCollections: {}, sourcePins: {}, recentSources: {}, hideLibraryEntries: false, applyContentFilterToInstalled: false, libraryFilters: {}, perCategoryFilters: false, hideUnreadBadge: false, perCategorySort: false, categorySorts: {} };
+export const DEFAULT_EXPERIENCE: ExperiencePreferences = { navigation: defaultNavigation, reader: DEFAULT_READER_EXPERIENCE, downloads: DEFAULT_DOWNLOAD_EXPERIENCE, chapterNotices: DEFAULT_CHAPTER_NOTICES, incognito: false, downloadedOnly: false, privacyCurtain: false, pureBlack: false, chapterDateFormat: "locale", duplicateReadLibraries: {}, trackingPolicies: {}, searchConcurrency: 6, bookDisplay: {}, sourceVisibility: {}, sourceCollections: {}, sourcePins: {}, recentSources: {}, hideLibraryEntries: false, applyContentFilterToInstalled: false, libraryViews: {}, libraryFilters: {}, perCategoryFilters: false, hideUnreadBadge: false, perCategorySort: false, categorySorts: {} };
 
 export function normalizeLibraryFilters(value?: Partial<LibraryFilterSet>): LibraryFilterSet {
   return Object.fromEntries(Object.keys(EMPTY_LIBRARY_FILTERS).map((key) => {
@@ -67,6 +68,11 @@ export function normalizeExperience(value: unknown): ExperiencePreferences {
     perCategoryFilters: input.perCategoryFilters === true,
     hideUnreadBadge: input.hideUnreadBadge === true,
     perCategorySort: input.perCategorySort === true,
+    libraryViews: Object.fromEntries(Object.entries(input.libraryViews ?? {}).flatMap(([key,view])=>{
+      const layout=view?.layout==="grid" || view?.layout==="list" ? view.layout : undefined;
+      const home=typeof view?.home==="string" && /^(?:\d{1,10}|smart:(?:reading|completed|plan_to_read|downloaded|on_device|on_server|custom:[a-z0-9-]{1,64}))?$/.test(view.home) ? view.home : undefined;
+      return layout || home!==undefined ? [[key,{layout,home}]] : [];
+    })),
     libraryFilters: input.libraryFilters && typeof input.libraryFilters === "object" ? Object.fromEntries(Object.entries(input.libraryFilters).map(([key, filters]) => [key, normalizeLibraryFilters(filters)])) : {},
     categorySorts: input.categorySorts && typeof input.categorySorts === "object" ? Object.fromEntries(Object.entries(input.categorySorts).filter(([, choice]) => choice && typeof choice.mode === "string").map(([key, choice]) => [key, { mode: choice.mode, descending: choice.descending === true }])) : {},
   };

@@ -1,3 +1,4 @@
+import {EmptySpirit} from "../../components/spirit/EmptySpirit";
 import { Opening, Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
 import { useQuickDraft } from "../../app/quickDraft";
@@ -149,14 +150,14 @@ export default function GlobalSearchPage() {
   const queryClient = useQueryClient();
   const auth=useDesktopAuthRevision();
   const owner = JSON.stringify([activeProfileId, backend?.key, auth]);
-  const [{ selectedSourceIds, selectedLanguage, hideNsfw, searchOwner, marker }, setView] = useBookListView({
-    selectedSourceIds: searchParams.getAll("source"), selectedLanguage: "all", hideNsfw: true, searchOwner: owner, marker: backend?.libraryId,
+  const [{ selectedSourceIds, selectedLanguage, hideNsfw, searchOwner, marker, searchInput }, setView] = useBookListView({
+    searchInput:searchParams.get("q")??"", selectedSourceIds: searchParams.getAll("source"), selectedLanguage: "all", hideNsfw: true, searchOwner: owner, marker: backend?.libraryId,
   });
   // Never automatically resubmit the last profile's URL or scope on another server.
   const sameLibrary = searchOwner === owner && (!marker || marker === backend?.libraryId);
   const activeQuery = sameLibrary ? searchParams.get("q")?.trim() ?? "" : "";
 
-  const [searchInput, setSearchInput] = useState(activeQuery);
+  const setSearchInput=(searchInput:string)=>setView({searchInput});
   const [incomingTitle, setIncomingTitle] = useState<"ready" | "empty">();
   const input = useRef<HTMLInputElement>(null);
   const draft = useSharedSearchDraft();
@@ -310,7 +311,7 @@ export default function GlobalSearchPage() {
   };
 
   useEffect(() => {
-    setSearchInput(activeQuery);
+    if(activeQuery) setSearchInput(activeQuery);
     setIncomingTitle(undefined);
   }, [activeQuery]);
 
@@ -572,7 +573,7 @@ export default function GlobalSearchPage() {
 
             {!searchingSources && emptyOutcomes.length > 0 && resultOutcomes.length === 0 && (
               <div className="yomi-route-empty">
-                <Search className="mb-4 h-12 w-12 text-slate-600" />
+                <EmptySpirit scene="search"/>
                 <p className="font-semibold text-slate-300">{t("search_sources_empty")}</p>
                 <p className="mt-2 max-w-md text-sm text-slate-500">
                   Try another title or source.

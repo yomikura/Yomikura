@@ -1,3 +1,5 @@
+import {BookLink} from "../../app/BookNavigation";
+import {EmptySpirit} from "../../components/spirit/EmptySpirit";
 import {ThemedSelect} from "../../components/ui/ThemedSelect";
 import { retentionHours,retentionMiB,retentionLimits,retentionLimitsKey,keepsCancelled, retentionKey, sweepCancelled, type RetentionScope } from "../../api/suwayomi/offlineCache";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
@@ -8,7 +10,6 @@ import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, HardDrive, Pin, Trash2, Wrench, X } from "lucide-react";
 import { LibraryCover } from "../../components/library/LibraryCover";
-import { ReadingSpirit } from "../../components/Brand";
 import { StorageLocations } from "../../components/settings/StorageLocations";
 import { storageSize } from "../../hooks/useStorageLocations";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -142,7 +143,7 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
     })}
 
     {!activeOnly && !chapters.length && !active.length && <div className="yomi-route-empty"><div>
-      <ReadingSpirit mood="resting" className="yomi-empty-spirit" />
+      <EmptySpirit scene="offline"/>
       <h2>{t("none_saved_chapters")}</h2>
       <p>{isTauri() || canSaveBrowserChapters() ? t("save_chapters_hint") : t("browser_save_hint")}</p>
       <Link to="/library" className="yomi-button yomi-button-primary mt-5">{t("choose_book")}</Link>
@@ -154,7 +155,7 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
       return <div className="saved-book" key={JSON.stringify([first.libraryId, first.serverBaseUrl, first.isDemo, id])}>
         <div className="saved-book-head">
           <LibraryCover bookId={id} loading="lazy" src={url ? resolveBackendUrl(serverBaseUrl, url) : undefined} alt="" />
-          <Link className="yomi-row-title" to={`/manga/${id}`}>{first.mangaTitle}</Link>
+          <BookLink className="yomi-row-title" bookId={id}>{first.mangaTitle}</BookLink>
         </div>
         <details open={group.length === 1}>
           <summary>{group.length} {group.length === 1 ? "chapter" : "chapters"} <ChevronDown aria-hidden="true" /></summary>

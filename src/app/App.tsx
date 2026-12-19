@@ -1,3 +1,4 @@
+import {SpiritVisit} from "../components/spirit/EmptySpirit";
 import { DesktopUpdates, useUpdateOwner } from "../hooks/useDesktopAppUpdate";
 import { Link, Navigate, Route, Routes, UNSAFE_LocationContext, useLocation, useNavigationType, useParams, type Location } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -95,8 +96,8 @@ function App() {
   return (
     <DesktopUpdates.Provider value={updates}>
     <QueryClientProvider client={queryClient}>
-      <NavigationScroll />
       <PrivacyGuard><FeedbackProvider><BookNavigation>
+      <NavigationScroll />
       <Suspense fallback={null}><AmbientUnreadUpdates /></Suspense>
       <Suspense fallback={null}><NotificationMonitor /></Suspense>
       <Suspense fallback={null}>{isTauri() ? <DesktopLaunch /> : <BrowserExternalOpen />}</Suspense>
@@ -107,7 +108,7 @@ function App() {
       <div ref={workspace} className="contents" aria-hidden={windowed || undefined}>
       <Suspense fallback={<div className="yomi-launch" role="status" aria-label="Loading Yomikura"><img src="yomikura-logo.png" alt="" /></div>}>
       <UNSAFE_LocationContext.Provider value={{ location: backdrop ?? location, navigationType }}>
-      <Routes>
+      <SpiritVisit><Routes>
         <Route path="/" element={<StartScreen />} />
         <Route path="/open-store" element={<p role="status" className="yomi-workspace">{t("opening_store_invitation")}</p>} />
         <Route path="/open-title" element={<SharedTitlePage />} />
@@ -119,7 +120,7 @@ function App() {
           <Route path="/reader/:chapterId" element={<ReadingRoute parameter="chapterId"><ReaderPage /></ReadingRoute>} />
         </Route>
         <Route path="*" element={<main><MissingPage /></main>} />
-      </Routes>
+      </Routes></SpiritVisit>
       </UNSAFE_LocationContext.Provider>
       </Suspense>
       </div>

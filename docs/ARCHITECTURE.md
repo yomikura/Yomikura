@@ -80,6 +80,18 @@ The sidebar and compact bar share one route tree. Compact navigation has four co
 
 Settings opened over a destination and Settings opened directly both use the same page. Quick Open and Settings search use the same eligibility rules. Lazy targets may claim focus after they mount only while the user has left focus on the fallback.
 
+### Browsing context
+
+The sidebar, compact navigation, Quick Open destinations and Alt+1–5 use the latest view for each section in the current window. Back and Forward restore the corresponding history entry. The reader keeps its own page and chapter anchors. Going through Book Details to the reader and returning to the book keeps the originating list. Opening a specific URL or a server-queue notification still takes precedence. Discover can restore a search draft without automatically contacting sources.
+
+- **In memory** the app keeps recent list views, scroll positions, the active collection or grouping, search drafts and selected tabs. View and position maps hold up to 100 entries each. The Library tracks up to 60 separate shelf positions and distinguishes filter, search, sort and layout changes.
+- **In preferences** Library layout, filters and sorting use profile, endpoint, demo status and library identity. Remember last selected collection is optional and off by default. It stores a stable collection ID when available, never a position in the tab strip. Dynamic grouping labels, typed searches, scroll positions, open menus and bulk selections are excluded. A confirmed missing collection falls back to All. Device-wide preferences such as cover density remain shared.
+- **On the Web** an explicit search or metadata filter can already be part of the URL. Navigation does not add the query to saved book links. A submitted search can reload in its original tab with a matching owner. The tab stores a session identifier and scope for this check. The browser history entry carries an opaque identifier for the submitted search and a local profile/library marker for metadata filters. Changing account, library, profile or privacy mode retires the active navigation memory. Incognito and privacy-curtain mode disable collection memory.
+
+### Empty screens
+
+Empty screens can render a decorative reading spirit beside their existing explanation and actions. The current screen or shelf visit owns the pose so temporary results, typing and background refreshes cannot reshuffle it. The artwork loads separately. Its selection uses no persistent storage. The show-spirit preference, Incognito, forced colors and reduced motion are respected. The reader canvas and startup artwork are independent.
+
 ### Reading desk
 
 Library and the reader open the same device-local desk. Readers explicitly keep a book, close it or reopen it. The desk remembers up to eight recently closed books. Clearing that list leaves reading progress and library membership alone. Launching the app never automatically opens a book.

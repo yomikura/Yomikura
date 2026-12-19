@@ -1,3 +1,4 @@
+import {SpiritVisit} from "../../components/spirit/EmptySpirit";
 import { DeskButton } from "../desk/DeskButton";
 import { matchesRule, rulePrefix, useSmartShelves } from "./smartRules";
 import { BatchStatus, Opening, Waiting } from "../../components/ui/Waiting";
@@ -37,7 +38,7 @@ import { fetchBookmarkMembership } from "../../api/library/fetchBookmarkMembersh
 import { parseHistoryTimestamp } from "../history/historyModel";
 import { isMetadataSnapshot, markMetadataSnapshot } from "../../api/suwayomi/libraryMetadata";
 import { isSelectedLibrary } from "../../api/suwayomi/libraryUpdateState";
-import { useBookListView } from "../../app/BookNavigation";
+import { useBookListView, useWorkspace } from "../../app/BookNavigation";
 import { useRangeSelection } from "../../hooks/useRangeSelection";
 import { LibraryMetadataFilters } from "./LibraryMetadataFilters";
 import { libraryCardReading } from "./libraryCardReading";
@@ -60,7 +61,7 @@ export default function LibraryPage() {
   const { notify } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
-  const { connectionStatus, activeProfileId, serverBaseUrl, testConnection, mockMode, libraryViewMode, setLibraryViewMode, librarySortMode, setLibrarySortMode, librarySortDescending, setLibrarySortDescending, experience, updateExperience } = useSettingsStore();
+  const { connectionStatus, activeProfileId, serverBaseUrl, testConnection, mockMode, libraryViewMode:defaultLayout, librarySortMode, librarySortDescending, experience, updateExperience } = useSettingsStore();
   const backendKey = useMemo(() => progressBackend(serverBaseUrl, mockMode).key, [serverBaseUrl, mockMode]);
   const { cachedChapters, cachedChapterIds, loadCachedChapters, downloadChapter } = useDownloadStore();
   const queryClient = useQueryClient();
@@ -70,11 +71,29 @@ export default function LibraryPage() {
   const ruleOwner = backend && (backend.isDemo || backend.libraryId) && !experience.incognito ? shelfKey : "";
   const {rules,raw,update,refresh} = useSmartShelves(ruleOwner);
   const [editor,setEditor] = useState("");
-  const searchScope = JSON.stringify([activeProfileId, backendKey]);
+  const searchScope = shelfKey;
+  const workspace=useWorkspace();
+  const {shelves,privateMode}=workspace;
+  const canScope = mockMode || !!backend?.libraryId;
+  const persist = !privateMode && !!activeProfileId && canScope;
+  const prefs = persist ? experience.libraryViews[shelfKey] : undefined;
+  const [local,setLocal]=useState<{owner:symbol;layout?:typeof defaultLayout;sort?:{mode:typeof librarySortMode;descending:boolean};filters?:LibraryFilterSet}>();
+  if(local && local.owner!==workspace.token)setLocal(undefined);
+  const transient = local?.owner===workspace.token ? local : undefined;
+  const libraryViewMode=transient?.layout ?? prefs?.layout ?? defaultLayout;
+  const setLibraryViewMode=(layout:typeof defaultLayout)=>persist ?
+    updateExperience(current=>({libraryViews:{...current.libraryViews,[shelfKey]:{...current.libraryViews[shelfKey],layout}}})) :
+    setLocal({...transient,owner:workspace.token,layout});
   const [{ searchQuery, searchProfile, activeCategoryId, grouping, shuffleSeed, toolsFor, compact }, setView] = useBookListView({
-    searchProfile: searchScope, shuffleSeed: Date.now(), grouping: "collections" as Grouping, compact: false, toolsFor: "", searchQuery: "", activeCategoryId: null as string | number | null });
+    searchProfile: searchScope, shuffleSeed: Date.now(), grouping: "collections" as Grouping, compact: false, toolsFor: "", searchQuery: "", activeCategoryId: (prefs?.home || null) as string | number | null });
   if (searchProfile !== searchScope) setView({ searchQuery: "", activeCategoryId: null, searchProfile: searchScope });
   useQuickDraft(searchQuery => setView({ searchQuery }));
+  const home = isGroup(activeCategoryId) ? "" : String(activeCategoryId??"");
+  useEffect(()=>{
+    if(!persist || prefs?.home===undefined || prefs.home===home)return;
+    updateExperience(current=>current.libraryViews[shelfKey]?.home===undefined || current.incognito || current.privacyCurtain ? {} :
+      {libraryViews:{...current.libraryViews,[shelfKey]:{...current.libraryViews[shelfKey],home}}});
+  },[persist,shelfKey,home,prefs?.home,updateExperience]);
   const activeRule = rules?.find(rule => rule.id === activeCategoryId);
   useEffect(()=>{
     if (String(activeCategoryId).startsWith(rulePrefix) && !activeRule && (rules && ruleOwner || experience.incognito)) setView({activeCategoryId:null});
@@ -102,24 +121,26 @@ export default function LibraryPage() {
       else next.delete(field);
     }
     return next;
-  }, { replace: true, preventScrollReset: true });
-  const canScope = mockMode || !!backend?.libraryId;
+  }, { replace: true, preventScrollReset: true, state:{editView:location.key} });
   const separate = canScope && experience.perCategoryFilters && /^\d+$/.test(String(activeCategoryId));
-  const filterKey = separate ? librarySortScope(shelfKey, activeCategoryId) : backendKey;
-  const filterChoices = normalizeLibraryFilters(experience.libraryFilters[filterKey]);
-  if (experience.downloadedOnly) filterChoices.downloaded = "include";
+  const filterKey = separate ? librarySortScope(shelfKey, activeCategoryId) : shelfKey;
+  const filterChoices = normalizeLibraryFilters(transient?.filters ?? experience.libraryFilters[filterKey]);
+  if (experience.downloadedOnly && !transient?.filters) filterChoices.downloaded = "include";
   const activeFilterCount = activeLibraryFilterCount(filterChoices);
-  const changeFilters = (value: LibraryFilterSet) => updateExperience(current => {
+  const changeFilters = (value: LibraryFilterSet) => privateMode ? setLocal({...transient,owner:workspace.token,filters:value}) : updateExperience(current => {
     const downloadedOnly = current.downloadedOnly && value.downloaded === "include";
     const downloaded = downloadedOnly ? current.libraryFilters[filterKey]?.downloaded ?? "any" : value.downloaded;
     return { downloadedOnly, libraryFilters: { ...current.libraryFilters, [filterKey]: { ...value, downloaded } } };
   });
-  const sortScope = librarySortScope(backendKey, isGroup(activeCategoryId) ? "smart:" + grouping : activeCategoryId);
-  const savedSort = experience.perCategorySort ? experience.categorySorts[sortScope] : undefined;
+  const sortScope = experience.perCategorySort ? librarySortScope(shelfKey, isGroup(activeCategoryId) ? "smart:" + grouping : activeCategoryId) : shelfKey;
+  const savedSort = transient?.sort ?? experience.categorySorts[sortScope];
   const sortMode = validLibrarySort(savedSort?.mode) ? savedSort.mode : validLibrarySort(librarySortMode) ? librarySortMode : "title";
   const sortDescending = savedSort?.descending ?? librarySortDescending;
-  const changeSortMode = (mode: typeof librarySortMode) => experience.perCategorySort ? updateExperience((current) => ({ categorySorts: { ...current.categorySorts, [sortScope]: { mode, descending: sortDescending } } })) : setLibrarySortMode(mode);
-  const changeSortDirection = (descending: boolean) => experience.perCategorySort ? updateExperience((current) => ({ categorySorts: { ...current.categorySorts, [sortScope]: { mode: sortMode, descending } } })) : setLibrarySortDescending(descending);
+  const changeSort=(mode:typeof librarySortMode, descending:boolean)=>privateMode ?
+    setLocal({...transient,owner:workspace.token,sort:{mode,descending}}) :
+    updateExperience(current=>({categorySorts:{...current.categorySorts,[sortScope]:{mode,descending}}}));
+  const changeSortMode = (mode: typeof librarySortMode) => changeSort(mode,sortDescending);
+  const changeSortDirection = (descending: boolean) => changeSort(sortMode,descending);
   const clearDetails = () => changeMetadata({ creator: "", genre: "", source: "", tracking: "" });
   const focusFilters = () => document.querySelector<HTMLButtonElement>(".yomi-shelf-controls [aria-label=Filters]")?.focus({ preventScroll: true });
   function filterButton(field: string, label: string, remove: () => void) {
@@ -257,6 +278,14 @@ export default function LibraryPage() {
   const needsBookmarks = filterChoices.bookmarked !== "any" && !downloadedFallback;
   const bookmarksUnavailable = needsBookmarks && (isOfflineMode || !bookmarkedIds || bookmarks.isError);
   const groups = useMemo(() => groupLibrary(libData?.mangas.nodes ?? [], grouping), [libData, grouping]);
+  useEffect(()=>{
+    if(activeCategoryId==null || isOfflineMode || isLoading)return;
+    const missing=/^\d+$/.test(String(activeCategoryId)) && catData?.categories?.nodes &&
+      !isMetadataSnapshot(catData) && !categories.some(c=>String(c.id)===String(activeCategoryId));
+    if(missing || (isGroup(activeCategoryId) && libData && !groups.buckets.has(String(activeCategoryId)))){
+      setView({activeCategoryId:null});
+    }
+  },[activeCategoryId,catData,libData,isLoading,isOfflineMode,groups,categories]);
   const matchesSearch = useMemo(() => searchQuery.trim() ? librarySearch(searchQuery, categories) : undefined, [searchQuery, categories]);
 
   const allBooks = useMemo(() => {
@@ -368,9 +397,9 @@ export default function LibraryPage() {
     JSON.stringify([shelfKey, searchQuery, activeCategoryId, activeRule, filterChoices, metadata, sortMode, sortDescending, shuffleSeed]));
 
   // A range must never carry over to another profile with overlapping book IDs.
-  const [selectionOwner, setSelectionOwner] = useState(shelfKey);
-  if (selectionOwner !== shelfKey) {
-    setSelectionOwner(shelfKey);
+  const [selectionOwner, setSelectionOwner] = useState(workspace.token);
+  if (selectionOwner !== workspace.token) {
+    setSelectionOwner(workspace.token);
     setIsSelectMode(false);
     setBulkCategories(null);
     setDownloadLimit("0");
@@ -486,17 +515,16 @@ export default function LibraryPage() {
     if (failed) notify(`Progress changes could not be saved for ${failed} title${failed === 1 ? "" : "s"}. Check storage and the server connection, then retry.`, "error");
   };
 
-  // Remember each shelf within this mounted library. NavigationScroll handles
+  // Keep independent shelf positions across primary navigation. NavigationScroll handles
   // route changes. Never restore a different search, profile or layout.
-  const shelves = useRef(new Map<string,number>());
   const list = useRef<HTMLDivElement>(null);
   const pendingShelf = useRef(false);
   const shelfPosition = JSON.stringify([shelfKey, grouping, activeCategoryId, activeRule, searchQuery, metadata, filterChoices,
     sortMode, sortDescending, libraryViewMode, experience.incognito]);
   const selectShelf = (id: string | number | null) => {
     if (String(id ?? "") !== String(activeCategoryId ?? "")) {
-      const positions = shelves.current;
-      if (!experience.incognito) positions.set(shelfPosition,window.scrollY);
+      const positions = shelves;
+      if (!privateMode) positions.set(shelfPosition,window.scrollY);
       if (positions.size > 60) positions.delete(positions.keys().next().value!);
       pendingShelf.current = true;
     }
@@ -505,7 +533,7 @@ export default function LibraryPage() {
   useLayoutEffect(() => {
     if (!pendingShelf.current || isLoading || needsBookmarks && bookmarks.isPending) return;
     pendingShelf.current = false;
-    window.scrollTo({top:shelves.current.get(shelfPosition) ?? 0,behavior:"instant"});
+    window.scrollTo({top:shelves.get(shelfPosition) ?? 0,behavior:"instant"});
     if (list.current && !experience.incognito && !useSettingsStore.getState().reducedMotion &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       list.current.getAnimations().forEach(animation=>animation.cancel());
@@ -598,7 +626,7 @@ export default function LibraryPage() {
         onClearDetails={clearDetails}
         onPickBook={() => {
           const choice = displayMangas[Math.floor(Math.random() * displayMangas.length)];
-          if (choice) navigate("/manga/" + choice.id, { state: { bookList: location.pathname + location.search } });
+          if (choice) navigate("/manga/" + choice.id, { state: { bookList: location.pathname } });
         }}
         filterChoices={filterChoices}
         onFilterChoicesChange={changeFilters}
@@ -661,7 +689,7 @@ export default function LibraryPage() {
         </div>}
 
       {/* Main Grid Area */}
-      <div ref={list} className="flex-1 overflow-visible">
+      <SpiritVisit entry={activeCategoryId} shelf={activeCategoryId!==null && !searchQuery && !metadataActive && !activeFilterCount}><div ref={list} className="flex-1 overflow-visible">
         {isOfflineMode && (
           <div className="yomi-saved-library-notice">
             <span>{t(downloadedFallback ? "library_showing_device" : "library_saved_offline")}</span>
@@ -691,7 +719,7 @@ export default function LibraryPage() {
         ) : (
           libraryViewMode === "grid" ? <LibraryGrid mangas={displayMangas} reading={cardReading} offlineChapterIds={isOfflineMode ? cachedChapterIds : undefined} filtered={!!filtersApplied} onClearFilters={clearLibraryFilters} serverBaseUrl={serverBaseUrl} isSelectMode={isSelectMode} selectedMangaIds={selectedMangaIds} onToggleSelectManga={handleToggleSelectManga} /> : <LibraryList mangas={displayMangas} filtered={!!filtersApplied} onClearFilters={clearLibraryFilters} serverBaseUrl={serverBaseUrl} isSelectMode={isSelectMode} selectedMangaIds={selectedMangaIds} onToggleSelectManga={handleToggleSelectManga} />
         )}
-      </div>
+      </div></SpiritVisit>
 
       {/* Floating Batch Actions Bar */}
       {batch?.owner===shelfKey && <BatchStatus message={batch.queue?"wait_queuing":"wait_books"} done={batch.done} total={batch.total}/>}

@@ -48,6 +48,9 @@ const notificationHooks = 3 * 1024;
 const notificationWorker = 1536;
 // Shared page-turn, cancellable panel opening and status/skeleton styles.
 const waitJs = 2560;
+// Entry snapshots, profile isolation, scoped library preferences and history handoff.
+const browseEntry = 6 * 1024 + 512;
+const spiritEntry = 1024; // visit lifetime and deferred illustration loader
 const reportEntry = 1024; // edition lookup document, shared refresh helper and lazy imports
 const smartEntry = 512; // lazy editor import and stylesheet index
 const waitCss = 5 * 1024;
@@ -56,13 +59,13 @@ const limits = {
   // Preserve beta.5's measured application allowance, plus bounded legal text.
   // Keep the workspace chrome and offline fallback cover within a bounded allowance.
   // Includes reader preferences, durable queue ownership, and guarded cleanup.
-  totalBytes: reportEntry + smartEntry + waitJs + waitCss + releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
+  totalBytes: spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + waitCss + releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
   licenseNoticeBytes: 128 * 1024,
   identityBytes: 768 * 1024 + themedArtworkAllowance,
   // Allow the shared cover lookup, stable Local chapter IDs and runtime diagnostics.
   // Allow 1 KiB each for shared contextual navigation and progress storage.
   // Includes reader preferences, shortcuts and storage checks shared by offline routes.
-  javascriptBytes: reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
+  javascriptBytes: spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
@@ -76,7 +79,7 @@ const limits = {
   historyAndDownloadsBytes: 51 * 1024 + 512,
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
-  libraryRoutesBytes: 131 * 1024 + 512, // shared selection controls and scoped keyboard handling
+  libraryRoutesBytes: 134 * 1024, // shared selection controls and scoped keyboard handling
   bookDetailsCssBytes: 20 * 1024,
   bookOrganizationBytes: 9 * 1024,
   trackerPanelBytes: 16 * 1024,
@@ -116,7 +119,7 @@ const limits = {
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
-  largestJavaScriptBytes: 256 + 369 * 1024 + checkpointBytes + releaseShellBytes,
+  largestJavaScriptBytes: spiritEntry + browseEntry + 256 + 369 * 1024 + checkpointBytes + releaseShellBytes,
 };
 
 async function collect(directory) {
@@ -264,10 +267,16 @@ try {
   if (!desk.some(a=>a.file.endsWith(".js") && path.basename(a.file).startsWith("ReadingDesk-")) || !deskCss || deskJs>10*1024 || deskCss>3*1024)
     failures.push("Reading desk must stay lazy and fit 10 KiB JS and 3 KiB CSS.");
   console.log("Reading desk:",deskJs,"JS,",deskCss,"CSS");
-  const optionalBytes = deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const spirit=sizes.filter(({file})=>/^SpiritIllustration-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const spiritJs=spirit.find(a=>a.file.endsWith(".js"))?.bytes;
+  const spiritCss=spirit.find(a=>a.file.endsWith(".css"))?.bytes;
+  if(!spiritJs || !spiritCss || spiritJs>8*1024 || spiritCss>1536)
+    failures.push("Empty illustrations must stay lazy and fit 8 KiB JS and 1.5 KiB CSS.");
+  console.log("Empty illustrations:",spiritJs,"JS,",spiritCss,"CSS");
+  const optionalBytes = (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

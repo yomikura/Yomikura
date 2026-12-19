@@ -1,3 +1,4 @@
+import {EmptySpirit, SpiritVisit} from "../../components/spirit/EmptySpirit";
 import { InvertSelection } from "../../components/ui/InvertSelection";
 import { BatchStatus, Waiting } from "../../components/ui/Waiting";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
@@ -82,7 +83,6 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const current=()=>mounted.current && scope.current();
   const privacy=useSettingsStore(s=>s.experience.incognito || s.experience.privacyCurtain);
   const [openFilters,setOpenFilters]=useState(false);
-  const [unseenOnly,setUnseenOnly]=useState(false);
   const [seenNotice, setSeenNotice] = useState("");
   useEffect(() => {
     if (!seenNotice) return;
@@ -95,9 +95,9 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const seenKey=scope.owner && !privacy && scope.raw!=="unavailable" ? "yomi-updates-seen:"+scope.owner : "";
   const seenRaw=useLocalValue(seenKey);
   const seen=useMemo(()=>seenReleases(seenRaw),[seenRaw]);
-  const [{ mode, reading, download, marked, search, expanded }, setView] = useBookListView<{
-    expanded: number[]; marked: boolean; search: string; mode: UpdateDateMode; reading: ReadingFilter; download: DownloadFilter;
-  }>({ expanded: [], marked: false, search: "", mode: "discovered", reading: "all", download: "all" },JSON.stringify([scope.owner,scope.profile,scope.auth,backend.key]));
+  const [{ mode, reading, download, marked, search, expanded, unseenOnly }, setView] = useBookListView<{
+    expanded: number[]; unseenOnly:boolean; marked: boolean; search: string; mode: UpdateDateMode; reading: ReadingFilter; download: DownloadFilter;
+  }>({ expanded: [], unseenOnly:false, marked: false, search: "", mode: "discovered", reading: "all", download: "all" },JSON.stringify([scope.owner,scope.profile,scope.auth,backend.key]));
   const [selecting, setSelecting] = useState(false);
   const [batch, report] = useState<{done:number;total:number}>();
   const busy=!!batch;
@@ -404,7 +404,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     <RefreshCw aria-hidden="true" className={feed.isFetching ? "animate-spin" : ""} />
   </button>;
   const unseen = <input type="checkbox" role="switch" disabled={busy}
-    checked={unseenOnly} onChange={event => setUnseenOnly(event.target.checked)} />;
+    checked={unseenOnly} onChange={event => setView({unseenOnly:event.target.checked})} />;
   const selectionButton = (visible.length > 0 || selecting) && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy}
         onClick={() => { selection.clear(); setSelecting(!selecting); }}><SquareCheck aria-hidden="true" />{t(selecting ? "done_selecting" : "select_chapters")}</button>;
   const filterSelect = (label: string, value: string, change: (value: string) => void, choices: Record<string, string>) =>
@@ -523,12 +523,13 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       <p>{getErrorMessage(feed.error)}</p>
       <button type="button" className="yomi-button yomi-button-secondary mt-3" onClick={() => void (feed.isFetchNextPageError ? feed.fetchNextPage() : feed.refetch())}>{t("retry_updates")}</button>
     </div>}
-    {!feed.isLoading && !feed.isError && !visible.length && <div className="yomi-surface p-6">
+    <SpiritVisit entry={mode}>{!feed.isLoading && !feed.isError && !visible.length && <div className="yomi-surface p-6 text-center">
+      {!feed.hasNextPage && <EmptySpirit scene={filtered?"search":"quiet"}/>}
       <h2 className="text-lg text-slate-200">{t("no_loaded_chapters")}</h2>
       <p className="mt-2 text-sm text-slate-400">{!filtered
         ? t("no_updates_hint")
         : t("update_filter_hint")}</p>
-    </div>}
+    </div>}</SpiritVisit>
     <div className="yomi-updates-feed">{updateGroups.map((name) => {
       const entries = groups.get(name);
       if (!entries?.length) return null;

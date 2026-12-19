@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  remember_shelf: "Mémoriser la dernière collection",
+  remember_shelf_hint: "Rouvrir cette collection au redémarrage sur cet appareil. Les recherches et le défilement restent dans cette fenêtre.",
   keys_exit: "Afficher les commandes ou quitter",
   keys_fit: "Changer l’ajustement",
   keys_spread: "Changer la disposition des pages",

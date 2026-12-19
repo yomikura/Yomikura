@@ -1,10 +1,12 @@
+import {SpiritVisit} from "../../components/spirit/EmptySpirit";
+import {BookLink,useBookListView} from "../../app/BookNavigation";
 import { Waiting } from "../../components/ui/Waiting";
 import {signal as alertSignal} from "../../notifications/signal";
 import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { setDevicePin } from "../../api/suwayomi/offlineCache";
 import { LibraryCover } from "../../components/library/LibraryCover";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpDown, ChevronDown, GripVertical, Download, Play, Pause, Ellipsis, RefreshCw, BookOpen, HardDrive, Server, X } from "lucide-react";
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
@@ -64,9 +66,13 @@ export default function DownloadsPage() {
   const downloaderState = data?.downloadStatus?.state || "STOPPED";
   const queue = data?.downloadStatus.queue ?? [];
   const desktop = isTauri();
-  const {hash,key:routeKey} = useLocation();
-  const [tab, select] = useState(() => hash === "#server" ? 1 : 0);
-  useEffect(() => { select(hash === "#server" ? 1 : 0); }, [hash,routeKey]);
+  const {hash,key:routeKey,state} = useLocation();
+  const navigation=useNavigationType();
+  const [{tab},setTab]=useBookListView({tab:hash==="#server"?1:0});
+  const select=(tab:number)=>setTab({tab});
+  useEffect(()=>{
+    if(navigation!=="POP" && !state?.resumeEntry)select(hash==="#server"?1:0);
+  },[hash,routeKey,navigation]);
   const [managing, manage] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [menu, setMenu] = useState<{ profile:string; item?: Item; snapshot: Queue; backend: ProgressBackend }>();
@@ -210,7 +216,7 @@ export default function DownloadsPage() {
     }
   });
 
-  const saved = <><SavedDownloads activeOnly={tab===1} chapters={cachedChapters} activeDownloads={activeDownloads}
+  const saved = <SpiritVisit entry={tab}><SavedDownloads activeOnly={tab===1} chapters={cachedChapters} activeDownloads={activeDownloads}
     repairAvailable={mockMode || connectionStatus === "connected" && !!target.libraryId && (isTauri() || canSaveBrowserChapters())}
     onPin={async chapter=>{
       try {
@@ -239,7 +245,7 @@ export default function DownloadsPage() {
       } catch (error) { notify(error instanceof Error ? error.message : "Saved chapter could not be removed.", "error"); }
     }
   }} />
-    {recoveryError && <div role="alert" className="rounded-lg border border-amber-200/20 p-3 text-sm text-slate-300">{recoveryError}<button type="button" className="ml-3 text-yomi-jade underline" onClick={() => void restoreDownloadJobs()}>Retry saved jobs</button></div>}</>;
+    {recoveryError && <div role="alert" className="rounded-lg border border-amber-200/20 p-3 text-sm text-slate-300">{recoveryError}<button type="button" className="ml-3 text-yomi-jade underline" onClick={() => void restoreDownloadJobs()}>Retry saved jobs</button></div>}</SpiritVisit>;
 
   const unavailable = isUnconnected || isError || !serverBaseUrl;
   const status=unavailable?"Server queue unavailable":isLoading?t("loading_server_queue"):!queue.length?"Server queue is clear":downloaderState==="STARTED"?"Downloader is working":"Downloader is paused";
@@ -281,7 +287,7 @@ export default function DownloadsPage() {
                 {waiting?<button className="dq-grab" disabled={locked} aria-label={"Reorder "+item.chapter.name} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:
                   <TransferGlyph phase={item.state==="ERROR"?"failed":downloaderState==="STOPPED"?"paused":"active"} fraction={item.progress}/>}
                 <LibraryCover cache={false} loading="lazy" src={url} alt="" className="dq-cover"/>
-                <div><Link to={"/manga/"+item.manga.id}>{item.manga.title}</Link>
+                <div><BookLink bookId={item.manga.id}>{item.manga.title}</BookLink>
                 <small><span>{item.chapter.name}</span>{item.state==="DOWNLOADING"?pct+"%":item.state.toLowerCase()}{item.tries>0?" · tries "+item.tries:""}</small>
                 {!waiting&&<progress aria-label={item.chapter.name} max={100} value={pct}/>}</div>
                 <button disabled={locked} aria-label={"Actions for "+item.chapter.name} onClick={()=>open(item)}><Ellipsis/></button>

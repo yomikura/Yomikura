@@ -1,6 +1,8 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  remember_shelf: "마지막으로 선택한 컬렉션 기억",
+  remember_shelf_hint: "이 기기에서 다시 시작할 때 컬렉션을 엽니다. 검색 및 스크롤 위치는 이 창에서만 유지됩니다.",
   keys_exit: "컨트롤 표시 또는 나가기",
   keys_fit: "페이지 맞춤 전환",
   keys_spread: "펼침 방식 전환",

@@ -1,4 +1,6 @@
 export default {
+  remember_shelf: "Remember last selected collection",
+  remember_shelf_hint: "Reopen this collection after restarting on this device. Searches and scroll positions stay in this window.",
   keys_exit: "Show controls or exit",
   keys_fit: "Cycle fit mode",
   keys_spread: "Cycle page spread",
