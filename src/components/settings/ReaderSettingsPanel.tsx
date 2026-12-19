@@ -32,7 +32,7 @@ export function ReaderSettingsPanel() {
   const [addingPreset, setAddingPreset] = useState(false);
   const [recordingAction, setRecordingAction] = useState<ReaderKeyAction | null>(null);
   const [shortcutMessage, setShortcutMessage] = useState("");
-  const toggle = isTauri() ? "flex items-center gap-3 text-sm text-slate-300" : "yomi-preference-toggle room-toggle";
+  const toggle = "yomi-preference-toggle room-toggle";
   const activeKeys = effectiveReaderKeys(store.customKeybinds);
   const saveKeys = (action: ReaderKeyAction, keys: string[]) => store.setCustomKeybinds({ ...store.customKeybinds, [action]: keys });
 

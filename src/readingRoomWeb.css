@@ -40,21 +40,26 @@
 
 /* The text and its backing change together. Keep the original art visible
    beyond the copy, including when a cover is very dark or still loading. */
-.web-room.light-theme {
+.web-room.light-theme, .light-theme :is(.yomi-history,.dq) {
   --room-day: linear-gradient(90deg, var(--ink-900), rgba(var(--surface-rgb),.94) 33%, rgba(var(--surface-rgb),.88) max(48%,360px), transparent 96%);
 }
-.web-room.light-theme :is(.bookstreet,.journal-art,.dq-scene,.folio-banner,.yomi-continue-card) {
+.light-theme :is(.yomi-history .journal-art,.dq-scene),
+.web-room.light-theme :is(.bookstreet,.journal-art,.folio-banner,.yomi-continue-card) {
   color: var(--text-strong);
   text-shadow: none;
 }
 .web-room.light-theme :is(.journal-art,.dq-scene,.bookstreet) { box-shadow: inset 0 0 0 1px var(--line); }
-.web-room :is(.journal-art,.dq-scene,.bookstreet) em,
-.web-room :is(.journal-art,.dq-scene) > span,
+.web-room :is(.bookstreet,.journal-art) em,
+.web-room .journal-art > span,
+:root :is(.yomi-history .journal-art,.dq-scene) em,
+:root :is(.yomi-history .journal-art,.dq-scene) > span,
 .web-room :is(.yomi-continue-copy h2,.folio-credit,.folio-title-toggle),
 .web-room.light-theme :is(.folio-credit,.folio-title-toggle,.prefs-scene .prefs-caption,.discover-scope > svg,.discover-scope .yomi-select-chevron) {
   color: var(--room-accent);
 }
+.light-theme .yomi-history .journal-art p,
 .web-room.light-theme :is(.journal-art p,.bookstreet h2,.yomi-continue-copy,.yomi-continue-actions a) { text-shadow:none; }
+.light-theme .yomi-history .journal-art::before,
 .web-room.light-theme .journal-art::before { background:var(--room-day); }
 .web-room.light-theme .bookstreet > div:first-of-type,
 .web-room.light-theme .discover-scope .yomi-select-trigger,
@@ -186,14 +191,14 @@
 .web-room .yomi-chapter-controls .yomi-text-link { max-width:100%; overflow-wrap:anywhere; }
 .web-room .yomi-manga-detail .folio-tabs button { min-height: 38px; }
 .web-room .yomi-manga-detail .folio-tabs button[aria-expanded] { min-width: 35px; justify-content:center; }
-.web-room .journal-art {
+.yomi-history .journal-art, .web-room .journal-art {
   min-height: 118px;
   height: auto;
   padding: 19px clamp(18px,2.4vw,34px);
 }
-.web-room .journal-art strong { font-size: clamp(29px, 2.6vw, 40px); margin: 5px 0; }
+.yomi-history .journal-art strong, .web-room .journal-art strong { font-size: clamp(29px, 2.6vw, 40px); margin: 5px 0; }
 .web-room .journal-art p { font-size:13px; }
-.web-room .yomi-history .yomi-page-header .yomi-icon-button { margin-inline-start:auto; }
+:root .yomi-history .yomi-page-header .yomi-icon-button { margin-inline-start:auto; }
 .web-room .journal-tools { margin:16px 0 10px; gap:8px; border-bottom:1px solid var(--line); }
 /* These filters combine. Draw an underline for each active choice. */
 .feed-tabs { display:flex; flex-wrap:wrap; column-gap:18px; margin-inline-end:auto; }
@@ -236,9 +241,9 @@
 .room-coverage p { color:var(--text-muted); line-height:1.55; margin-top:6px; font-size:13px; }
 .web-room .yomi-settings-content { scroll-padding-block:24px; }
 .web-room .yomi-settings-content :is(aside[aria-label="Library update activity"],.yomi-offline-notice) { margin:0 0 18px; }
-.web-room .yomi-settings-content section { min-width:0; box-shadow:none; }
+:root .yomi-settings-content section { min-width:0; box-shadow:none; }
 .web-room .yomi-settings-content h2[tabindex="-1"]:focus-visible { outline:2px solid var(--room-accent); outline-offset:4px; }
-.web-room .yomi-settings .yomi-preference-toggle { cursor:pointer; min-height:46px; }
+:root .yomi-settings .yomi-preference-toggle { cursor:pointer; min-height:46px; }
 .web-room .yomi-settings .yomi-preference-grid { gap: 16px; }
 @media(max-width:760px) {
   .web-room .journal-art { min-height:96px; padding:13px 17px; }
@@ -386,20 +391,20 @@
   box-shadow:0 24px 90px #0005;
 }
 /* The content and its heading follow the dialog width, including short windows. */
-.web-room .yomi-settings { --prefs-gutter:34px; }
-.web-room .yomi-settings-content, .web-room .prefs-head { padding-inline:var(--prefs-gutter); }
-.web-room :is(.prefs-head,.prefs-side header) { min-height:74px; }
-.web-room .prefs-head h2 { font-size:29px; min-width:0; }
+:root .yomi-settings { --prefs-gutter:34px; }
+:root .yomi-settings-content, :root .prefs-head { padding-inline:var(--prefs-gutter); }
+:root :is(.prefs-head,.prefs-side header) { min-height:74px; }
+:root .prefs-head h2 { font-size:29px; min-width:0; }
 @container (max-width:920px) {
-  .web-room .yomi-settings { --prefs-gutter:20px; }
+  :root .yomi-settings { --prefs-gutter:20px; }
 }
 @container (max-width:740px) {
-  .web-room .yomi-settings { --prefs-gutter:16px; }
-  .web-room .prefs-mobile { display:inline-grid!important; }
-  .web-room :is(.prefs-head,.prefs-side header) { min-height:62px; gap:10px; }
-  .web-room .prefs-head h2 { font-size:clamp(20px,5cqi,24px); margin-inline-start:6px; }
-  .web-room .prefs-head button { flex:none; }
-  .web-room .prefs-side header { padding-inline:var(--prefs-gutter); }
+  :root .yomi-settings { --prefs-gutter:16px; }
+  :root .prefs-mobile { display:inline-grid!important; }
+  :root :is(.prefs-head,.prefs-side header) { min-height:62px; gap:10px; }
+  :root .prefs-head h2 { font-size:clamp(20px,5cqi,24px); margin-inline-start:6px; }
+  :root .prefs-head button { flex:none; }
+  :root .prefs-side header { padding-inline:var(--prefs-gutter); }
 }
 .room-profile { margin:0 15px 10px; }
 .web-room .prefs-scene { min-height:144px; }
@@ -411,7 +416,7 @@
 .web-room .yomi-settings-tabs button { min-height:40px; }
 @media(max-height:840px) {
   @container (min-width:741px) {
-    .web-room :is(.prefs-head,.prefs-side header) { min-height:64px; }
+    :root :is(.prefs-head,.prefs-side header) { min-height:64px; }
     .web-room .yomi-settings-tabs button { min-height:36px; }
     .web-room .yomi-settings-tabs .prefs-caption { margin-block:8px 4px; }
   }
@@ -473,12 +478,12 @@
   .web-room .room-extension-tabs button { flex:1; white-space:normal; line-height:1.25; padding-inline:4px; }
 }
 
-.web-room .yomi-settings-content .room-toggle {
+:root .yomi-settings-content .room-toggle {
   margin:0; gap:18px; font-size:14px; line-height:1.45;
 }
-.web-room .room-toggle input { order:1; }
-.web-room .room-toggle:first-child { border-top:0; }
-.web-room .yomi-settings-content .room-toggle:last-child { padding-bottom:0; }
+:root .room-toggle input { order:1; }
+:root .room-toggle:first-child { border-top:0; }
+:root .yomi-settings-content .room-toggle:last-child { padding-bottom:0; }
 
 /* Applied filters belong to the results, outside the sticky controls. */
 .room-filter-list {
@@ -511,19 +516,19 @@
 .web-room .yomi-chapter-context-menu[aria-busy=true] button:disabled { cursor:wait; opacity:.55; }
 .web-room :is(.yomi-settings-content,.yomi-book-dialog-body) summary { cursor:pointer; }
 @media (forced-colors:none) {
-  .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox] {
+  :root .yomi-settings-content .yomi-preference-toggle > input[type=checkbox] {
     appearance:none; display:grid; place-items:center start; width:38px; height:24px; padding:3px; margin:0;
     background:var(--ink-800); border:1px solid var(--line-strong); border-radius:20px; cursor:pointer;
   }
-  .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
+  :root .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
     content:""; opacity:1; clip-path:none; width:16px; height:16px; background:var(--text-muted); border-radius:50%;
   }
-  .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:checked { background:var(--action-bg); border-color:var(--room-accent); }
-  .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:checked::before { translate:14px; background:var(--action-text); }
-  .web-room .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:disabled { cursor:not-allowed; opacity:.58; }
+  :root .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:checked { background:var(--action-bg); border-color:var(--room-accent); }
+  :root .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:checked::before { translate:14px; background:var(--action-text); }
+  :root .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:disabled { cursor:not-allowed; opacity:.58; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .web-room:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
+  :root:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
     transition:translate var(--room-feedback) var(--room-ease),background-color var(--room-feedback);
   }
   .web-room:not(.reduce-motion) :is(.yomi-preference-toggle>input,.room-filter-list button,.quick-open [role=option],.yomi-context-menu button,.yomi-toolbar-segment button,.yomi-calendar-day,.yomi-text-link,.yomi-palette-card,.yomi-utility-button,.yomi-catalog-item) {

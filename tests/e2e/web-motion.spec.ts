@@ -257,3 +257,70 @@ test("preference switch thumbs stay inside the track before and after a keyboard
   }
   await expect(toggle).toBeChecked({ checked: initial });
 });
+
+// Render the Desktop-only branches with a stubbed IPC boundary. The actual
+// Windows host has a separate qualification pass.
+for (const [width,height,themeMode] of [[1440,900,"dark"],[1024,768,"light"]] as const) {
+  test("Desktop reader settings and History align at "+width+"px with simulated IPC",async({page},info)=>{
+    await page.setViewportSize({width,height});
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await page.route("**/api/graphql",r=>r.abort());
+    await page.addInitScript(mode=>{
+      localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+        mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",
+        connectionStatus:"connected",themeMode:mode,colorPalette:mode==="light"?"forest":"ember"
+      }}));
+      let token=0;
+      Object.assign(window,{
+        __TAURI_INTERNALS__:{
+          metadata:{currentWindow:{label:"main"},currentWebview:{label:"main"}},
+          transformCallback:()=>++token,unregisterCallback(){},
+          async invoke(cmd:string){
+            if(cmd==="get_desktop_preferences")return {preferences:{protectContent:false,requireUnlock:false,closeToTray:false},locked:false};
+            if(cmd==="plugin:event|listen")return ++token;
+            if(cmd==="notification_permission")return "default";
+            return null;
+          }
+        },
+        __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
+      });
+    },themeMode);
+    await page.goto("/settings/reader");
+    await expect(page.locator(".prefs-platform")).toContainText("Desktop");
+    const first=page.locator("#reader-infinite-reading");
+    const second=page.locator("#reader-auto-delete");
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    await page.evaluate(()=>document.fonts.ready);
+    const inset=await page.evaluate(()=>{
+      const title=document.querySelector(".prefs-head h2")!.getBoundingClientRect();
+      const panel=document.querySelector('[aria-labelledby="reader-preferences-title"]')!.getBoundingClientRect();
+      return Math.abs(title.left-panel.left);
+    });
+    expect(inset).toBeLessThanOrEqual(1);
+    for(const field of [first,second]){
+      await expect(field).toHaveCSS("width","38px");
+      await expect(field).toHaveCSS("height","24px");
+      const initial=await field.isChecked();
+      await field.press("Space");
+      await expect(field).toBeChecked({checked:!initial});
+      await expect(field).toBeFocused();
+      await field.press("Space");
+      await expect(field).toBeChecked({checked:initial});
+    }
+    await page.screenshot({path:info.outputPath("desktop-reader.png")});
+    await page.getByRole("combobox",{name:"Jump to reader preferences"}).click();
+    await page.getByRole("option",{name:"Shortcuts",exact:true}).click();
+    await expect(page.locator("#reader-shortcuts-title")).toBeFocused();
+    await page.emulateMedia({forcedColors:"active"});
+    await expect(second).not.toHaveCSS("appearance","none");
+    await page.emulateMedia({forcedColors:"none"});
+    await page.goto("/history");
+    const header=page.locator(".yomi-history .yomi-page-header");
+    await expect(header).toBeVisible();
+    const refresh=await header.locator(".yomi-icon-button").boundingBox();
+    const link=await header.getByRole("link").boundingBox();
+    expect(link!.x-refresh!.x-refresh!.width).toBeLessThan(40);
+    await page.screenshot({path:info.outputPath("desktop-history.png")});
+  });
+}
