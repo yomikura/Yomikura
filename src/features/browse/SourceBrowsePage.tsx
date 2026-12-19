@@ -1,3 +1,4 @@
+import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceScope, sourceVisible } from "./sourcePolicy";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
@@ -28,12 +29,13 @@ const CatalogReview = lazy(() => import("./CatalogReview"));
 
 export default function SourceBrowsePage() {
   const backend = useProgressBackend();
+  const auth=useDesktopAuthRevision();
   const profile = useSettingsStore(state => state.activeProfileId);
   if (!backend) return <SettingsLink to="/settings/connection">Open connection settings</SettingsLink>;
-  return <SourceCatalog key={sourceScope(backend, profile)} backend={backend} />;
+  return <SourceCatalog key={sourceScope(backend, profile)+":"+auth} backend={backend} auth={auth} />;
 }
 
-function SourceCatalog({ backend }: { backend: ProgressBackend }) {
+function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:number }) {
   const { t } = useTranslation();
   const { sourceId = "" } = useParams<{ sourceId: string }>();
   const [params, setParams] = useSearchParams(); const navigate = useNavigate();
@@ -58,7 +60,7 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
   useQuickDraft(setInput);
   useEffect(() => { setEditor(undefined); }, [sourceId, rawFilters]);
   const sources = useQuery({ queryKey: ["sources", backend.key, backend.libraryId], queryFn: ({ signal }) => fetchAllSources(sdk, signal), enabled: !!sourceId });
-  const metadataKey = ["source-filters", backend.key, sourceId, backend.libraryId];
+  const metadataKey = ["source-filters", backend.key, sourceId, backend.libraryId,activeProfileId,auth];
   const metadata = useQuery({ queryKey: metadataKey, queryFn: async () => {
     const data = await sdk.GetSourceFilters({ id: sourceId });
     if (String(data.source.id) !== sourceId) throw new CatalogFilterError("The filter definitions belong to another source. Reload this source before applying filters.");
@@ -86,7 +88,7 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
   }, [hasEnvelope, rawFilters, model, metadata.isError]);
   const activeCount = model && restored.values ? activeCatalogFilterCount(model, restored.values) : 0;
   const type = query.trim() || hasEnvelope ? FetchSourceMangaType.Search : listing === "latest" && source?.supportsLatest ? FetchSourceMangaType.Latest : FetchSourceMangaType.Popular;
-  const scope = JSON.stringify([backend.key, backend.libraryId, sourceId, query, rawFilters, type]);
+  const scope = JSON.stringify([backend.key, backend.libraryId, sourceId, query, rawFilters, type, activeProfileId, auth]);
   const requestedPage = Number(params.get("page"));
   const page = Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= 2147483647 ? requestedPage : 1;
   const ready = connected && !!sourceId && (listing !== "latest" || sources.isSuccess) && (!hasEnvelope || !!model && !!restored.values && !restored.error);
@@ -132,10 +134,10 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
   const onlyLibraryMatches = experience.hideLibraryEntries && !!payload?.mangas.length && !mangas.length;
   const problem = catalog.isError ? classifySourceProblem(catalog.error) : null;
   const savedFromResults = catalogMembership(client, catalogKey);
-  const eligible = [...new Map(mangas.filter(m => m.inLibrary === false).map(m => [m.id, { id: m.id, title: m.title, sourceId }])).values()];
+  const eligible = [...new Map(mangas.filter(m => m.inLibrary === false && m.url?.trim()).map(m => [m.id, { id: m.id, title: m.title, sourceId, url:m.url }])).values()];
   const view = JSON.stringify([scope, page, experience.hideLibraryEntries]);
 
-  const [review, setReview] = useState<{ view: string; defaults: boolean; books: typeof eligible; done?: boolean }>();
+  const [review, setReview] = useState<{ view: string; defaults: boolean; books: typeof eligible; done?: boolean; stale?:boolean }>();
   const valid = review?.view === view && (review.done || (review.defaults && connected) ||
     (!review.defaults && ready && !catalog.isError && !filterError && JSON.stringify(review.books) === JSON.stringify(eligible)));
   useEffect(() => {
@@ -200,8 +202,18 @@ function SourceCatalog({ backend }: { backend: ProgressBackend }) {
     </div>
     {review && valid && <Suspense fallback={<p role="status">Opening collections…</p>}>
       <CatalogReview catalogKey={catalogKey} backend={backend} sourceId={sourceId} sourceName={sourceName} books={review.books}
-        defaults={review.defaults} close={() => setReview(undefined)}
-        saved={ids => { setReview({...review, done:true}); ids.forEach(id => savedFromResults(id)); }} />
+        defaults={review.defaults} close={() => {
+          setReview(undefined);
+          if(review.stale) void catalog.refetch();
+        }}
+        saved={(ids,stale) => {
+          setReview({...review, done:true,stale});
+          ids.forEach(id => savedFromResults(id));
+          if(stale){
+            void client.invalidateQueries({queryKey:["source-browse"],refetchType:"none"});
+            void client.invalidateQueries({queryKey:["global-search-batch"],refetchType:"none"});
+          }
+        }} />
     </Suspense>}
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       {!connected ? connectionStatus === "error"

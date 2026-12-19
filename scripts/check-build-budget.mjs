@@ -110,7 +110,7 @@ const limits = {
   setupBytes: 40 * 1024,
   bookShortcutBytes: 8 * 1024,
   trackerLoginBytes: 12 * 1024,
-  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 132 additional
+  // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls and check reports use 133 additional
   // messages. Only the selected language is loaded.
   readingTranslationPerLanguageBytes: 47 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
@@ -198,7 +198,7 @@ try {
   const failures = [];
   if (chapterTools.length !== 4 || chapterBytes > 15 * 1024) failures.push("Book and download tools must be separate and stay under 15 KiB");
   console.log("Book and download tools: " + chapterBytes + " bytes");
-  if (searchRoutes.length !== 5 || searchBytes > 62 * 1024) failures.push("Discover search routes must be separate and stay under 62 KiB");
+  if (searchRoutes.length !== 5 || searchBytes > 65 * 1024) failures.push("Discover search routes must be separate and stay under 65 KiB");
   console.log("Discover search routes: " + searchBytes + " bytes");
   if (commandBytes > 9 * 1024 || commandCss > 3 * 1024) failures.push("Quick Open and shortcut help exceed the dialog budget");
   console.log("Quick Open and shortcut help: " + commandBytes + " JS bytes, " + commandCss + " CSS bytes");

@@ -1,8 +1,8 @@
-import { Waiting } from "../../components/ui/Waiting";
+import { Opening, Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
 import { useQuickDraft } from "../../app/quickDraft";
 import { SettingsLink } from "../../components/SettingsLink";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, Globe, Search } from "lucide-react";
@@ -18,10 +18,15 @@ import { useBookListView } from "../../app/BookNavigation";
 import { useSharedSearchDraft } from "../../app/sharedSearchDraft";
 import { MangaCard, SearchSourcePreferences, updateSearchMembership } from "./SearchResultActions";
 
+import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
+import type { Candidate } from "./CatalogReview";
+
+const CatalogReview=lazy(()=>import("./CatalogReview"));
 const SOURCE_SEARCH_TIMEOUT_MS = 20_000;
 const SEARCH_CACHE_MS = 5 * 60 * 1000;
 
 type MangaSearchResult = {
+  url: string;
   id: string | number;
   title: string;
   thumbnailUrl?: string | null;
@@ -142,7 +147,8 @@ export default function GlobalSearchPage() {
   const canSearch = mockMode || connectionStatus === "connected";
   const backend = useProgressBackend();
   const queryClient = useQueryClient();
-  const owner = JSON.stringify([activeProfileId, backend?.key]);
+  const auth=useDesktopAuthRevision();
+  const owner = JSON.stringify([activeProfileId, backend?.key, auth]);
   const [{ selectedSourceIds, selectedLanguage, hideNsfw, searchOwner, marker }, setView] = useBookListView({
     selectedSourceIds: searchParams.getAll("source"), selectedLanguage: "all", hideNsfw: true, searchOwner: owner, marker: backend?.libraryId,
   });
@@ -196,7 +202,7 @@ export default function GlobalSearchPage() {
 
   const searchKey = JSON.stringify([owner, backend?.libraryId, activeQuery, scopedSources.map((source) => source.id)]);
   const [retry, setRetry] = useState(0);
-  const [search, setSearch] = useState<{ key: string; outcomes: SourceSearchOutcome[] }>();
+  const [search, setSearch] = useState<{ key: string; outcomes: SourceSearchOutcome[]; stale?:boolean }>();
   useEffect(() => {
     if (!sdk || !canSearch || !activeQuery || !scopedSources.length) return;
     const cacheKey = ["global-search-batch", searchKey];
@@ -210,14 +216,14 @@ export default function GlobalSearchPage() {
     void searchSourcesWithLimit({
       query: activeQuery, concurrency: experience.searchConcurrency, sdk, sources: scopedSources, signal: controller.signal,
       onResult: (outcome) => {
-        setSearch((current) => !controller.signal.aborted && current?.key === searchKey ? { key: searchKey, outcomes: [...current.outcomes, outcome] } : current);
+        setSearch((current) => !controller.signal.aborted && current?.key === searchKey ? { ...current, outcomes: [...current.outcomes, outcome] } : current);
       },
     });
     return () => controller.abort();
   }, [activeQuery, canSearch, queryClient, scopedSources, sdk, searchKey, retry, experience.searchConcurrency]);
 
   useEffect(() => {
-    if (search?.key === searchKey && search.outcomes.length && search.outcomes.length === scopedSources.length) {
+    if (search?.key === searchKey && !search.stale && search.outcomes.length && search.outcomes.length === scopedSources.length) {
       const cacheKey = ["global-search-batch", searchKey];
       if (queryClient.getQueryData(cacheKey) !== search.outcomes) queryClient.setQueryData(cacheKey, search.outcomes);
     }
@@ -265,6 +271,28 @@ export default function GlobalSearchPage() {
       || a.source.id.localeCompare(b.source.id));
   }, [outcomes, activeQuery, experience.hideLibraryEntries]);
 
+  // Freeze the returned editions on opening. Slow providers must not change
+  // the contents, order or duplicate approvals of an in-progress review.
+  const [review,setReview]=useState<{key:string; books:Candidate[]; stale?:boolean}>();
+  const scope=JSON.stringify([searchKey,experience.hideLibraryEntries,retry]);
+  const allowBatch=!!(backend?.libraryId && !backend.isDemo && canSearch && activeQuery);
+  const batch=useMemo(()=>{
+    const byId=new Map<number,Candidate|null>();
+    for(const {source,mangas} of processedOutcomes)for(const manga of mangas){
+      const id=Number(manga.id);
+      if(!Number.isSafeInteger(id)||id<=0)continue;
+      const known=byId.get(id);
+      if(manga.inLibrary!==false || !manga.title?.trim() || !manga.url?.trim() || known===null ||
+        known && (known.sourceId!==source.id || known.title!==manga.title || known.url!==manga.url)){
+        byId.set(id,null);
+      }else if(!known)byId.set(id,{id,title:manga.title,url:manga.url,sourceId:source.id,
+        source:{name:source.name+" · "+source.lang.toUpperCase()}});
+    }
+    return [...byId.values()].filter((entry):entry is Candidate=>!!entry);
+  },[processedOutcomes]);
+  useEffect(()=>{
+    if(review && (review.key!==scope || !allowBatch))setReview(undefined);
+  },[review,scope,allowBatch]);
   const resultOutcomes = processedOutcomes.filter((outcome) => outcome.mangas.length > 0);
   const failedOutcomes = processedOutcomes.filter((outcome) => outcome.error);
   const emptyOutcomes = processedOutcomes.filter((outcome) => !outcome.error && outcome.mangas.length === 0);
@@ -459,10 +487,28 @@ export default function GlobalSearchPage() {
             {reportSearch && <Globe aria-hidden="true" className="h-4 w-4 text-yomi-jade" />}
             <span role="status" aria-atomic="true">{searchStatus}</span>
           </div>
+          {allowBatch && batch.length>0 && <button type="button" aria-haspopup="dialog"
+            className="yomi-button yomi-button-secondary" onClick={()=>setReview({key:scope,books:batch})}>{t("global_pick")}</button>}
           {reportSearch && outcomes.length > 0 && <span className="text-slate-400">
             {t("search_result_summary", { found: resultOutcomes.length, failed: failedOutcomes.length, empty: emptyOutcomes.length })}
           </span>}
         </div>
+        {allowBatch && backend && review?.key===scope && <Suspense fallback={<Opening close={()=>setReview(undefined)}/>}>
+          <CatalogReview backend={backend} books={review.books} sourceId={null} sourceName={t("global_search")+" · "+activeQuery}
+            defaults={false} catalogKey={["global-search-batch",searchKey]} close={()=>{
+              setReview(undefined);
+              if(review.stale)setRetry(n=>n+1);
+            }}
+            saved={(ids,stale)=>{
+              if(stale)setReview({...review,stale:true});
+              const added=new Set(ids);
+              void queryClient.invalidateQueries({queryKey:["global-search-batch"]});
+              void queryClient.invalidateQueries({queryKey:["source-browse"]});
+              setSearch(prev=>prev?.key===searchKey ? {...prev,stale,outcomes:prev.outcomes.map(row=>({...row,
+                mangas:row.mangas.map(book=>added.has(Number(book.id))?{...book,inLibrary:true}:book),
+              }))}:prev);
+            }}/>
+        </Suspense>}
         {!activeQuery && (
           <div className="yomi-route-empty"><div><Search aria-hidden="true" /><h2>{t("search_sources_ready")}</h2><p lang="en">Choose your sources, then search by title.</p></div></div>
         )}

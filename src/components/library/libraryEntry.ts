@@ -28,7 +28,7 @@ export function possibleLibraryDuplicates<T extends { id: number; title: string 
 export const duplicateFingerprint = (entries: Pick<LibraryEntry, "id" | "title" | "sourceId">[]) => JSON.stringify(entries.map((entry) => [entry.id, entry.title, String(entry.sourceId)]).sort((a, b) => Number(a[0]) - Number(b[0])));
 
 /** Do not toggle blindly: a retry after a lost response must never remove a book. */
-export async function addLibraryEntry(backend: ProgressBackend, manga: { id: number; title: string }, categoryIds: number[],
+export async function addLibraryEntry(backend: ProgressBackend, manga: { id: number; title: string; url?: string }, categoryIds: number[],
   review?: { profile: string; sourceId: string; signal: AbortSignal; newOnly?: boolean }) {
   const check = () => {
     review?.signal.throwIfAborted();
@@ -40,7 +40,7 @@ export async function addLibraryEntry(backend: ProgressBackend, manga: { id: num
   const current = (await sdk.GetMigrationManga({ id: manga.id })).manga;
   check();
   if (review && (String(current.sourceId) !== review.sourceId || review.newOnly && current.inLibrary !== false)) throw new Error("Book or membership changed.");
-  if (current.id !== manga.id || current.title !== manga.title) throw new Error("This comic changed. Reopen its details before adding it.");
+  if (current.id !== manga.id || current.title !== manga.title || manga.url!==undefined && current.url!==manga.url) throw new Error("This comic changed. Reopen its details before adding it.");
   if (current.categories.nodes.some(c => c.id > 0 && !categoryIds.includes(c.id)))
     throw new Error(current.inLibrary ? "This book already has other collections. Edit them from Book Details."
       : "Keep the previously assigned collections checked. You can edit them in Book Details after adding the book.");
@@ -48,6 +48,14 @@ export async function addLibraryEntry(backend: ProgressBackend, manga: { id: num
     const added = await sdk.ToggleMangaLibrary({ input: { id: manga.id, patch: { inLibrary: true } } });
     check();
     if (added.updateManga?.manga.inLibrary !== true || added.updateManga.manga.id !== manga.id) throw new Error("Library membership could not be confirmed. Reconnect and retry.");
+  }
+  if (manga.url!==undefined) {
+    // Adding may initialize the entry. Verify that it is still the same
+    // edition before applying collections to it.
+    const {manga:added}=await sdk.GetMigrationManga({id:manga.id});
+    check();
+    if (!added.inLibrary || added.id!==manga.id || added.title!==manga.title ||
+        added.url!==manga.url || String(added.sourceId)!==review?.sourceId) throw Error("Edition changed.");
   }
   // Never clear all memberships. A second client might add one while this dialog is open.
   await sdk.UpdateMangaCategories({ input: { id: manga.id, patch: { removeFromCategories: [], addToCategories: categoryIds } } });
@@ -58,6 +66,6 @@ export async function addLibraryEntry(backend: ProgressBackend, manga: { id: num
   if (review && String(verified.sourceId) !== review.sourceId) throw new Error("Source changed.");
   const expected = categoryIds.filter((id) => id > 0);
   const actual = verified.categories.nodes.map((category) => category.id).filter((id) => id > 0);
-  if (verified.id !== manga.id || verified.title !== manga.title || !verified.inLibrary || expected.length !== actual.length || expected.some((id) => !actual.includes(id))) throw new Error("The comic may be in your library, but its categories could not be confirmed. Check the connection and retry Save.");
+  if (verified.id !== manga.id || verified.title !== manga.title || manga.url!==undefined && verified.url!==manga.url || !verified.inLibrary || expected.length !== actual.length || expected.some((id) => !actual.includes(id))) throw new Error("The comic may be in your library, but its categories could not be confirmed. Check the connection and retry Save.");
   return verified;
 }

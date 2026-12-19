@@ -817,7 +817,7 @@ export type FetchSourceMangaMutationVariables = Exact<{
 }>;
 
 
-export type FetchSourceMangaMutation = { fetchSourceManga: { hasNextPage: boolean, mangas: Array<{ id: number, title: string, thumbnailUrl: string | null, inLibrary: boolean, status: MangaStatus }> } | null };
+export type FetchSourceMangaMutation = { fetchSourceManga: { hasNextPage: boolean, mangas: Array<{ id: number, url: string, title: string, thumbnailUrl: string | null, inLibrary: boolean, status: MangaStatus }> } | null };
 
 export type ToggleMangaLibraryMutationVariables = Exact<{
   input: UpdateMangaInput;
@@ -1681,6 +1681,7 @@ export const FetchSourceMangaDocument = gql`
     hasNextPage
     mangas {
       id
+      url
       title
       thumbnailUrl
       inLibrary

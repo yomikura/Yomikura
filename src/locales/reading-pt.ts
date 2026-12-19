@@ -1,6 +1,7 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  global_pick: "Escolher livros",
   strip_page: "Página",
   strip_chapter: "Capítulo",
   sample_next: "Próximo não lido",

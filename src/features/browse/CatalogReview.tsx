@@ -1,3 +1,6 @@
+import { useTranslation } from "../../hooks/useTranslation";
+import { currentAuthRevision, subscribeDesktopAuth, useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
+import { LIBRARY_SESSION_EVENT } from "../../api/suwayomi/librarySession";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -10,7 +13,7 @@ import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { verifySavedSearchLibrary } from "./savedSourceSearch";
 import { collectionKey, sourceScope, suggestedCategories } from "./sourcePolicy";
 
-type Candidate = { id: number; title: string; sourceId: string };
+export type Candidate = { id: number; title: string; sourceId: string; url:string; source?: {name:string} };
 type Entry = { id: number; title: string; sourceId: unknown; source?: {name: string} | null };
 type Outcome = { book: Candidate; result: "Added" | "Already in library" | "Not confirmed" | "Review again" | "Not attempted" };
 
@@ -20,12 +23,15 @@ function conflicts(book: Candidate, chosen: Candidate[], inventory: Entry[]) {
 }
 
 export default function CatalogReview({ backend, sourceId, sourceName, books, defaults, close, saved, catalogKey }: {
-  backend: ProgressBackend; sourceId: string; sourceName: string; books: Candidate[]; defaults: boolean;
-  catalogKey: QueryKey; close: () => void; saved: (ids: number[]) => void;
+  backend: ProgressBackend; sourceId: string | null; sourceName: string; books: Candidate[]; defaults: boolean;
+  catalogKey: QueryKey; close: () => void; saved: (ids: number[], stale:boolean) => void;
 }) {
   const { activeProfileId: profile, experience, updateExperience } = useSettingsStore();
+  const mixed=sourceId===null;
+  const {t}=useTranslation();
+  const auth=useDesktopAuthRevision();
   const key = collectionKey(sourceScope(backend, profile), sourceId);
-  const preference = experience.sourceCollections[key];
+  const preference = mixed ? undefined : experience.sourceCollections[key];
   const client = useQueryClient();
   const [selected, setSelected] = useState<number[]>([]);
   const [draft, setDraft] = useState<number[] | null>();
@@ -36,12 +42,34 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
   const running = useRef<AbortController>();
   const stop = useRef(false);
   const [progress, setProgress] = useState("");
-  useLayoutEffect(() => () => running.current?.abort(), []);
+  useLayoutEffect(() => {
+    const abort=()=>running.current?.abort();
+    const verify=()=>{
+      try { assertLibraryEntryBackend(backend); }
+      catch { abort(); }
+    };
+    const unsubscribe=useSettingsStore.subscribe(state=>{
+      if(state.activeProfileId!==profile)abort();
+      else verify();
+    });
+    const authChange=subscribeDesktopAuth(abort);
+    window.addEventListener(LIBRARY_SESSION_EVENT,verify);
+    window.addEventListener("storage",verify);
+    return ()=>{
+      abort();unsubscribe();authChange();
+      window.removeEventListener(LIBRARY_SESSION_EVENT,verify);
+      window.removeEventListener("storage",verify);
+    };
+  }, [backend,profile,auth]);
   const modal = useModalFocus(true, () => { if (!busy) close(); });
+  const done = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(()=>{
+    if(report && !busy) done.current?.focus({preventScroll:true});
+  },[report,busy]);
 
   function check(signal: AbortSignal) {
     signal.throwIfAborted();
-    if (useSettingsStore.getState().activeProfileId !== profile) throw new Error("Profile changed.");
+    if (auth!==currentAuthRevision() || useSettingsStore.getState().activeProfileId !== profile) throw new Error("Profile changed.");
     assertLibraryEntryBackend(backend);
   }
   async function categories(signal: AbortSignal) {
@@ -53,7 +81,7 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
     return data.categories.nodes.filter(c => c.id > 0).sort((a,b) => a.order - b.order);
   }
   const review = useQuery({
-    queryKey: ["catalog-review", key, defaults], gcTime: 0, retry: false, refetchOnWindowFocus: false,
+    queryKey: ["catalog-review", key, defaults, auth, mixed], gcTime: 0, retry: false, refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       await verifySavedSearchLibrary(backend);
       const [choices, inventory] = await Promise.all([categories(signal), defaults ? [] : loadLibraryInventory(backend, signal)]);
@@ -68,7 +96,7 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
   // Give identical editions stable labels before selection. Only the existing
   // conflict review decides whether separate approval is required.
   const editionCounts = new Map<string, number>();
-  if (!isTauri()) for (const book of candidates) {
+  if (mixed || !isTauri()) for (const book of candidates) {
     const title = normalizedLibraryTitle(book.title);
     editionCounts.set(title, (editionCounts.get(title) ?? 0) + 1);
   }
@@ -81,7 +109,7 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
   };
 
   async function submit() {
-    if (running.current || !review.isSuccess || review.isFetching) return;
+    if (running.current || !review.isSuccess || review.isFetching || (defaults && mixed)) return;
     const controller = new AbortController();
     running.current = controller;
     const { signal } = controller;
@@ -128,7 +156,7 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
           await verifyChoices();
           check(signal);
           if (stop.current) break;
-          await addLibraryEntry(backend, book, ids ?? [], { profile, sourceId, signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]), newOnly: true });
+          await addLibraryEntry(backend, book, ids ?? [], { profile, sourceId:book.sourceId, signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]), newOnly: true });
           if (ids?.length) {
             await verifyChoices();
             await verifySavedSearchLibrary(backend);
@@ -145,11 +173,15 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
       if (!signal.aborted) setError("Couldn’t verify this library. Check your books and collections before trying again.");
     } finally {
       if (!defaults) {
-        if (signal.aborted) void client.invalidateQueries({ queryKey: catalogKey, exact: true });
+        if (signal.aborted) {
+          void client.invalidateQueries({ queryKey: catalogKey, exact: true,refetchType:"none" });
+          void client.invalidateQueries({queryKey:["global-search-batch"],refetchType:"none"});
+          void client.invalidateQueries({queryKey:["source-browse"],refetchType:"none"});
+        }
         else if (outcomes.length || stop.current) {
           for (const book of chosen.slice(outcomes.length)) outcomes.push({book, result: "Not attempted"});
           setReport(outcomes);
-          saved(confirmed);
+          saved(confirmed, outcomes.some(o=>o.result!=="Added"));
         }
         for (const queryKey of [["library"], ["library-entry-review"], ["library-duplicates"], ["manga"], libraryInventoryKey(backend)]) {
           void client.invalidateQueries({queryKey, refetchType: "none"});
@@ -164,17 +196,17 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
     ? draft !== undefined || !preference || suggestion !== null
     : chosen.length > 0 && chosen.every(b => approvedFor(b, inventory)));
   return <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-3 backdrop-blur-sm">
-    <div {...modal} role="dialog" aria-modal="true" aria-labelledby="catalog-review-title" className="yomi-surface flex max-h-[90dvh] w-full max-w-xl flex-col gap-4 p-5">
+    <div {...modal} style={mixed && !report ? {maxWidth:850}:undefined} role="dialog" aria-modal="true" aria-labelledby="catalog-review-title" className="yomi-surface flex max-h-[90dvh] w-full max-w-xl flex-col gap-4 p-5">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0"><h2 className="font-display text-2xl" id="catalog-review-title">
           {defaults ? "Default collection" : report ? "Library results" : "Add books"}
         </h2><p className="truncate text-sm text-slate-400">{sourceName}</p></div>
         <button className="yomi-icon-button" disabled={busy} aria-label="Close review" onClick={close}><X /></button>
       </header>
-      <div className="min-h-0 space-y-4 overflow-auto overscroll-contain break-words text-sm">
+      <div key={report?"results":"choices"} className="min-h-0 space-y-4 overflow-auto overscroll-contain break-words text-sm">
         {report ? <>
           <p role="status">{report.filter(row => row.result === "Added").length} of {report.length} added</p>
-          {report.map(({book, result}) => <p key={book.id} className="break-words">{book.title} (#{book.id}) · {result}</p>)}
+          {report.map(({book, result}) => <p key={book.id} className="break-words">{mixed && <bdi>{book.source?.name} · </bdi>}{book.title} (#{book.id}) · {result}</p>)}
           {report.some(row => row.result === "Not confirmed") && <p role="alert">Some books may already be in your library. Check their collections in Book Details before retrying.</p>}
           {report.some(row => row.result === "Review again") && <p>A similar book appeared. Reopen the list to compare editions.</p>}
         </> : review.isError ? <p role="alert">Couldn’t verify your library. Reconnect and reopen this list.</p>
@@ -185,20 +217,22 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
                 <label key={c.id}><input type="radio" name="source-default" checked={ids !== null && c.id === (ids ? ids[0] ?? 0 : -1)}
                   onChange={() => setDraft(c.id === -1 ? null : c.id ? [c.id] : [])} />{c.name}</label>)}
             </fieldset>
-          </> : <>
-            <fieldset className="collection-picker" disabled={busy}><legend>New books on this page</legend>
+          </> : <div className={mixed?"grid items-start gap-5 md:grid-cols-[1.45fr_1fr]":"space-y-4"}>
+            <fieldset className="collection-picker min-w-0" disabled={busy}><legend>{mixed?t("global_pick"):"New books on this page"}</legend>
               {candidates.length > 0 ? <button className={isTauri() ? "yomi-text-link" : "yomi-text-link justify-self-start py-2"} onClick={() => {
                 setSelected(chosen.length === candidates.length ? [] : candidates.map(b => b.id)); setApproved({});
               }}>{chosen.length === candidates.length ? "Deselect all" : "Select all visible"}</button> : <p>All these books are already in your library.</p>}
-              {candidates.map(book => {
+              {candidates.map((book,index) => {
                 const checked = selected.includes(book.id);
                 const duplicates = checked ? conflicts(book, chosen, inventory) : [];
                 const showId = duplicates.length > 0 || (editionCounts.get(normalizedLibraryTitle(book.title)) ?? 0) > 1;
                 return <div key={book.id}>
+                  {mixed && candidates[index-1]?.sourceId!==book.sourceId &&
+                    <h3 className="pt-3 pb-1 font-semibold text-yomi-jade"><bdi>{book.source?.name}</bdi></h3>}
                   <label><input type="checkbox" checked={checked} onChange={() => {
                     setSelected(checked ? selected.filter(id => id !== book.id) : [...selected, book.id]);
                     setApproved({});
-                  }} />{book.title}{showId ? " (#" + book.id + ")" : ""}</label>
+                  }} />{mixed && <span className="sr-only">{book.source?.name} · </span>}<bdi>{book.title}</bdi>{showId ? " (#" + book.id + ")" : ""}</label>
                   {!!duplicates.length && <div className="ml-5 border-l border-white/20 py-2 pl-3">
                     <p>Possible duplicates · {duplicates.map(b => b.title + " · " + (b.source?.name ?? (String(b.sourceId) === sourceId ? sourceName : "Source " + b.sourceId)) + " (#" + b.id + ")").join(", ")}</p>
                     <label><input type="checkbox" checked={approvedFor(book, inventory)}
@@ -208,21 +242,22 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
                 </div>;
               })}
             </fieldset>
-            <fieldset disabled={busy} className="collection-picker"><legend>Collections for selected books</legend>
+            <fieldset disabled={busy} className={mixed?"collection-picker min-w-0 rounded-xl border border-white/10 p-3 md:sticky md:top-0 md:max-h-[55dvh] md:overflow-auto":"collection-picker"}><legend>Collections for selected books</legend>
               {choices.map(c => <label key={c.id}><input type="checkbox" checked={!!ids?.includes(c.id)}
                 onChange={e => setDraft(e.target.checked ? [...(ids ?? []), c.id] : (ids ?? []).filter(id => id !== c.id))} />{c.name}</label>)}
               {!ids?.length && <p>No collection selected.</p>}
             </fieldset>
-          </>}
+          </div>}
         {review.data && !report && suggestion === null && <p role="status">The saved collection changed or was removed. Review your choices.</p>}
         {error && <p role="alert">{error}</p>}
       </div>
       <footer className="flex flex-wrap justify-end gap-3">
+        {mixed && !busy && !report && <span className="me-auto self-center text-sm" role="status">{t("chapter_selected",{count:chosen.length})}</span>}
         {busy && !defaults && <button className="yomi-text-link mr-auto" onClick={() => {
           stop.current = true;
           setProgress("Stopping…");
         }}>Stop after current book</button>}
-        <button className="yomi-button yomi-button-secondary" onClick={close} disabled={busy}>{report ? "Done" : "Cancel"}</button>
+        <button ref={done} className="yomi-button yomi-button-secondary" onClick={close} disabled={busy}>{t(report ? "chapter_selection_done" : "cancel")}</button>
         {!report && <button className="yomi-button yomi-button-primary disabled:opacity-50" disabled={!enabled} onClick={() => void submit()}>
           {busy ? progress || "Saving…" : defaults ? "Save default" : "Add to library (" + chosen.length + ")"}
         </button>}

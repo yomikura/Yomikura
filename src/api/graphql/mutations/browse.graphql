@@ -3,6 +3,7 @@ mutation FetchSourceManga($input: FetchSourceMangaInput!) {
     hasNextPage
     mangas {
       id
+      url
       title
       thumbnailUrl
       inLibrary

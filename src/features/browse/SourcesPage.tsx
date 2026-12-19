@@ -1,3 +1,4 @@
+import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
 import { useQuickDraft } from "../../app/quickDraft";
@@ -174,7 +175,9 @@ function Popular({ backend, source }: { backend: ProgressBackend; source: Source
   const { connectionStatus, experience } = useSettingsStore();
   const id = String(source.id);
   const type = FetchSourceMangaType.Popular;
-  const key = ["source-browse", JSON.stringify([backend.key, backend.libraryId, id, "", null, type]), 1];
+  const profile=useSettingsStore(s=>s.activeProfileId);
+  const auth=useDesktopAuthRevision();
+  const key = ["source-browse", JSON.stringify([backend.key, backend.libraryId, id, "", null, type, profile, auth]), 1];
   const catalog = useQuery({
     queryKey: key, enabled: backend.isDemo, retry: false,
     queryFn: ({ signal }) => createGraphqlClient(backend.serverBaseUrl + "/api/graphql", { signal, libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live")

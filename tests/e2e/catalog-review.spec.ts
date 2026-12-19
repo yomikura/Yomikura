@@ -9,7 +9,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 async function setup(page: Page) {
   const books = ["Summer Rain","Moonlit","Moonlit","Starlight","Snow","Cedar"].map((title, i) => ({
-    id: i+1, title, sourceId, inLibrary: i === 0, categories: i === 0 ? [1] : [] as number[],
+    id: i+1, url:"/edition/"+(i+1),title, sourceId, inLibrary: i === 0, categories: i === 0 ? [1] : [] as number[],
   }));
   const sources = [[sourceId,"Blue","en"],["20","Gold","fr"],["21","Green","ja"],["0","Local","localsourcelang"]]
     .map(([id,name,lang])=>({id,name,lang,supportsLatest:id === sourceId,isConfigurable:false,isNsfw:false,extension:{isInstalled:true,pkgName:"test"}}));
@@ -136,7 +136,10 @@ test("duplicate approvals are per edition and category failure is never counted 
   expect(books[0].categories).toEqual([1]);
   await button(page,"Done").click();
   await expect(button(page,"Add Snow to library")).toHaveCount(0);
-  await expect(button(page,"Add Starlight to library")).toBeVisible();
+  // Membership succeeded. The failed collection assignment must remain
+  // unconfirmed in the report, while the catalogue shows actual membership.
+  await expect(page.locator(".catalog-book").filter({hasText:"Starlight"}).getByText("In Library")).toBeVisible();
+  await expect(button(page,"Add Starlight to library")).toHaveCount(0);
 });
 
 for(const scenario of ["later duplicate","inventory loss","changed marker","retained memberships","changed title","wrong source"]) {
@@ -354,4 +357,120 @@ test("source default radios keep arrow keys, checked state and system colors", a
   await expect(radios.first()).toBeChecked();
   await button(page, "Cancel").click();
   expect(log.writes).toEqual([]);
+});
+
+async function globalResults(page:Page,delay?:Promise<void>) {
+  const data=await setup(page);
+  data.books[2].sourceId="20";
+  data.books[4].sourceId="20";
+  await page.route("**/api/graphql",async route=>{
+    const {operationName,variables}=route.request().postDataJSON();
+    if(operationName!=="FetchSourceManga")return route.fallback();
+    const id=String(variables.input.source);
+    if(id==="20")await delay;
+    const mangas=data.books.filter(b=>b.sourceId===id).map(b=>({...b,thumbnailUrl:null}));
+    return route.fulfill({json:{data:{fetchSourceManga:{mangas,hasNextPage:false}}}});
+  });
+  await page.goto("/browse/search?q=Moon");
+  await expect(button(page,"Choose books")).toBeVisible();
+  if(!delay)await expect(button(page,"Add Snow to library")).toBeVisible();
+  return data;
+}
+
+for(const width of [1024,1440]) test("global review groups sources and requires both edition approvals at "+width, async({page},info)=>{
+  await page.setViewportSize({width,height:width===1024?768:900});
+  const {books,log}=await globalResults(page);
+  await button(page,"Choose books").press("Enter");
+  const dialog=page.getByRole("dialog",{name:"Add books"});
+  await expect(dialog.getByText("Summer Rain")).toHaveCount(0);
+  const check=(name:RegExp)=>dialog.getByRole("checkbox",{name});
+  await check(/Blue.*Moonlit/).check();
+  await check(/Gold.*Moonlit/).check();
+  const save=button(page,"Add to library (2)");
+  await expect(save).toBeDisabled();
+  await check(/Add edition #2 anyway/).check();
+  await expect(save).toBeDisabled();
+  await check(/Add edition #3 anyway/).check();
+  await check(/Fantasy/).check();
+  await expect(save).toBeEnabled();
+  await page.screenshot({path:info.outputPath("global-review.png"),animations:"disabled"});
+  expect(log.writes).toEqual([]);
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("2 of 2 added")).toBeVisible();
+  await expect(button(page,"Done")).toBeFocused();
+  expect(log.writes).toEqual([2,3]);
+  expect(log.patches).toEqual([2,3]);
+  expect(books.slice(1,3).map(b=>b.categories)).toEqual([[1,2],[1,2]]);
+  await button(page,"Done").click();
+  await expect(button(page,"Add Moonlit to library")).toHaveCount(0);
+  await expect(button(page,"Choose books")).toBeFocused();
+});
+
+test("global review never inserts later sources into an open batch",async({page})=>{
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  const {log}=await globalResults(page,gate);
+  const dialog=page.getByRole("dialog",{name:"Add books"});
+  try{
+    await button(page,"Choose books").click();
+    await dialog.getByRole("checkbox",{name:/Starlight/}).check();
+  }finally{release()}
+  await expect(page.locator(".catalog-strip").getByText("Snow")).toBeVisible();
+  await expect(dialog.getByText("Snow")).toHaveCount(0);
+  await expect(button(page,"Add to library (1)")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await button(page,"Choose books").click();
+  await expect(dialog.getByRole("checkbox",{name:/Gold.*Snow/})).toBeVisible();
+  expect(log.writes).toEqual([]);
+});
+
+for(const kind of ["changed source","category failure","changed marker","changed URL"]) test("global review handles "+kind,async({page})=>{
+  const {log,books}=await globalResults(page);
+  await button(page,"Choose books").click();
+  const dialog=page.getByRole("dialog",{name:"Add books"});
+  await dialog.getByRole("checkbox",{name:/Starlight/}).check();
+  await dialog.getByRole("checkbox",{name:/Snow/}).check();
+  if(kind==="changed source")books[4].sourceId=sourceId;
+  if(kind==="changed URL")books[4].url="/replacement";
+  if(kind==="category failure")log.fail=5;
+  if(kind==="changed marker")log.switchAfter=4;
+  await button(page,"Add to library (2)").click();
+  await expect(page.getByText(kind==="changed marker"?"0 of 2 added":"1 of 2 added")).toBeVisible();
+  expect(log.writes).toEqual(kind==="category failure"?[4,5]:[4]);
+  expect(books[0].categories).toEqual([1]);
+  await expect(page.getByText(/Not confirmed/).first()).toBeVisible();
+  if(kind==="category failure"){
+    await button(page,"Done").click();
+    await expect(page.locator(".catalog-book").filter({hasText:"Snow"}).getByText("In Library")).toBeVisible();
+  }
+});
+
+test("a failed collection assignment still refreshes membership when nothing was confirmed",async({page})=>{
+  const {log}=await setup(page);
+  log.fail=4;
+  await button(page,"Add books").click();
+  await page.getByRole("checkbox",{name:"Starlight"}).check();
+  await button(page,"Add to library (1)").click();
+  await expect(page.getByText("0 of 1 added")).toBeVisible();
+  await expect(page.getByText(/Starlight .*Not confirmed/)).toBeVisible();
+  await button(page,"Done").press("Enter");
+  await expect(page.locator(".catalog-book").filter({hasText:"Starlight"}).getByText("In Library")).toBeVisible();
+  expect(log.writes).toEqual([4]);
+  expect(log.patches).toEqual([4]);
+});
+
+test("a changed URL after membership prevents the collection write",async({page})=>{
+  const {books,log}=await globalResults(page);
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName==="ToggleMangaLibrary")books[3].url="/replaced";
+    await route.fallback();
+  });
+  await button(page,"Choose books").click();
+  await page.getByRole("checkbox",{name:/Starlight/}).check();
+  await button(page,"Add to library (1)").click();
+  await expect(page.getByText("0 of 1 added")).toBeVisible();
+  await expect(page.getByText(/Not confirmed/)).toBeVisible();
+  expect(log.writes).toEqual([4]);
+  expect(log.patches).toEqual([]);
 });

@@ -1,4 +1,5 @@
 export default {
+  global_pick: "Choose books",
   strip_page: "Page",
   strip_chapter: "Chapter",
   sample_next: "Next unread",
