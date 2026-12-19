@@ -612,3 +612,92 @@ it("a migration download cannot replace bytes published while it was queued",asy
   await vi.waitFor(()=>expect(store.getState().activeDownloads[12]?.status).toBe("error"));
   expect(await saved(owner)).toMatchObject({cachedAt:777});
 });
+
+for (const policy of ["reuse", "expired", "disabled", "private", "wrong library", "default", "changed pages", "damaged", "keep ahead", "interrupted cleanup", "explicit removal", "preference unavailable"] as const) {
+  it("isolates cancelled Web checkpoints · "+policy, async () => {
+    mocks.native = false;
+    vi.stubGlobal("isSecureContext", true);
+    const owner = identifyLibrary();
+    if (policy !== "default") localStorage.setItem(cache.retentionKey(owner), "1");
+    let hold = true;
+    const fetchPage = vi.fn(async (url:string, init?:RequestInit) => {
+      if (hold && url === liveUrl(owner, 1)) return new Promise<Response>((_,reject)=>{
+        const abort=()=>reject(new DOMException("Stopped","AbortError"));
+        if(init?.signal?.aborted) abort(); else init?.signal?.addEventListener("abort",abort,{once:true});
+      });
+      return new Response(url,{headers:{"content-type":"image/png"}});
+    });
+    vi.stubGlobal("fetch", fetchPage);
+    const jobs = () => cache.getDownloadJobs(owner.serverBaseUrl);
+    await store.getState().saveChapterToDevice(12, undefined, owner);
+    await vi.waitFor(async()=>expect((await jobs())[0]?.checkpoint?.pages[0]).toBeDefined());
+    if(policy==="private") Object.assign(mocks.settings,{experience:{incognito:true,downloads:DEFAULT_DOWNLOAD_EXPERIENCE}});
+    store.getState().cancelDownload(12, owner);
+    await vi.waitFor(()=>expect(store.getState().activeDownloads[12]).toBeUndefined());
+    expect(await saved(owner)).toBeNull();
+    if (policy==="default" || policy==="private") {
+      // The queue hides the row on abort. Cache cleanup follows the IDB commit.
+      await vi.waitFor(async () => {
+        expect(await jobs()).toHaveLength(0);
+        expect(objects.size).toBe(0);
+      });
+      return;
+    }
+    await vi.waitFor(async()=>expect((await jobs())[0]?.cancelledUntil).toBeDefined());
+    const [job]=await jobs();
+    expect(job.status).toBe("failed");
+    expect(job.cancelledUntil).toBeGreaterThan(Date.now());
+    const url=job.checkpoint!.pages[0].url;
+    await store.dispose();
+    hold=false;
+    fetchPage.mockClear();
+    store=createDownloadStore();
+    await store.getState().restoreDownloadJobs();
+    expect(store.getState().activeDownloads[12]).toBeUndefined();
+    expect(fetchPage).not.toHaveBeenCalled();
+    if (policy==="preference unavailable") {
+      const get = vi.spyOn(Storage.prototype,"getItem").mockImplementation(()=>{throw Error("blocked")});
+      await cache.sweepCancelled(owner);
+      get.mockRestore();
+      expect((await jobs())[0].cancelledUntil).toBe(job.cancelledUntil);
+      expect(objects.has(url)).toBe(true);
+      return;
+    }
+    if (policy==="keep ahead") {
+      await store.getState().saveChapterToDevice(12,undefined,owner,undefined,true);
+      expect(fetchPage).not.toHaveBeenCalled();
+      expect((await jobs())[0].cancelledUntil).toBe(job.cancelledUntil);
+    }
+    if (policy==="interrupted cleanup") {
+      const remove = objects.delete.bind(objects);
+      const spy = vi.spyOn(objects,"delete").mockImplementationOnce(()=>{throw Error("storage unavailable")});
+      await expect(cache.sweepCancelled(owner,true)).rejects.toThrow("storage unavailable");
+      expect((await jobs())[0].discardPages?.[0].url).toBe(url);
+      spy.mockImplementation(remove);
+      await cache.sweepCancelled(owner);
+      expect(await jobs()).toHaveLength(0);
+      expect(objects.has(url)).toBe(false);
+      return;
+    }
+    if (policy==="explicit removal") {
+      await store.getState().deleteChapter(12,owner);
+      expect(await jobs()).toHaveLength(0);
+      expect(objects.has(url)).toBe(false);
+      return;
+    }
+    if(policy==="expired") vi.spyOn(Date,"now").mockReturnValue(job.cancelledUntil!+1);
+    if(policy==="disabled") localStorage.removeItem(cache.retentionKey(owner));
+    if(policy==="wrong library") {
+      await cache.sweepCancelled({...owner,libraryId:"22222222-2222-4222-8222-222222222222"},true);
+      expect(objects.has(url)).toBe(true);
+    }
+    if(policy==="changed pages") livePages[0]+="?edition=2";
+    if(policy==="damaged") objects.set(url,new Response("corrupt"));
+    await store.getState().saveChapterToDevice(12,undefined,owner);
+    await vi.waitFor(async()=>expect(await saved(owner)).toMatchObject({id:12}));
+    const reused=policy==="reuse" || policy==="wrong library" || policy==="keep ahead";
+    expect(fetchPage.mock.calls.map(([u])=>u)).toEqual(reused?[liveUrl(owner,1)]:[liveUrl(owner),liveUrl(owner,1)]);
+    await cache.sweepCancelled(owner,true);
+    await vi.waitFor(()=>expect(objects.size).toBe(2));
+  });
+}

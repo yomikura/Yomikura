@@ -466,3 +466,92 @@ test("the privacy curtain covers the reading availability dialog and its title",
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
 });
+
+test("Activity opens over the library and reader without losing keyboard focus",async ({page})=>{
+  await demo(page);
+  for(const route of ["/library","/reader/20002"]){
+    await page.goto(route);
+    const trigger=page.getByRole("button",{name:"Activity",exact:true});
+    await trigger.press("Enter");
+    const panel=page.getByRole("dialog",{name:"Activity",exact:true});
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText("No active jobs")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+});
+
+// Intercept the actual fetch even after visiting Storage. The offline shell
+// would otherwise serve both demo pages before the delayed response.
+test.describe("browser recovery", () => {
+  test.use({serviceWorkers:"block"});
+  test("opt-in cancellation keeps a verified browser page through reload and explicit retry",async({page})=>{
+    await demo(page);
+    await page.goto("/downloads");
+    await page.getByRole("button",{name:"Storage",exact:true}).click();
+    const keep=page.getByRole("checkbox",{name:"Keep pages after cancelling"});
+    await expect(keep).not.toBeChecked();
+    await keep.check();
+    await expect(keep).toBeEnabled();
+    let hold=true, first=0;
+    let release!:()=>void;
+    const gate=new Promise<void>(r=>{release=r});
+    await page.route(/demo\/paper-garden(?:-page)?\.webp$/,async route=>{
+      if(route.request().resourceType()==="fetch"){
+        if(route.request().url().endsWith("garden.webp")) first++;
+        else if(hold) {await gate;return route.abort().catch(()=>undefined)}
+      }
+      return route.continue();
+    });
+    await page.goto("/manga/10001");
+    const save=page.getByRole("button",{name:/^Save Chapter 1: The Journey Begins for offline reading/});
+    const cancel=page.getByRole("button",{name:/^Cancel download of Chapter 1/});
+    try {
+      await save.click();
+      await expect(cancel.locator("circle")).toHaveAttribute("stroke-dasharray","0.5 1");
+      await page.getByRole("button",{name:"Activity",exact:true}).click();
+      const panel=page.getByRole("dialog",{name:"Activity",exact:true});
+      await expect(panel.locator('[data-motion="wave"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await cancel.click();
+      await expect(save).toBeVisible();
+      await expect.poll(()=>page.evaluate(async()=>{
+        const request=indexedDB.open("yomikura-offline");
+        const db=await new Promise<IDBDatabase>(resolve=>{request.onsuccess=()=>resolve(request.result)});
+        const records=db.transaction("download-jobs").objectStore("download-jobs").getAll();
+        return new Promise<boolean>(resolve=>{records.onsuccess=()=>{db.close();resolve(!!records.result[0]?.cancelledUntil)}});
+      })).toBe(true);
+    } finally {hold=false;release()}
+    await page.reload();
+    await expect(save).toBeVisible();
+    await save.click();
+    await expect(page.getByRole("button",{name:"Saved in this browser",exact:true})).toBeVisible();
+    expect(first).toBe(1);
+  });
+});
+
+test("reader zoom follows a remembered title and clears with its override",async({page})=>{
+  await demo(page);
+  await page.goto("/reader/20002");
+  const zoom = page.getByRole("button",{name:"Reset reader zoom",exact:true});
+  const layout = page.getByRole("button",{name:"Layout",exact:true});
+  const remember = page.getByRole("button",{name:"Remember reader settings for this manga"});
+  await layout.click();
+  await remember.click();
+  await layout.click();
+  await page.getByRole("button",{name:"Zoom in",exact:true}).click();
+  await expect(zoom).toHaveText("120%");
+  await expect.poll(()=>page.evaluate(()=>Object.values(JSON.parse(localStorage.getItem("yomikura-settings")!).state.mangaSettingsOverrides)
+    .some(entry=>(entry as {zoomScale?:number}).zoomScale===1.2))).toBe(true);
+  await page.reload();
+  await expect(zoom).toHaveText("120%");
+  await page.goto("/reader/20001");
+  await expect(zoom).toHaveText("100%");
+  await page.goto("/reader/20002");
+  await expect(zoom).toHaveText("120%");
+  await layout.click();
+  await remember.click();
+  await page.reload();
+  await expect(zoom).toHaveText("100%");
+});

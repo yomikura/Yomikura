@@ -5,7 +5,7 @@ import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { groupLibrary, isGroup, librarySearch, type Grouping } from "./libraryFacets";
 import { SettingsLink } from "../../components/SettingsLink";
 import { LibraryRefresh } from "../../components/library/RefreshActions";
-import { lazy, Suspense, useState, useMemo, useEffect } from "react";
+import { lazy, Suspense, useState, useMemo, useEffect, useRef, useLayoutEffect } from "react";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -442,6 +442,33 @@ export default function LibraryPage() {
     if (failed) notify(`Progress changes could not be saved for ${failed} title${failed === 1 ? "" : "s"}. Check storage and the server connection, then retry.`, "error");
   };
 
+  // Remember each shelf within this mounted library. NavigationScroll handles
+  // route changes. Never restore a different search, profile or layout.
+  const shelves = useRef(new Map<string,number>());
+  const list = useRef<HTMLDivElement>(null);
+  const pendingShelf = useRef(false);
+  const shelfPosition = JSON.stringify([shelfKey, grouping, activeCategoryId, searchQuery, metadata, filterChoices,
+    sortMode, sortDescending, libraryViewMode, experience.incognito]);
+  const selectShelf = (id: string | number | null) => {
+    if (!isTauri() && String(id ?? "") !== String(activeCategoryId ?? "")) {
+      const positions = shelves.current;
+      if (!experience.incognito) positions.set(shelfPosition,window.scrollY);
+      if (positions.size > 60) positions.delete(positions.keys().next().value!);
+      pendingShelf.current = true;
+    }
+    setView({ activeCategoryId:id, grouping:id && !isGroup(id) ? "collections" : grouping });
+  };
+  useLayoutEffect(() => {
+    if (!pendingShelf.current || isLoading || needsBookmarks && bookmarks.isPending) return;
+    pendingShelf.current = false;
+    window.scrollTo({top:shelves.current.get(shelfPosition) ?? 0,behavior:"instant"});
+    if (list.current && !experience.incognito && !useSettingsStore.getState().reducedMotion &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      list.current.getAnimations().forEach(animation=>animation.cancel());
+      list.current.animate([{opacity:.6,translate:"0 4px"},{opacity:1,translate:"none"}],{duration:160,easing:"ease-out"});
+    }
+  },[shelfPosition,isLoading,needsBookmarks,bookmarks.isPending,experience.incognito]);
+
   if (!serverBaseUrl) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-ink-950 p-6 text-center text-slate-300">
@@ -542,7 +569,7 @@ export default function LibraryPage() {
         shuffle={() => setView({ shuffleSeed: shuffleSeed + 1 })}
         categories={categories}
         activeCategoryId={activeCategoryId}
-        onCategorySelect={(activeCategoryId) => setView({ activeCategoryId, grouping: activeCategoryId && !isGroup(activeCategoryId) ? "collections" : grouping })}
+        onCategorySelect={selectShelf}
         onManageCategories={() => isOfflineMode ? notify("Reconnect to change your collections. Your saved collections remain available.", "info") : setIsCategoryDialogOpen(true)}
         isSelectMode={isSelectMode}
         selectedCount={visibleSelection.length}
@@ -586,7 +613,7 @@ export default function LibraryPage() {
         </div>}
 
       {/* Main Grid Area */}
-      <div className="flex-1 overflow-visible">
+      <div ref={list} className="flex-1 overflow-visible">
         {isOfflineMode && (
           <div className="yomi-saved-library-notice">
             <span>{t(downloadedFallback ? "library_showing_device" : "library_saved_offline")}</span>

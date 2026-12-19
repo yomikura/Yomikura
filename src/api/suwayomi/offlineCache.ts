@@ -66,6 +66,8 @@ export interface DownloadJob {
   mangaTitle?: string;
   chapterName?: string;
   expected?: { addOnly?:boolean; chapterUrl?:string; mangaId:number; name:string; chapterNumber:number; sourceOrder?:number; scanlator?:string|null; unread:boolean; sourceId?:string };
+  cancelledUntil?: number;
+  discardPages?: VerifiedDownloadPage[];
   userPaused?: boolean;
   status: DownloadJobStatus;
   progress: number;
@@ -166,7 +168,7 @@ export async function cleanupUnreferencedCachedPages(urls: string[]) {
 
 async function requireDownloadAttempt(store: IDBObjectStore, key: string, token: string) {
   const job = await offlineRead<DownloadJob | undefined>(store.get(key));
-  if (job?.attempt !== token || job.userPaused) throw new DownloadJobChangedError();
+  if (job?.attempt !== token || job.userPaused || job.cancelledUntil) throw new DownloadJobChangedError();
   if (!isDemoCacheRecord(job)) assertDeviceDataAddress(job.serverBaseUrl, job.libraryId);
   return job;
 }
@@ -182,12 +184,89 @@ async function cleanupDownloadAttempts(attempts: string[], urls: string[] = []) 
   await cleanupUnreferencedCachedPages(urls);
 }
 
+// Deferring cleanup is opt-in for this browser and library. These are still
+// incomplete pages, never available through the saved-chapter lookup.
+export type RetentionScope = { serverBaseUrl: string; isDemo: boolean; libraryId?: string };
+export const retentionKey = (owner: RetentionScope) =>
+  "yomikura-retain-cancelled:" + JSON.stringify([normalizeCacheServerUrl(owner.serverBaseUrl),owner.isDemo,owner.libraryId ?? ""]);
+function retentionPreference(owner: RetentionScope) {
+  try { return (owner.isDemo || !!owner.libraryId) && localStorage.getItem(retentionKey(owner)) === "1"; }
+  catch { return undefined; }
+}
+export function keepsCancelled(owner: RetentionScope) {
+  return retentionPreference(owner) === true;
+}
+
+const recoveryLifetime = 24 * 60 * 60 * 1000;
+const recoveryLimit = 100 * 1024 * 1024;
+const temporarySize = (job: DownloadJob) => (job.discardPages ?? Object.values(job.checkpoint?.pages ?? {}))
+  .reduce((sum,page) => Number.isSafeInteger(page.size) && page.size > 0 ? sum + page.size : Infinity, 0);
+const belongs = (row: DownloadJob, owner: RetentionScope) =>
+  normalizeCacheServerUrl(row.serverBaseUrl) === normalizeCacheServerUrl(owner.serverBaseUrl) &&
+  isDemoCacheRecord(row) === owner.isDemo && (row.libraryId ?? "") === (owner.libraryId ?? "");
+
+export async function sweepCancelled(owner: RetentionScope, clear = false) {
+  if (!owner.isDemo && !owner.libraryId) return;
+  // Keep a durable, unclaimable list until Cache Storage confirms removal.
+  // Detach only these page references so the normal shared-page guard still runs.
+  const pending = await offlineTransaction([DOWNLOAD_JOB_STORE_NAME], "readwrite", async tx => {
+    const store = tx.objectStore(DOWNLOAD_JOB_STORE_NAME);
+    const rows = await offlineRead<DownloadJob[]>(store.getAll());
+    const expired: DownloadJob[] = [];
+    for (const job of rows) {
+      if (!job.cancelledUntil || !job.attempt || job.status !== "failed" || !belongs(job,owner) ||
+          job.jobKey !== storedKey(owner.serverBaseUrl, job.chapterId, owner.isDemo, owner.libraryId)) continue;
+      if (!clear && !job.discardPages && job.cancelledUntil > Date.now() && retentionPreference(owner) !== false) continue;
+      if (!owner.isDemo) assertDeviceDataAddress(owner.serverBaseUrl, owner.libraryId);
+      if (!job.discardPages) {
+        job.discardPages = Object.values(job.checkpoint?.pages ?? {});
+        delete job.checkpoint;
+        store.put(job);
+      }
+      expired.push(job);
+    }
+    return expired;
+  });
+  if (!pending.length) return;
+  await cleanupUnreferencedCachedPages(pending.flatMap(row => row.discardPages!.map(page => page.url)));
+  await offlineTransaction([DOWNLOAD_JOB_STORE_NAME], "readwrite", async tx => {
+    const store = tx.objectStore(DOWNLOAD_JOB_STORE_NAME);
+    for (const row of pending) {
+      const current = await offlineRead<DownloadJob | undefined>(store.get(row.jobKey));
+      if (!current?.discardPages || current.attempt !== row.attempt || !belongs(current,owner)) continue;
+      if (!owner.isDemo) assertDeviceDataAddress(owner.serverBaseUrl, owner.libraryId);
+      store.delete(row.jobKey);
+    }
+  });
+}
+
+// Check the attempt and budget in the same transaction as the state change.
+// Older clients treat failed jobs as dormant. No new object store is required.
+export async function retainCancelled(owner: RetentionScope, id: number, token: string, permitted: () => boolean) {
+  return offlineTransaction([DOWNLOAD_JOB_STORE_NAME], "readwrite", async tx => {
+    const store = tx.objectStore(DOWNLOAD_JOB_STORE_NAME);
+    const rows = await offlineRead<DownloadJob[]>(store.getAll());
+    const job = rows.find(row => row.jobKey === storedKey(owner.serverBaseUrl,id,owner.isDemo,owner.libraryId));
+    if (!permitted() || !job || job.chapterId !== id || !belongs(job,owner) || job.attempt !== token || job.repair || job.cancelledUntil ||
+        !keepsCancelled(owner) || !job.checkpoint || !Object.keys(job.checkpoint.pages).length) return false;
+    if (!owner.isDemo) assertDeviceDataAddress(owner.serverBaseUrl, owner.libraryId);
+    const used = rows.filter(row => row.cancelledUntil && belongs(row,owner)).reduce((total,row) => total + temporarySize(row),0);
+    if (!(used + temporarySize(job) <= recoveryLimit)) return false;
+    const now = Date.now();
+    store.put({ ...job, status:"failed", userPaused:false, expected:undefined, error:undefined,
+      updatedAt:now, cancelledUntil:now + recoveryLifetime });
+    return true;
+  });
+}
+
 type DownloadJobState = Omit<DownloadJob, "jobKey" | "attempt" | "checkpoint" | "abandonedAttempts">;
-type JobWrite = { token: string; claim?: boolean; resumeFrom?: string; resumePaused?: string };
+export class CancelledDownloadError extends Error {}
+type JobWrite = { token: string; automatic?: boolean; claim?: boolean; resumeFrom?: string; resumePaused?: string };
 export async function saveDownloadJob(job: DownloadJobState, write?: JobWrite): Promise<void> {
   const serverBaseUrl = normalizeCacheServerUrl(job.serverBaseUrl); const isDemo = isDemoCacheRecord(job);
   const libraryId = recordLibrary(job, serverBaseUrl, isDemo);
   const record: DownloadJob = { ...job, serverBaseUrl, isDemo, libraryId, jobKey: storedKey(serverBaseUrl, job.chapterId, isDemo, libraryId) };
+
   const abandoned = await offlineTransaction([DOWNLOAD_JOB_STORE_NAME], "readwrite", async (tx) => {
     if (!isDemo) assertDeviceDataAddress(serverBaseUrl, libraryId);
     const store = tx.objectStore(DOWNLOAD_JOB_STORE_NAME);
@@ -196,6 +275,12 @@ export async function saveDownloadJob(job: DownloadJobState, write?: JobWrite): 
     if (write?.resumeFrom && !owned) {
       const legacy = await offlineRead<DownloadJob | undefined>(store.get(write.resumeFrom));
       if (legacy && storedKey(legacy.serverBaseUrl, legacy.chapterId, isDemoCacheRecord(legacy), legacy.libraryId) === record.jobKey) owned = legacy;
+    }
+    if (owned?.cancelledUntil) {
+      if (!write?.claim || write.resumeFrom || write.resumePaused) throw new DownloadJobChangedError();
+      if (write.automatic) throw new CancelledDownloadError();
+      if (owned.discardPages || owned.cancelledUntil <= Date.now() || !keepsCancelled({serverBaseUrl, isDemo, libraryId}))
+        throw new DownloadJobChangedError();
     }
     // Paused rows also use the dormant failure state so older clients do not
     // automatically restart them. Only an explicit resume can replace the attempt.
@@ -272,6 +357,7 @@ async function removeDownloadJobs(store: IDBObjectStore, server: string, chapter
   for (const job of await offlineRead<DownloadJob[]>(store.getAll())) {
     if (job.chapterId !== chapterId || normalizeCacheServerUrl(job.serverBaseUrl) !== server || isDemoCacheRecord(job) !== isDemo || (job.libraryId ?? "") !== (libraryId ?? "")) continue;
     urls.push(...Object.values(job.checkpoint?.pages ?? {}).map((page) => page.url));
+    urls.push(...(job.discardPages ?? []).map(page => page.url));
     if (job.attempt) attempts.push(job.attempt);
     attempts.push(...job.abandonedAttempts ?? []);
     store.delete(job.jobKey);

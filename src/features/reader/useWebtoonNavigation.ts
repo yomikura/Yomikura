@@ -178,5 +178,5 @@ export function useWebtoonNavigation(enabled: boolean, onSelect: (cursor: Reader
     };
   }, [enabled, finish, realign, onLayout, canNavigate]);
   useEffect(() => () => headerObserver.current?.disconnect(), []);
-  return { jump, intent, realign, cancel: finish, target, onAnchor, onLayout, onImageState, onHeaderRef, headerInset, headerHeight };
+  return { jump, fraction, intent, realign, cancel: finish, target, onAnchor, onLayout, onImageState, onHeaderRef, headerInset, headerHeight };
 }

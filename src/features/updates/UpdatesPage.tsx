@@ -1,3 +1,4 @@
+import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { defaults, discoveryId, readLocal, seenReleases, storeLocal, useLocalValue, useUpdateScope, type Scope } from "./updateScope";
 import { isMetadataSnapshot } from "../../api/suwayomi/libraryMetadata";
 import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
@@ -241,7 +242,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       const merged=seenReleases(stored);
       for(const {chapter} of [...fresh].reverse())merged.add(discoveryId(chapter));
       storeLocal(seenKey,[...merged].slice(-5000));
-      if (web) setSeenNotice(filtered || feed.hasNextPage ? "Marked as seen" : "All caught up");
+      if (web) setSeenNotice(t(filtered || feed.hasNextPage ? "feed_marked" : "feed_caught_up"));
     };
     try { if(navigator.locks) await navigator.locks.request(seenKey,save); else await save(); }
     catch {notify("Could not save seen chapters.","error");}
@@ -346,6 +347,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     const status = saved
       ? t(onDevice && chapter.isDownloaded ? "update_download_both" : onDevice ? "chapter_saved_on_device" : "chapter_downloaded_on_server")
       : t(downloading ? "update_download_active" : "update_download_queued");
+    const liveJob = !saved && (deviceState === "downloading" || deviceState === "queued" && !downloading) ? job : undefined;
     const StatusIcon = saved ? Check : downloading ? Loader2 : Clock3;
 
     return <div key={chapter.id} className="yomi-update-chapter" data-read={chapter.isRead || undefined}
@@ -368,13 +370,15 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
             onClick={(event) => selection.toggle(chapter.id, event.shiftKey)}
             onChange={() => undefined}
             onKeyDown={(event) => { if (rangeKey(event)) selection.toggle(chapter.id, true); }} />
-          : deviceState && job.userPaused ? <Link className="yomi-text-link" to="/downloads">Paused</Link> : saved || downloading || queued
-            ? <span className="yomi-update-download" data-saved={saved || undefined} role="img" aria-label={status} data-tooltip="">
-              <StatusIcon aria-hidden="true" className={!saved && downloading ? "animate-spin" : undefined} />
+          : deviceState && job.userPaused ? <Link className="yomi-text-link flex items-center gap-1" to="/downloads">{web && <TransferGlyph job={job} />}Paused</Link> : saved || downloading || queued
+            ? <span className="yomi-update-download" data-saved={saved || undefined} role="img" aria-label={liveJob?.waitingForNetwork ? t("transfer_wait") : status} data-tooltip="">
+              {web ? <TransferGlyph job={liveJob} phase={liveJob ? undefined : saved ? "saved" : downloading ? "active" : "queued"}
+                fraction={serverState === DownloadState.Downloading ? queuedJob?.progress : undefined} />
+                : <StatusIcon aria-hidden="true" className={!saved && downloading ? "animate-spin" : undefined} />}
             </span>
             : <button type="button" className="yomi-icon-button yomi-update-download" aria-label={actionLabel}
               data-tooltip={!canAct ? t("update_download_reconnect") : failed ? actionLabel : t(onDeviceTarget ? "save_on_device" : "download_on_server")}
-              disabled={busy || !canAct} onClick={() => void downloadOne(chapter, onDeviceTarget)}><CircleArrowDown aria-hidden="true" /></button>}
+              disabled={busy || !canAct} onClick={() => void downloadOne(chapter, onDeviceTarget)}>{web ? <TransferGlyph phase={failed ? "failed" : "ready"} /> : <CircleArrowDown aria-hidden="true" />}</button>}
       </div>
     </div>;
   };
@@ -393,7 +397,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const bulkAction = (action: ChapterAction, label: string, count = selected.length) =>
     <button type="button" className="yomi-button yomi-button-secondary" disabled={!canAct || busy || !count}
       onClick={() => void apply(action)}>{action === "bookmark" && <Bookmark aria-hidden="true" />}{label}</button>;
-  const refresh = <button aria-label="Refresh feed" data-tooltip="" className={web ? "yomi-icon-button" : "yomi-text-link"}
+  const refresh = <button aria-label={t("feed_refresh")} data-tooltip="" className={web ? "yomi-icon-button" : "yomi-text-link"}
     disabled={busy || feed.isFetching} onClick={() => void feed.refetch()}>
     {web ? <RefreshCw aria-hidden="true" className={feed.isFetching ? "animate-spin" : ""} /> : "Refresh feed"}
   </button>;
@@ -441,34 +445,38 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         {feedFilter(Download, language === "en" ? "On device" : t("on_device"), download === "device",
           () => setView({ download: download === "device" ? "all" : "device" }))}
       </div>
-      <label className="yomi-search"><Search aria-hidden="true" /><input type="search" aria-label={language === "en" ? "Search titles" : t("search_library")} placeholder={language === "en" ? "Search titles…" : t("search_library")} disabled={busy} value={search} onChange={event => setView({ search: event.target.value })} /></label>
-      {web && refresh}
+      <div className={web ? "feed-search" : "contents"}>
+        <label className="yomi-search"><Search aria-hidden="true" /><input type="search" aria-label={language === "en" ? "Search titles" : t("search_library")} placeholder={language === "en" ? "Search titles…" : t("search") + "…"} disabled={busy} value={search} onChange={event => setView({ search: event.target.value })} /></label>
+        {web && refresh}
+      </div>
     </div>
     {!web && <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>
       {viewControls}
       {selectionButton}
     </div>}
-    <div className={web ? "mb-4 flex flex-wrap items-center gap-2.5" : "mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"}>
+    <div className={web ? "feed-actions" : "mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"}>
+      <div className={web ? undefined : "contents"}>
       <button className={web ? "feed-filters" : "yomi-text-link"} disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
         {web && <SlidersHorizontal size={16} aria-hidden="true" />}
-        Release filters{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length) : ""}
+        {t("feed_filters")}{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length) : ""}
         {web && <ChevronDown size={16} aria-hidden="true" />}
       </button>
       {!web && refresh}
-      {seenKey && mode==="discovered" && <>
-        <label className={web ? "feed-toggle flex items-center gap-2" : "flex items-center gap-2"}>
+      {seenKey && mode==="discovered" && <label className={web ? "feed-toggle flex items-center gap-2" : "flex items-center gap-2"}>
           {web ? <span className="yomi-switch">{unseen}<span /></span> : unseen}
-          Unseen only
-        </label>
-        <button className={web ? "yomi-button feed-seen" : "yomi-text-link"}
+          {t("feed_unseen")}
+        </label>}
+      </div>
+      <div className={web ? undefined : "contents"}>
+        {seenKey && mode==="discovered" && <button className={web ? "yomi-button feed-seen" : "yomi-text-link"}
           disabled={busy || !scope.valid || !fresh.length || feed.isFetching || !canAct || feed.isError}
           onClick={()=>void markSeen()}>
           {web ? <><CheckCheck aria-hidden="true" /><span aria-live="polite">
-            {fresh.length ? `Mark ${fresh.length} as seen` : seenNotice || "Mark as seen"}
+            {fresh.length ? t("feed_mark_count",{count:fresh.length}) : seenNotice || t("feed_mark")}
           </span></> : `Mark listed as seen (${fresh.length})`}
-        </button>
-      </>}
-      {web && selectionButton}
+        </button>}
+        {web && selectionButton}
+      </div>
     </div>
     {web && !openFilters && hiddenScope && <button className="room-scope" onClick={() => setOpenFilters(true)}>{hiddenScope}</button>}
     {staleRules && !collections.isFetching && <p className="mb-3 text-sm" role="alert">Release filters need review. Reconnect or reset the filters to continue.</p>}

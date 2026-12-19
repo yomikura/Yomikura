@@ -5,10 +5,17 @@ export type ReaderZoom = { scale: number; panX: number; setPanX: (value: number)
 export const ReaderZoomContext = createContext<ReaderZoom | null>(null);
 
 /** One scale for the reading session, including pages mounted after scrolling. */
-export function useReaderZoom(surface: RefObject<HTMLDivElement>, vertical: boolean, disableZoomOut: boolean, beforeChange?: () => void, doubleTapZoom = true, minimum = .5) {
+export function useReaderZoom(surface: RefObject<HTMLDivElement>, vertical: boolean, disableZoomOut: boolean, beforeChange?: () => void, doubleTapZoom = true, minimum = .5, initialScale?: number) {
   const [mountedSurface, onSurfaceRef] = useState<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(1), [panX, setPanX] = useState(0);
   const current = useRef(scale); current.current = scale;
+  const initialized = useRef(false);
+  useLayoutEffect(() => {
+    if (initialized.current || initialScale === undefined) return;
+    initialized.current = true;
+    current.current = boundedReaderZoom(initialScale, disableZoomOut, minimum);
+    setScale(current.current);
+  }, [initialScale, disableZoomOut, minimum]);
   const currentPan = useRef(panX); currentPan.current = panX;
   const onBefore = useRef(beforeChange); onBefore.current = beforeChange;
   const suppressUntil = useRef(0);

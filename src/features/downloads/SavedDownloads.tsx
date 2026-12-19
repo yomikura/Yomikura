@@ -1,6 +1,8 @@
+import { keepsCancelled, retentionKey, sweepCancelled, type RetentionScope } from "../../api/suwayomi/offlineCache";
+import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { libraryInventoryKey } from "../../api/suwayomi/backendIdentity";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, HardDrive, Pin, Trash2, Wrench, X } from "lucide-react";
@@ -19,8 +21,35 @@ export { storageSize as formatBytes };
 
 type Book = { id: number | string; title: string; thumbnailUrl?: string | null };
 
+function CancelledPages({owner}: {owner: RetentionScope}) {
+  const {t} = useTranslation();
+  const [keep,setKeep] = useState(() => keepsCancelled(owner));
+  const [retry,setRetry] = useState<boolean>();
+  const [pending,setPending] = useState(false);
+  const change = async (enabled: boolean) => {
+    setPending(true);
+    setRetry(undefined);
+    try {
+      if (enabled) localStorage.setItem(retentionKey(owner), "1");
+      else localStorage.removeItem(retentionKey(owner));
+      setKeep(enabled);
+      await sweepCancelled(owner, !enabled);
+    } catch { setRetry(enabled); }
+    finally { setPending(false); }
+  };
+  return <div className="space-y-2">
+    <label className="flex cursor-pointer items-center gap-2">
+      <input type="checkbox" checked={keep} disabled={pending} onChange={event => void change(event.target.checked)} />
+      {t("retain_cancelled")}
+    </label>
+    <p>{t("retention_note")}</p>
+    {retry !== undefined && <p role="alert">Storage change unconfirmed. <button className="yomi-text-link" onClick={()=>void change(retry)}>Retry</button></p>}
+  </div>;
+}
+
 export function StoragePanel({ savedBytes, onReview }: { savedBytes: number; onReview: () => void }) {
   const { cachedChapters, storageUsage, storageQuota } = useDownloadStore();
+  const owner = useProgressBackend();
   const complete = cachedChapters.every(chapter => chapter.totalSizeBytes > 0);
   return <div className="saved-space">
     <StorageLocations chapters={cachedChapters} />
@@ -33,6 +62,7 @@ export function StoragePanel({ savedBytes, onReview }: { savedBytes: number; onR
       </> : <p role="status">Storage estimate unavailable</p>}
       <p>Offline chapters in this library <strong>{!savedBytes && !complete ? "Unknown" : (complete ? "" : "At least ") + storageSize(savedBytes)}</strong></p>
       <p>The estimated {isTauri() ? "WebView2" : "browser"} quota includes other site data. Free disk space may differ.</p>
+      {!isTauri() && owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}
       {cachedChapters.length > 0 && <button type="button" className="yomi-button yomi-button-secondary" onClick={onReview}>Review copies</button>}
     </aside>
   </div>;
@@ -75,7 +105,7 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
     </div>
     {active.map(([id, progress]) => {
       const label = [progress.mangaTitle, progress.chapterName].filter(Boolean).join(" · ") || "Chapter download";
-      return <div key={id} className="yomi-commandbar"><div className="yomi-commandbar-copy"><span className={`status ${progress.status === "error" ? "is-error" : progress.status === "queued" ? "is-idle" : ""}`} /><div><strong>{progress.pausing ? "Pausing…" : progress.userPaused ? "Paused on this device" : progress.waitingForNetwork ? "Waiting for an unmetered connection" : progress.status === "queued" ? "Queued" : progress.status === "error" ? progress.repair ? "Repair needs attention" : "Download needs attention" : progress.repair ? "Repairing" : "Saving"} · {label}</strong><span>{progress.total ? `${progress.progress} of ${progress.total} pages` : "Preparing pages"}{progress.attempts ? ` · attempt ${progress.attempts}` : ""}{progress.error ? ` · ${progress.error}` : ""}</span>{progress.total > 0 && <progress value={progress.progress} max={progress.total} aria-label={label} />}</div></div><div className="flex items-center gap-2">{progress.status!=="error" && <button type="button" className="yomi-button yomi-button-secondary"
+      return <div key={id} className="yomi-commandbar"><div className="yomi-commandbar-copy">{!isTauri() ? <TransferGlyph job={progress} /> : <span className={`status ${progress.status === "error" ? "is-error" : progress.status === "queued" ? "is-idle" : ""}`} />}<div><strong>{progress.pausing ? "Pausing…" : progress.userPaused ? "Paused on this device" : progress.waitingForNetwork ? "Waiting for an unmetered connection" : progress.status === "queued" ? "Queued" : progress.status === "error" ? progress.repair ? "Repair needs attention" : "Download needs attention" : progress.repair ? "Repairing" : "Saving"} · {label}</strong><span>{progress.total ? `${progress.progress} of ${progress.total} pages` : "Preparing pages"}{progress.attempts ? ` · attempt ${progress.attempts}` : ""}{progress.error ? ` · ${progress.error}` : ""}</span>{progress.total > 0 && <progress value={progress.progress} max={progress.total} aria-label={label} />}</div></div><div className="flex items-center gap-2">{progress.status!=="error" && <button type="button" className="yomi-button yomi-button-secondary"
         disabled={progress.pausing} aria-label={(progress.userPaused?"Resume save · ":"Pause save · ")+label}
         onClick={()=>void onHold(Number(id),!!progress.userPaused)}>{progress.userPaused?"Resume":"Pause"}</button>}
       {progress.status === "error" && <button className="yomi-button yomi-button-secondary" onClick={() => void onRetry(Number(id))}>Retry</button>}<button className="yomi-icon-button danger" aria-label={`Cancel download · ${label}`} onClick={() => onCancel(Number(id))}><X /></button></div></div>;

@@ -1,0 +1,13 @@
+.room-activity { max-width:min(440px,94vw); font-size:14px; color:var(--text) }
+.room-activity section { padding:16px 0; border-top:1px solid var(--line); color:var(--text-muted); font-size:13px }
+.room-activity h3,.room-activity section div,.room-activity footer { display:flex; gap:10px; align-items:center }
+.room-activity h3 { font-size:15px; font-weight:600; color:var(--text-strong); margin-bottom:8px }
+.room-activity h3 svg { width:17px; height:17px; color:var(--room-accent) }
+.room-activity b { margin-inline-start:auto; font-weight:550; font-variant-numeric:tabular-nums; white-space:nowrap }
+.room-activity section div { min-height:46px; padding-block:5px }
+.room-activity section div span { min-width:0 }
+.room-activity bdi { display:block; color:var(--text-strong); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.room-activity small { font-size:12px }
+.room-activity section strong { margin-inline-end:12px }
+.room-activity progress { display:block; width:100%; height:7px; accent-color:var(--room-accent); margin-top:8px }
+.room-activity footer { justify-content:flex-end }

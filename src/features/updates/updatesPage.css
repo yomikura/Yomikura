@@ -125,9 +125,6 @@
   .yomi-update-chapter-actions time { max-width: 60px; text-align: end; }
 }
 
-
-/* The selection button follows Filters directly in private or publication-date views. */
-.feed-filters + button { margin-inline-start:auto; }
 @media (forced-colors: active) {
   .feed-toggle input { opacity:1; }
   .feed-toggle .yomi-switch > span { display:none; }

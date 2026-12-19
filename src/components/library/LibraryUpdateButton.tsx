@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
@@ -15,6 +16,7 @@ function formatIntervalHours(hours: number): string {
 export function LibraryUpdateButton({ showLastCheck = false, compact = false, primary = false, global = false }: {
   global?: boolean; showLastCheck?: boolean; compact?: boolean; primary?: boolean;
 }) {
+  const {t} = useTranslation();
   const backend = useProgressBackend();
   const { isRunning, isStarting, isStopping, finishedJobs, totalJobs, startedAt, startUpdate, canUpdate, stopUpdate, error, statusError, retryStatus, statusLoading } =
     useLibraryUpdate();
@@ -37,7 +39,7 @@ export function LibraryUpdateButton({ showLastCheck = false, compact = false, pr
     ? totalJobs > 0
       ? `Updating ${finishedJobs}/${totalJobs}`
       : "Updating library…"
-    : isStarting ? "Requesting update…" : statusLoading ? "Checking status…" : global ? "Check entire library" : "Check for updates";
+    : isStarting ? "Requesting update…" : statusLoading ? "Checking status…" : global ? "Check entire library" : t("check_arrivals");
 
   const title =
     intervalHours > 0

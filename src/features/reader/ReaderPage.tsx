@@ -450,7 +450,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         try { await state.saveChapterToDevice(row.id,activeChapter.mangaTitle,progressTarget,{
           mangaId:activeChapter.mangaId,name:row.name,chapterNumber:row.chapterNumber,sourceOrder:row.sourceOrder,
           scanlator:row.scanlator,unread:true,sourceId:chapter?.manga.sourceId==null ? undefined : String(chapter.manga.sourceId),
-        }); }
+        }, true); }
         catch { if (!closed) notify("Offline save needs attention. Check Downloads.","error"); }
       }
     })();
@@ -475,7 +475,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         const isAlreadyDownloaded = saved(ch.id);
         if (!isAlreadyDownloaded) {
           try {
-            await downloadChapter(ch.id, activeChapter.mangaTitle, progressTarget);
+            await downloadChapter(ch.id, activeChapter.mangaTitle, progressTarget, true);
           } catch (err) {
             console.error("Failed background auto-download for chapter:", ch.id, err);
           }
@@ -617,7 +617,22 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const readingSurface = useRef<HTMLDivElement | null>(null);
   const pagedPosition = useRef<"turn" | "layout" | "jump">("turn");
   const alignToPageEnd = useRef(false);
-  const zoom = useReaderZoom(readingSurface, readerMode === "WEBTOON", lockZoom, () => { webtoon.cancel(); clearTimeout(pointerClickTimer.current); }, readerPreferences.doubleTapZoom, minZoom);
+  const rememberScale = !isTauri() && !incognitoAtEntry && !experience.privacyCurtain &&
+    (progressTarget.isDemo || !!progressTarget.libraryId && override?.savedFor === progressTarget.libraryId);
+  const zoom = useReaderZoom(readingSurface, readerMode === "WEBTOON", lockZoom, () => { webtoon.cancel(); clearTimeout(pointerClickTimer.current); }, readerPreferences.doubleTapZoom, minZoom,
+    mangaId === undefined ? undefined : rememberScale ? override?.zoomScale ?? 1 : 1);
+  // Only persist a settled scale after the reader opts into title-specific settings.
+  // Avoid writing during pinch/wheel input, or while the initial scale is restoring.
+  useEffect(() => {
+    if (!activeChapter || !rememberScale || !override || (override.zoomScale ?? 1) === zoom.scale) return;
+    const timer = window.setTimeout(() => {
+      const state = useSettingsStore.getState();
+      if (state.activeProfileId === profile && isCurrentProgressBackend(progressTarget) && !state.experience.incognito &&
+          !state.experience.privacyCurtain && state.mangaSettingsOverrides[overrideKey!] === override)
+        setMangaOverride(activeChapter.mangaId, { zoomScale:zoom.scale }, progressTarget);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [activeChapter, rememberScale, override, zoom.scale, profile, progressTarget, overrideKey, setMangaOverride]);
   const setReadingSurface = useCallback((element: HTMLDivElement | null) => {
     readingSurface.current = element;
     zoom.onSurfaceRef(element);
@@ -870,6 +885,35 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     const target = Math.min(Math.max(0, pageIndex), pages.length - 1);
     changePageWithTransition(target, { exactPage: true, instant });
   }, [pages.length, changePageWithTransition]);
+
+  // A scrub is one excursion, even if keyboard repeat crosses several pages.
+  // Never carry a return point into a different chapter, profile or reader session.
+  const [origin, setOrigin] = useState<(ReaderCursor & { fraction?: number })>();
+  useLayoutEffect(() => { setOrigin(undefined); }, [activeChapterId, readerMode]);
+  const jumpFromControls = (index: number, instant = false) => {
+    if (!isTauri() && activeChapter && index !== currentPage) {
+      // Capture before jump() resets the mutable reading line.
+      const fraction = readerMode === "WEBTOON" ? webtoon.fraction.current : undefined;
+      setOrigin(previous => previous ?? { chapterId:activeChapter.id, pageIndex:currentPage, fraction });
+    }
+    handleJumpToPage(index, instant);
+  };
+  // Forget the excursion after returning manually so the next jump gets a fresh start.
+  useEffect(() => {
+    if (origin && origin.pageIndex === currentPage && !aligningStrip && !isTransitioning) setOrigin(undefined);
+  }, [currentPage, aligningStrip, isTransitioning]);
+  const returnPoint = origin && activeChapter?.id === origin.chapterId && origin.pageIndex !== currentPage &&
+    origin.pageIndex < pages.length ? origin : undefined;
+  const returnToPage = () => {
+    if (!returnPoint) return;
+    setIsAutoScrolling(false);
+    setOrigin(undefined);
+    if (readerMode === "WEBTOON") {
+      restored.current = undefined;
+      webtoon.jump(returnPoint.chapterId, returnPoint.pageIndex, returnPoint.fraction);
+    } else handleJumpToPage(returnPoint.pageIndex, true);
+    readingSurface.current?.focus({preventScroll:true});
+  };
 
   const syncConflict = !incognitoAtEntry && activeChapter && !reviewedSync.has(activeChapter.id)
     ? manualConflict.current.get(activeChapter.id) ?? activeChapter.syncConflict : undefined;
@@ -1157,6 +1201,11 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         if (action === "nextChapter" && activeGap) { void confirmNextGap(); return; }
         if (action === "nextChapter" && readerPreferences.pauseBetweenChapters) {
           setTransitionTarget(id); setShowOverlay(true);
+        } else if (readerMode === "WEBTOON" && canJoin && streamRef.current.some(ch => ch.id === id)) {
+          // Use the buffered strip in both directions instead of discarding its
+          // measured image heights and creating a second reading session.
+          restored.current = undefined;
+          webtoon.jump(id, 0);
         } else navigate("/reader/" + id);
       } else if (action === "nextPage" || action === "prevPage") {
         const direction = (action === "nextPage") !== (readerMode === "RTL") ? 1 : -1;
@@ -1193,7 +1242,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     showOverlay,
     showShortcuts,
     focusedShortcuts, isAutoScrolling, transitionTarget, pageToolsOpen, turnReady, blocked, display.toggleFullscreen, notify, autoScrollSpeed, updateExperience, readerPreferences.turnSeconds,
-    horizontal, currentPage, pages.length, idxA, idxB, isTransitioning, handleJumpToPage, prevChapterId, nextChapterId, activeGap, confirmNextGap, readerPreferences.pauseBetweenChapters,
+    horizontal, canJoin, webtoon.jump, currentPage, pages.length, idxA, idxB, isTransitioning, handleJumpToPage, prevChapterId, nextChapterId, activeGap, confirmNextGap, readerPreferences.pauseBetweenChapters,
   ]);
 
   if (!serverBaseUrl) {
@@ -1355,7 +1404,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         <span aria-hidden="true">{currentPage + 1}</span>
         <input type="range" aria-label={t("reader_vertical_navigator")} aria-orientation="vertical"
           aria-valuetext={t("page_position", { page: currentPage + 1, total: pages.length })}
-          min={0} max={pages.length - 1} value={currentPage} onChange={(event) => handleJumpToPage(event.currentTarget.valueAsNumber, true)} />
+          min={0} max={pages.length - 1} value={currentPage} onChange={(event) => jumpFromControls(event.currentTarget.valueAsNumber, true)} />
         <span aria-hidden="true">{pages.length}</span>
       </div>}
       {transitionTarget && <section className="yomi-chapter-transition" aria-label={t("reader_transition_region")}><h2>{t("reader_transition_ready")}</h2><p>{t("reader_transition_detail", { chapter: activeChapter.name })}</p><div><button className="yomi-button yomi-button-secondary" onClick={() => setTransitionTarget(undefined)}>{t("reader_stay_here")}</button><button className="yomi-button yomi-button-primary" onClick={() => { if (horizontal && currentPage === pages.length-1 && transitionTarget === nextChapterId) navigatePage(1,true); else if (activeGap && transitionTarget === nextChapterId) void confirmNextGap(); else navigate(`/reader/${transitionTarget}`); }}>{t("continue_reading")}</button></div></section>}
@@ -1384,7 +1433,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         mangaTitle={activeChapter.mangaTitle}
         chapterName={activeChapter.name}
         chapterPicker={{
-          chapters: pickerChapters,
+          chapters: pickerChapters, bookmarks: chapterBookmarks,
           download: !mockMode && !activeChapter.localPath && connectionStatus === "connected" && progressTarget.libraryId && !readingSequence.data?.offline
             ? {backend: progressTarget, profile, mangaId:activeChapter.mangaId, title:activeChapter.mangaTitle} : undefined,
           activeChapterId: activeChapter.id, currentPage, pending: readingSequence.isPending,
@@ -1424,7 +1473,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         hasOverride={hasOverride}
         onToggleOverride={handleToggleOverride}
         buildPageUrl={buildPageUrl}
-        onJumpToPage={handleJumpToPage}
+        onJumpToPage={jumpFromControls}
+        returnPage={returnPoint?.pageIndex}
+        onReturn={returnToPage}
         onHeaderRef={webtoon.onHeaderRef}
         onFooterRef={onFooterRef}
         isAutoScrolling={isAutoScrolling}
@@ -1502,7 +1553,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
               <div key={streamCh.id} className="flex w-full flex-col">
                 {ci > 0 && (
                   <div className="border-t border-white/5 bg-ink-950/80 py-2 text-center text-xs font-semibold uppercase tracking-widest text-slate-500">
-                    {streamCh.name}
+                    {isTauri() ? streamCh.name : <span className="chapter-seam">
+                    <span>{t("reader_end_next")}</span><bdi>{streamCh.name}</bdi>
+                  </span>}
                   </div>
                 )}
                 <div className="flex flex-col" style={{ rowGap: stripPageGap }}>

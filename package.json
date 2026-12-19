@@ -9,7 +9,7 @@
     "build": "node scripts/generate-license-notices.mjs && tsc -b && vite build --configLoader native",
     "preview": "vite preview --configLoader native",
     "typecheck": "tsc -b",
-    "test": "vitest run src --configLoader native",
+    "test": "vitest run --dir src --configLoader native",
     "test:release-artifacts": "node --test scripts/release-artifacts.test.mjs scripts/managed-runtime.test.mjs",
     "test:e2e": "playwright test",
     "verify-desktop": "pwsh -NoProfile -File scripts/verify-desktop.ps1",

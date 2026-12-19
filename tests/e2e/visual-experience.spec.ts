@@ -214,6 +214,7 @@ test("desktop Library keeps its controls on screen and remembers the icon rail",
       inline: element.scrollWidth - element.clientWidth,
       block: element.scrollHeight - element.clientHeight,
     }))).toEqual({ inline: 0, block: 0 });
+    await expect(rail.getByRole("button", { name:"Activity", exact:true })).toBeInViewport({ ratio:1 });
     for (const name of ["Library", "Discover", "Updates", "Downloads", "History", "Settings"]) {
       await expect(rail.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
@@ -558,4 +559,21 @@ test("collection arrows, direct selection and finder keep the active shelf cente
   await expect(page.getByRole("option",{name:"Collection 54",exact:true})).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog",{name:"Collections"})).toHaveCount(0);
+});
+
+test("Library returns to the prior collection offset independently of the other shelf", async({page,baseURL})=>{
+  await page.setViewportSize({width:1360,height:800});
+  await libraryFixture(page,512,baseURL!);
+  const views=page.getByRole("group",{name:"Library views"});
+  const all=views.getByRole("button",{name:"All",exact:true});
+  const collection=views.getByRole("button",{name:longCollection,exact:true});
+  await page.evaluate(()=>window.scrollTo(0,1200));
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(1200);
+  await collection.click();
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
+  await page.evaluate(()=>window.scrollTo(0,650));
+  await all.click();
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(1200);
+  await collection.click();
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(650);
 });

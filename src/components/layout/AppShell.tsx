@@ -1,3 +1,4 @@
+import { ActivityButton } from "../library/ActivityButton";
 import { SettingsActivity } from "../settings/SettingsActivity";
 import { quickOwner } from "../../app/quickDraft";
 import { flushSync } from "react-dom";
@@ -16,7 +17,7 @@ import { useModalFocus } from "../../hooks/useModalFocus";
 import { UpdateNotificationBanner } from "../UpdateNotificationBanner";
 import { useDeviceProfileBootstrap } from "../../hooks/useDeviceProfile";
 import { useScheduledBackup } from "../../hooks/useScheduledBackup";
-import { getCachedChapters, normalizeCacheServerUrl } from "../../api/suwayomi/offlineCache";
+import { getCachedChapters, normalizeCacheServerUrl, sweepCancelled } from "../../api/suwayomi/offlineCache";
 import { useProgressSynchronization } from "../../hooks/useProgressSynchronization";
 import { useDownloadCleanup } from "../../hooks/useDownloadCleanup";
 import { ProgressSyncStatus } from "../ProgressSyncStatus";
@@ -133,6 +134,19 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
   useScheduledBackup();
   useProgressSynchronization();
   useDownloadCleanup();
+
+  useEffect(() => {
+    if (isTauri() || !hasHydrated || !serverBaseUrl) return;
+    const sweep = () => {
+      try {
+        void sweepCancelled({ serverBaseUrl, isDemo:mockMode,
+          libraryId:mockMode ? undefined : rememberedLibrary(serverBaseUrl)?.marker }).catch(() => undefined);
+      } catch { /* An unverified address cannot own cleanup. */ }
+    };
+    sweep();
+    const timer = window.setInterval(sweep, 15 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [hasHydrated, mockMode, serverBaseUrl, libraryRevision]);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -288,6 +302,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
           {desktopNav.map((item) => (
             <ShellNavLink key={item.path} item={item} />
           ))}
+          {!isTauri() && <ActivityButton labelled />}
         </nav>
         {navigation.quick && isTauri() && <QuickButton open={openQuick} />}
         <div className="yomi-sidebar-footer">
@@ -1000,7 +1015,7 @@ export function WelcomeOnboarding({
   );
 }
 
-function SidebarNavIcon({ icon: Icon, selected }: { icon: NavItem["icon"]; selected: boolean }) {
+function SidebarNavIcon({ icon: Icon, selected, compact }: { icon: NavItem["icon"]; selected: boolean; compact?: boolean }) {
   const glyph = useRef<SVGSVGElement>(null);
   const previous = useRef(selected);
   useLayoutEffect(() => {
@@ -1008,7 +1023,7 @@ function SidebarNavIcon({ icon: Icon, selected }: { icon: NavItem["icon"]; selec
     previous.current = selected;
     if (glyph.current) glyph.current.dataset.navMotion = selected ? "enter" : "leave";
   }, [selected]);
-  return <Icon ref={glyph} aria-hidden="true" />;
+  return <Icon ref={glyph} className={compact ? "h-4 w-4" : undefined} aria-hidden="true" />;
 }
 
 function ShellNavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
@@ -1093,7 +1108,7 @@ function MobileNav({ openQuick }: { openQuick: () => void }) {
               aria-label={label}
               aria-current={active ? "page" : undefined}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <SidebarNavIcon icon={Icon} selected={active} compact />
               {(navigation.labels || active) && <span className="max-w-full break-words">{label}</span>}
             </Link>
           );

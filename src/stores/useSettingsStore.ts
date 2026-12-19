@@ -50,6 +50,7 @@ export interface ServerProfile {
 }
 
 export interface MangaOverride {
+  zoomScale?: number;
   savedFor?:string;
   layout?: import("./readerExperience").PageLayout;
   tapLayout?: import("./readerExperience").ReaderExperience["tapLayout"];

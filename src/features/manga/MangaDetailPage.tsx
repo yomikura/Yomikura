@@ -226,7 +226,7 @@ export default function MangaDetailPage() {
       (policy.scanlator === "all" || chapter.scanlator === policy.scanlator));
     const hasPosition = unread && ((unread.lastPageRead ?? 0) > 0 || unread.hasPosition);
     const action = hasPosition ? "resume_reading" : started ? "continue_chapter" : "start_reading";
-    return { unread, first: eligible[0], action } as const;
+    return { unread, first: eligible[0], action, eligible } as const;
   }, [projectedChapters, chapterPolicies, serverBaseUrl, mockMode, mangaId, cachedChapterIds, experience.downloadedOnly]);
   const firstUnreadChapter = continuation.unread;
 
@@ -412,7 +412,7 @@ export default function MangaDetailPage() {
             </div>
 
             {!isTauri() && reading && !isChaptersLoading && <ReadingAvailability backend={policyBackend}
-              copies={offlineChapters} mangaId={parsedMangaId} title={manga.title} chapter={reading} />}
+              copies={offlineChapters} mangaId={parsedMangaId} title={manga.title} chapter={reading} sequence={continuation.eligible} />}
             {firstUnreadChapter && position && <small className="folio-position">{position}</small>}
               </div>
           </div>

@@ -182,3 +182,7 @@ ame\, \lang\, \isNsfw\, \isInstalled\, \iconUrl\, and \ersionName\.
 
 ### \updateExtension(input: UpdateExtensionInput!)\ mutation
 - Used to install or uninstall an extension by its \pkgName\ (passed as \id\).
+
+### Optional Web retention after cancellation
+
+The default is immediate cleanup. Downloads → Storage offers per-library temporary retention for individual browser saves. Only matching verified checkpoints can be reused. Cancelling with retention enabled leaves a dormant failed job with an expiry, never a completed chapter. The bound is 100 MiB of checkpoint pages per library and 24 hours from cancellation. The active Web client sweeps on open and every 15 minutes. Physical reclamation can lag while the browser is closed or storage is unavailable. Explicit removal, repairs, private cancellation and server queue actions do not opt into retention. The manifest and each cached page are validated again on a new request. An older client can show a retained row as a failed job.

@@ -15,7 +15,7 @@
   align-items: center;
   gap: 4px;
 }
-.web-room .room-utilities .yomi-nav-link { min-width: 0; }
+.web-room .room-utilities .yomi-nav-link { min-width: 0; padding-inline-end:4px; }
 .web-room .room-utilities .yomi-nav-link span { overflow: hidden; text-overflow: ellipsis; }
 .web-room .room-utilities .yomi-icon-button { width: 40px; height: 40px; background: transparent; }
 .web-room .yomi-rail-compact .room-utilities { grid-template-columns: minmax(0,1fr); }
@@ -30,6 +30,12 @@
 }
 @media (max-height: 560px) {
   .web-room .yomi-sidebar .yomi-sidebar-scene { height: 58px; }
+}
+
+@media (max-height: 500px) {
+  .web-room .yomi-rail-compact .yomi-sidebar { padding-block:8px; }
+  .web-room .yomi-rail-compact .yomi-primary-nav { margin-top:8px; gap:1px; }
+  .web-room .yomi-rail-compact .yomi-nav-link { min-height:36px; }
 }
 
 /* The text and its backing change together. Keep the original art visible
@@ -240,7 +246,7 @@
   .web-room .journal-art p { font-size:12px; max-width:90%; }
   .web-room .journal-tools { margin-block:10px 8px; }
   .feed-tabs { width:100%; column-gap:12px; }
-  .web-room .yomi-updates .yomi-search { flex:1; min-width:0; }
+  .feed-search { max-width:none }
   .web-room .journal-tabs { gap:2px; }
   .web-room .journal-tabs button { padding-inline:8px; }
 
@@ -264,9 +270,6 @@
   .feed-tabs button { transition:background-size var(--room-feedback) var(--room-ease), color var(--room-feedback); }
   .feed-filters svg:last-child { transition:rotate var(--room-feedback) var(--room-ease); }
   /* The sidebar keeps its own width and padding transitions. */
-  .web-room .yomi-primary-nav [data-nav-destination=history] { --nav-icon-gesture:rotate(-24deg); --nav-icon-settle:rotate(3deg); --nav-icon-rest:none; }
-  .web-room .yomi-primary-nav [data-nav-destination=discover] { --nav-icon-gesture:rotate(26deg); --nav-icon-settle:rotate(-3deg); --nav-icon-rest:none; }
-  .web-room:not(.reduce-motion) .yomi-sidebar [data-nav-destination=settings]:is(:hover,:focus-visible) > svg { rotate:22deg; }
   .web-room:not(.reduce-motion) :is(.yomi-button,.yomi-icon-button:where(:not(.yomi-rail-heading *)),.yomi-reader-control,.room-availability,.shelf-picker,.journal-tabs button,.folio-tabs button,.dq-tabs button,.yomi-settings-tabs button,.yomi-toolbar-button) {
     transition: background-color var(--room-feedback),color var(--room-feedback),border-color var(--room-feedback),box-shadow var(--room-feedback),scale var(--room-press) var(--room-ease);
   }
@@ -470,15 +473,6 @@
   .web-room .room-extension-tabs button { flex:1; white-space:normal; line-height:1.25; padding-inline:4px; }
 }
 
-.yomi-chapter-download svg.room-ring {
-  width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:2;
-  color:var(--room-accent); transform:rotate(-90deg); border-radius:50%;
-  background:radial-gradient(closest-side, transparent 75%,var(--room-wash) 76% 91%,transparent 92%);
-}
-@media(prefers-reduced-motion:no-preference) {
-  .web-room:not(.reduce-motion) .room-ring circle { transition:stroke-dasharray var(--room-feedback) linear; }
-}
-
 .web-room .yomi-settings-content .room-toggle {
   margin:0; gap:18px; font-size:14px; line-height:1.45;
 }
@@ -612,3 +606,112 @@
   .web-room:not(.reduce-motion) input:is([type=checkbox],[type=radio]):not(.yomi-preference-toggle input,.yomi-switch input)::before { transition:opacity var(--room-press); }
 }
 @keyframes room-tooltip { from { opacity:0; } }
+
+/* Individual strokes respond to selection while the hit target and label stay put.
+   Geometry follows the Library, Newspaper, History, Compass and Download icons. */
+.web-room .yomi-primary-nav [data-nav-destination] {
+  --nav-icon-gesture: scale(1.04);
+  --nav-icon-settle: scale(.99);
+  --nav-icon-rest: none;
+}
+.web-room :is(.yomi-sidebar,.yomi-compact-navigation) :is(.is-active,[aria-current=page]) .lucide-newspaper path:last-child,
+.web-room :is(.yomi-sidebar,.yomi-compact-navigation) :is(.is-active,[aria-current=page]) .lucide-compass path {
+  fill:currentColor;
+  fill-opacity:.45;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .web-room:not(.reduce-motion) :is(.yomi-compact-navigation,.yomi-sidebar) [data-nav-motion=enter] {
+    transform-origin:center;
+  }
+  .web-room:not(.reduce-motion) [data-nav-motion] > * { transform-origin:12px 12px; }
+  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path {
+    transform-origin:center bottom;
+    transform-box:fill-box;
+    animation:book-sway 320ms var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:nth-child(2) { animation-delay:35ms }
+  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:nth-child(3) { animation-delay:70ms }
+  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:last-child { animation-delay:105ms }
+  .web-room:not(.reduce-motion) .lucide-newspaper[data-nav-motion=enter] path:last-child {
+    transform-origin:14px 8px;
+    animation:press-ink 350ms var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .lucide-newspaper[data-nav-motion=enter] path:is(:nth-child(2),:nth-child(3)) {
+    stroke-dasharray:10; animation:write-line 270ms 40ms var(--room-ease) backwards;
+  }
+  .web-room:not(.reduce-motion) .lucide-history[data-nav-motion=enter] path:last-child {
+    animation:set-needle 440ms var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .lucide-compass[data-nav-motion=enter] path {
+    --swing:118deg; animation:set-needle 480ms var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .lucide-download[data-nav-motion=enter] :is(line,polyline) {
+    animation:drop-arrow 340ms var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .lucide-download[data-nav-motion=enter] path {
+    animation:catch-arrow 340ms var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .yomi-compact-navigation :is(a,button) {
+    transition:background-color var(--room-feedback),color var(--room-feedback);
+  }
+  .web-room:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle {
+    animation:lift-dot .32s var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle:nth-child(2) { animation-delay:45ms }
+  .web-room:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle:last-child { animation-delay:90ms }
+  .web-room:not(.reduce-motion) [data-nav-destination=settings] .lucide-settings path {
+    transform-origin:12px 12px;
+    transition:rotate .36s var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) [data-nav-destination=settings]:is(:hover,:focus-visible,.is-active) .lucide-settings path { rotate:45deg }
+  .web-room:not(.reduce-motion) :is(.yomi-icon-button,.yomi-search,.yomi-toolbar-button) .lucide-search path {
+    transform-origin:17px 17px;
+    transition:scale var(--room-feedback) var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) :is(.yomi-icon-button,.yomi-search,.yomi-toolbar-button):is(:hover,:focus-within) .lucide-search path { scale:1.32 }
+  .web-room:not(.reduce-motion) button[aria-pressed] .lucide-bookmark path {
+    fill:currentColor; fill-opacity:0; transform-origin:12px 4px;
+    transition:fill-opacity .2s,scale .24s var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) button[aria-pressed=true] .lucide-bookmark path { fill-opacity:1 }
+  .web-room:not(.reduce-motion) button:active .lucide-bookmark path { scale:1 .72 }
+}
+@keyframes book-sway { 33% {rotate:-17deg} 69% {rotate:5deg} }
+@keyframes press-ink { 0% {scale:.45;fill-opacity:0} 52% {scale:1.12;fill-opacity:.9} }
+@keyframes write-line { from {stroke-dashoffset:10} }
+@keyframes set-needle { 0% {rotate:var(--swing,150deg)} 65% {rotate:-14deg} 85% {rotate:4deg} }
+@keyframes drop-arrow { 0% {translate:0 -3px} 52% {translate:0 3px} 78% {translate:0 -1px} }
+@keyframes catch-arrow { 52% {translate:0 1px} }
+@keyframes lift-dot { 45% {translate:0 -4px} }
+
+.activity-trigger { position:relative }
+.activity-trigger[data-active]::after { content:""; position:absolute; top:5px; right:4px; width:7px; height:7px; border-radius:50%; background:var(--room-accent); outline:1px solid var(--ink-900) }
+@media(max-width:760px) { .yomi-reader-header-tools .activity-trigger { display:none } }
+
+.empty-companion { position:relative; width:fit-content; margin:auto }
+.empty-companion svg { display:none }
+.web-room .empty-companion img + svg { display:block; position:absolute; right:4%; bottom:6%; width:34px; height:34px; border-radius:50%; padding:7px; background:var(--ink-850); color:var(--room-accent) }
+.web-room .yomi-book-caption h2, .web-room .yomi-update-title-line h3, .web-room #book-title button { unicode-bidi:plaintext }
+.web-room .yomi-reader-title strong { unicode-bidi:plaintext }
+
+.web-room .yomi-primary-nav .activity-trigger[data-active]::after { top:calc(50% - 3px); right:15px }
+.web-room .yomi-rail-compact .activity-trigger[data-active]::after { top:6px; right:6px }
+.feed-search { display:flex; align-items:center; gap:8px; min-width:0; flex:1 1 176px; max-width:324px }
+.web-room .feed-search .yomi-search { min-width:0; flex:1 }
+.feed-search button { flex:none }
+.web-room .yomi-updates-header-actions { justify-content:flex-end }
+@media (min-width:761px) and (max-width:1199px) {
+  .web-room .yomi-updates-header-actions .yomi-button { padding-inline:8px; gap:5px }
+}
+.web-room .yomi-updates .journal-tools { justify-content:flex-end }
+.web-room .yomi-updates .feed-tabs { max-width:100% }
+.web-room .yomi-updates .feed-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px; justify-content:space-between }
+.feed-actions > div { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.feed-actions > div:last-child { margin-inline-start:auto }
+@media(min-width:761px) and (max-width:1199px) {
+  .web-room .feed-actions button { padding-inline:8px; gap:5px }
+  .web-room .feed-actions .feed-filters { padding-inline:0 }
+  .web-room .feed-tabs { column-gap:10px }
+  .web-room .feed-tabs button { gap:5px }
+  .web-room .feed-toggle::before { margin-inline:2px }
+}

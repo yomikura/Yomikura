@@ -15,7 +15,10 @@ vi.mock("../../api/suwayomi/offlineCache", async (importOriginal) => ({
   getCachedChapters: vi.fn(),
 }));
 vi.mock("../../stores/useDownloadStore", () => ({
-  useDownloadStore: { getState: () => ({ pauseForShutdown: vi.fn(), restoreDownloadJobs: vi.fn() }) },
+  useDownloadStore: Object.assign(
+    (select: (state: { activeDownloads: object }) => unknown) => select({activeDownloads:{}}),
+    { getState: () => ({ pauseForShutdown: vi.fn(), restoreDownloadJobs: vi.fn() }) },
+  ),
 }));
 vi.mock("../UpdateNotificationBanner", () => ({ UpdateNotificationBanner: () => null }));
 vi.mock("../library/LibraryUpdateNotice", () => ({ LibraryUpdateNotice: () => null }));

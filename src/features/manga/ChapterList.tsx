@@ -1,3 +1,4 @@
+import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import type { Removal, CopyTarget } from "../downloads/manualRemoval";
 import { useChapterGroups } from "./useChapterGroups";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
@@ -356,8 +357,7 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
           const download = activeDownloads[chapterId];
           const downloadActive = download?.status === "downloading" || download?.status === "queued";
           const canSaveBrowserCopy = (browserDeviceCopies || keepsLocalCopy && chapter.isDownloaded) && !isCached && !downloadActive;
-          const saving = !isTauri() && download?.status === "downloading" && !download.waitingForNetwork &&
-            download.total > 0 && download.progress < download.total ? download : undefined;
+          const saving = !isTauri() && download?.total ? download : undefined;
           const progress = !chapter.isRead && chapterProgressLabel(chapter, t);
           const pageCount = chapter.pageCount ?? 0;
           const page = (chapter.lastPageRead ?? -1) + 1;
@@ -375,30 +375,27 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
               {!selecting && <div className="flex shrink-0 items-center gap-2">
                 {chapter.isBookmarked && <Bookmark className="h-4 w-4 fill-current text-amber-300" aria-label={t("chapter_bookmarked")} />}
                 {localCopy(chapter) ? <button type="button" className={downloadButton} data-saved="" data-tooltip={t("chapter_remove_action")}
-                  aria-label={t("chapter_remove_download", { chapter: chapter.name })} onClick={() => startReview([chapterId])}><Check aria-hidden="true" /></button>
-                : download?.userPaused || download?.pausing ? <Link to="/downloads" className="yomi-text-link">Paused</Link>
+                  aria-label={t("chapter_remove_download", { chapter: chapter.name })} onClick={() => startReview([chapterId])}>{isTauri() ? <Check aria-hidden="true" /> : <TransferGlyph phase="saved" />}</button>
+                : download?.userPaused || download?.pausing ? <Link to="/downloads" className="yomi-text-link flex items-center gap-1">{!isTauri() && <TransferGlyph job={download} />}Paused</Link>
                 : downloadActive ? <button type="button" className={downloadButton}
                   aria-label={t("chapter_cancel_download", { chapter: chapter.name })} data-tooltip=""
                   aria-description={saving && saving.progress + " / " + saving.total}
                   onClick={() => cancelDownload(chapterId, backend ?? undefined)}>
-                  {saving ? <svg aria-hidden="true" viewBox="0 0 24 24" className="room-ring">
-                    <circle cx="12" cy="12" r="10" pathLength="1" strokeDasharray={saving.progress / saving.total + " 1"} />
-                    <path d="M9 9l6 6m0-6-6 6" />
-                  </svg> : download.status === "downloading" && !download.waitingForNetwork ? <Loader2 aria-hidden="true" className="animate-spin" /> : <X aria-hidden="true" />}
+                  {!isTauri() ? <TransferGlyph job={download} cancel /> : download.status === "downloading" && !download.waitingForNetwork ? <Loader2 aria-hidden="true" className="animate-spin" /> : <X aria-hidden="true" />}
                 </button>
                 : download?.status === "error" ? <button type="button" className={downloadButton + " danger"}
                   aria-label={t("chapter_retry_download", { chapter: chapter.name })} data-tooltip=""
                   onClick={() => offline && !mockMode ? notify(t("chapter_reconnect_download"), "info") : void retryDownload(chapterId, mangaTitle, backend ?? undefined).catch((error) => notify(error.message, "error"))}>
-                  <Download aria-hidden="true" />
+                  {isTauri() ? <Download aria-hidden="true" /> : <TransferGlyph phase="failed" />}
                 </button>
                 : removable(chapter) ? <button type="button" className={downloadButton} data-saved=""
-                  aria-label={"Remove server download of " + chapter.name} data-tooltip="" onClick={() => startReview([chapterId])}><Check aria-hidden="true" /></button>
+                  aria-label={"Remove server download of " + chapter.name} data-tooltip="" onClick={() => startReview([chapterId])}>{isTauri() ? <Check aria-hidden="true" /> : <TransferGlyph phase="saved" />}</button>
                 : chapter.isDownloaded && !keepsLocalCopy ? <span className={downloadButton} data-saved=""
-                  role="img" aria-label={t("chapter_downloaded_on_server")} data-tooltip=""><Check aria-hidden="true" /></span>
+                  role="img" aria-label={t("chapter_downloaded_on_server")} data-tooltip="">{isTauri() ? <Check aria-hidden="true" /> : <TransferGlyph phase="saved" />}</span>
                 : <button type="button" disabled={bulkBusy} className={downloadButton}
                   aria-label={t(keepsLocalCopy ? "chapter_save_offline" : "chapter_download_engine", { chapter: chapter.name })}
                   data-tooltip={t("chapter_download_action")} onClick={() => void queueChapters([chapterId], keepsLocalCopy)}>
-                  <Download aria-hidden="true" />
+                  {isTauri() ? <Download aria-hidden="true" /> : <TransferGlyph />}
                 </button>}
               </div>}
             </ChapterRowFrame>

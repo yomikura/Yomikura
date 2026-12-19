@@ -968,3 +968,28 @@ test("per-book offline window saves just the next unread chapter on this device"
   expect(data.pageFetches.includes(14)).toBe(false);
   expect(data.writes.some(x=>x.id===13)).toBe(false);
 });
+
+test("return after scrubbing recovers the same position in a tall page", async ({page}) => {
+  await page.setViewportSize({width:1280,height:800});
+  await fixture(page,{saved:1,tallPages:true});
+  const surface=readingSurface(page);
+  const seek=page.locator(".folio-slider input");
+  await expect(surface).toHaveAttribute("aria-busy","false");
+  await expect(seek).toHaveValue("1");
+  await page.mouse.move(480,360);
+  await page.mouse.wheel(0,690);
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(620);
+  await page.waitForTimeout(250);
+  const pos=()=>fullPage(page,12,1).evaluate(im=>im.getBoundingClientRect().top);
+  const before=await pos();
+  await seek.press("ArrowRight");
+  await expect(seek).toHaveValue("2");
+  const back=page.getByRole("button",{name:"Return to page 2"});
+  await expect(back).toBeVisible();
+  await back.press("Enter");
+  await expect(seek).toHaveValue("1");
+  await expect(surface).toHaveAttribute("aria-busy","false");
+  await expect.poll(async()=>Math.abs((await pos())-before)).toBeLessThan(4);
+  await expect(surface).toBeFocused();
+  await expect(back).toHaveCount(0);
+});

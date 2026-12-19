@@ -1,7 +1,8 @@
+import { TransferGlyph } from "../../components/ui/TransferGlyph";
 import { setDevicePin } from "../../api/suwayomi/offlineCache";
 import { LibraryCover } from "../../components/library/LibraryCover";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpDown, ChevronDown, GripVertical, Download, Play, Pause, Ellipsis, RefreshCw, BookOpen, HardDrive, Server, X } from "lucide-react";
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
@@ -61,7 +62,9 @@ export default function DownloadsPage() {
   const downloaderState = data?.downloadStatus?.state || "STOPPED";
   const queue = data?.downloadStatus.queue ?? [];
   const desktop = isTauri();
-  const [tab, select] = useState(0);
+  const {hash} = useLocation();
+  const [tab, select] = useState(() => !isTauri() && hash === "#server" ? 1 : 0);
+  useEffect(() => { if (!isTauri() && hash === "#server") select(1); }, [hash]);
   const [managing, manage] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [menu, setMenu] = useState<{ profile:string; item?: Item; snapshot: Queue; backend: ProgressBackend }>();
@@ -271,7 +274,8 @@ export default function DownloadsPage() {
               const waiting=item.state==="QUEUED",pct=Math.round(Math.min(1,Math.max(0,item.progress))*100);
               const url=item.manga.thumbnailUrl?resolveBackendUrl(serverBaseUrl,item.manga.thumbnailUrl):"identity/missing-cover.webp";
               return <div key={item.chapter.id} className="dq-row" data-id={item.chapter.id} data-waiting={waiting||undefined}>
-                {waiting?<button className="dq-grab" disabled={locked} aria-label={"Reorder "+item.chapter.name} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:<Download/>}
+                {waiting?<button className="dq-grab" disabled={locked} aria-label={"Reorder "+item.chapter.name} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:desktop ? <Download/> :
+                  <TransferGlyph phase={item.state==="ERROR"?"failed":downloaderState==="STOPPED"?"paused":"active"} fraction={item.progress}/>}
                 <LibraryCover cache={false} loading="lazy" src={url} alt="" className="dq-cover"/>
                 <div><Link to={"/manga/"+item.manga.id}>{item.manga.title}</Link>
                 <small><span>{item.chapter.name}</span>{item.state==="DOWNLOADING"?pct+"%":item.state.toLowerCase()}{item.tries>0?" · tries "+item.tries:""}</small>

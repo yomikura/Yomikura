@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import {
-  cachedPageUrls, cleanupUnreferencedCachedPages, clearBackendCache, deleteCachedChapter, deleteDownloadJob,
+  CancelledDownloadError, sweepCancelled, retainCancelled, keepsCancelled, cachedPageUrls, cleanupUnreferencedCachedPages, clearBackendCache, deleteCachedChapter, deleteDownloadJob,
   DownloadJobChangedError, getCachedChapter, getCachedChapters, getChapterCacheKey, getDownloadJobs, getStorageEstimate,
   normalizeCacheServerUrl, prepareDownloadCheckpoint, recordDownloadPage, releaseCachedPageClaims, reserveCachedPage,
   saveCachedChapter, saveDownloadJob, type CachedChapter, type CachedPageTiles, type DownloadJob, type VerifiedDownloadPage,
@@ -24,8 +24,8 @@ interface DownloadState {
   cachedChapters: CachedChapter[]; cachedChapterIds: Set<number>; activeDownloads: Record<number, DownloadProgress>; downloadControllers: Record<number, AbortController>;
   storageUsage: number; storageQuota: number; recoveryError: string;
   loadCachedChapters: () => Promise<void>; restoreDownloadJobs: () => Promise<void>;
-  downloadChapter: (chapterId: number, mangaTitle?: string, backend?: ProgressBackend) => Promise<void>;
-  saveChapterToDevice: (chapterId: number, mangaTitle?: string, backend?: ProgressBackend, expected?: DownloadJob["expected"]) => Promise<void>;
+  downloadChapter: (chapterId: number, mangaTitle?: string, backend?: ProgressBackend, automatic?: boolean) => Promise<void>;
+  saveChapterToDevice: (chapterId: number, mangaTitle?: string, backend?: ProgressBackend, expected?: DownloadJob["expected"], automatic?: boolean) => Promise<void>;
   repairChapter: (chapterId: number, mangaTitle?: string, backend?: ProgressBackend) => Promise<void>;
   retryDownload: (chapterId: number, mangaTitle?: string, backend?: ProgressBackend) => Promise<void>;
   cancelDownload: (chapterId: number, backend?: ProgressBackend) => void;
@@ -36,8 +36,8 @@ interface DownloadState {
   deleteChapter: (chapterId: number, backend?: ProgressBackend) => Promise<void>;
   clearAll: (backend?: ProgressBackend) => Promise<void>;
 }
-type StopReason = "hold" | "cancel" | "pause" | "retry";
-type Entry = { expected?: DownloadJob["expected"]; key: string; storageKey: string; token: string; backend: ProgressBackend; chapterId: number; mangaTitle?: string; native: boolean; controller: AbortController;
+type StopReason = "retain" | "hold" | "cancel" | "pause" | "retry";
+type Entry = { automatic?: boolean; expected?: DownloadJob["expected"]; key: string; storageKey: string; token: string; backend: ProgressBackend; chapterId: number; mangaTitle?: string; native: boolean; controller: AbortController;
   progress: DownloadProgress; running: boolean; reason?: StopReason; persist: Promise<void>; done: Promise<void>; settle: () => void; stopping?: Promise<void> };
 const targetFor = (target?: ProgressBackend) => {
   if (target) return target;
@@ -114,7 +114,7 @@ export function createDownloadStore() {
     const update = (entry: Entry, patch: Partial<DownloadProgress>) => { if (entries.get(entry.key) === entry) { entry.progress = { ...entry.progress, ...patch }; publish(); } };
     const persist = (entry: Entry, status: "queued" | "downloading" | "failed", claim?: { resumeFrom?: string; resumePaused?: string }) => {
       const job = { expected:entry.expected, userPaused: entry.reason === "hold" && status === "failed", serverBaseUrl: entry.backend.serverBaseUrl, isDemo: entry.backend.isDemo, libraryId: entry.backend.libraryId, chapterId: entry.chapterId, mangaTitle: entry.mangaTitle, chapterName: entry.progress.chapterName, repair: entry.progress.repair, status, progress: entry.progress.progress, total: entry.progress.total, attempts: entry.progress.attempts ?? 0, error: entry.progress.error, updatedAt: Date.now() };
-      const saved = entry.persist.catch(() => undefined).then(() => saveDownloadJob(job, { token: entry.token, claim: !!claim, resumeFrom: claim?.resumeFrom, resumePaused:claim?.resumePaused }));
+      const saved = entry.persist.catch(() => undefined).then(() => saveDownloadJob(job, { token: entry.token, automatic:entry.automatic, claim: !!claim, resumeFrom: claim?.resumeFrom, resumePaused:claim?.resumePaused }));
       entry.persist = saved;
       return saved;
     };
@@ -293,9 +293,17 @@ export function createDownloadStore() {
         void run(entry).finally(() => { runningJobs -= 1; pump(); }).catch(() => undefined);
       }
     };
+    const mayRetain = (entry: Entry) => {
+      const privacy = useSettingsStore.getState().experience;
+      return !entry.native && currentKey() === backendScope(entry.backend) && !privacy?.incognito &&
+        !privacy?.privacyCurtain && keepsCancelled(entry.backend);
+    };
+    const discard = (entry: Entry) => deleteDownloadJob(entry.backend.serverBaseUrl, entry.chapterId, entry.backend.isDemo,
+      entry.backend.libraryId ?? "", entry.token === "restored-error" ? undefined : entry.token);
     stop = (entry, reason) => {
       if (entry.stopping) {
-        if (reason === "cancel" && entry.reason==="hold") return entry.stopping.then(()=>stop(entry,"cancel"));
+        if (reason === "cancel" && entry.reason === "retain") return entry.stopping.then(() => discard(entry));
+        if ((reason === "cancel" || reason === "retain") && entry.reason === "hold") return entry.stopping.then(() => entries.get(entry.key) === entry ? stop(entry,reason) : undefined);
         return entry.stopping;
       }
       entry.reason = reason; entry.controller.abort(); const index = queue.indexOf(entry); if (index >= 0) queue.splice(index, 1); publish();
@@ -305,7 +313,15 @@ export function createDownloadStore() {
           try { await persist(entry, "failed"); }
           catch (error) { if (error instanceof DownloadJobChangedError) { remove(entry); return; } throw error; }
         }
-        await entry.persist.catch(() => undefined); if (!entry.running) entry.settle(); await entry.done;
+        await entry.persist.catch(() => undefined);
+        // Fence the attempt before waiting for an outstanding Cache.put or network request.
+        // Uncheckpointed writes remain protected by the producer's claims until its finally.
+        if (reason === "retain" || reason === "cancel") {
+          const keep = reason === "retain" && await retainCancelled(entry.backend, entry.chapterId, entry.token, () => mayRetain(entry));
+          if (!keep) await discard(entry);
+        }
+        if (!entry.running) entry.settle();
+        await entry.done;
         if (reason === "hold") {
           entry.stopping = undefined;
           entry.reason = undefined;
@@ -313,15 +329,14 @@ export function createDownloadStore() {
           return;
         }
         if (reason === "pause") await persist(entry, "queued").catch((error) => { if (!(error instanceof DownloadJobChangedError)) throw error; });
-        else if (reason === "cancel") await deleteDownloadJob(entry.backend.serverBaseUrl, entry.chapterId, entry.backend.isDemo, entry.backend.libraryId ?? "",entry.token==="restored-error" ? undefined : entry.token);
-        if (reason === "cancel" || reason === "pause") failedPauses.delete(entry.key);
+        if (reason !== "retry") failedPauses.delete(entry.key);
         remove(entry);
       })();
       entry.stopping = stopping;
       void stopping.catch(() => { entry.stopping = undefined; entry.reason = undefined; update(entry, { status: "error", error: "Download stopped, but its saved queue state could not be updated. Check storage and retry." }); });
       return stopping;
     };
-    const enqueueDeviceCopy = async (id: number, title?: string, provided?: ProgressBackend, restoredJob?: DownloadJob, expectedLifecycle?: number, repair = false, resumePaused?: string, expected?: DownloadJob["expected"]) => {
+    const enqueueDeviceCopy = async (id: number, title?: string, provided?: ProgressBackend, restoredJob?: DownloadJob, expectedLifecycle?: number, repair = false, resumePaused?: string, expected?: DownloadJob["expected"], automatic = false) => {
       if (closingOrResetting()) throw new Error("Device downloads are paused while closing or resetting Yomikura.");
       if (desktopUpdateInProgress()) throw new Error("Let the Yomikura update finish before starting a device download.");
       if (!Number.isSafeInteger(id) || id < 0) throw new Error("Choose a valid chapter to download.");
@@ -353,9 +368,12 @@ export function createDownloadStore() {
       if (desktopUpdateInProgress()) throw new Error("Let the Yomikura update finish before starting a device download.");
       let settle!: () => void; const done = new Promise<void>((resolve) => { settle = resolve; });
       const storageKey = getChapterCacheKey(backend.serverBaseUrl, id, backend.isDemo, backend.libraryId ?? "");
-      const entry: Entry = { expected, key, storageKey, token: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, backend, chapterId: id, mangaTitle: title, native,
+      const entry: Entry = { automatic, expected, key, storageKey, token: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, backend, chapterId: id, mangaTitle: title, native,
         controller: new AbortController(), progress: { progress: 0, total: 0, status: "queued", attempts, mangaTitle: title, chapterName, repair }, running: false, persist: Promise.resolve(), done, settle };
-      entries.set(key, entry); entry.persist = persist(entry, "queued", { resumeFrom: restoredJob?.jobKey, resumePaused }); publish();
+      entries.set(key, entry);
+      if (!native && !restoredJob && !resumePaused) entry.persist = sweepCancelled(backend);
+      entry.persist = persist(entry, "queued", { resumeFrom: restoredJob?.jobKey, resumePaused });
+      publish();
       try {
         await entry.persist;
         // A durable retry resolves only this job’s earlier checkpoint failure.
@@ -363,6 +381,7 @@ export function createDownloadStore() {
       }
       catch (error) {
         entry.settle();
+        if (error instanceof CancelledDownloadError) { remove(entry); return; }
         if (error instanceof DownloadJobChangedError) { remove(entry); if (expectedLifecycle === undefined || resumePaused) throw Error("Download changed in another window. Refresh Downloads."); return; }
         update(entry, { status: "error", error: "The download could not be retained on this device. Check storage before retrying." });
         throw error;
@@ -400,6 +419,7 @@ export function createDownloadStore() {
                 if (existing.stopping) await existing.stopping; else continue;
                 if (!canRestoreJobs(backend) || currentKey() !== scope || lifecycle !== lifecycleRevision) return;
               }
+              if (job.cancelledUntil) continue;
               if (job.status === "failed") {
                 let settle!: () => void; const done = new Promise<void>((resolve) => { settle = resolve; }); settle();
                 entries.set(jobKey(backend, job.chapterId), { expected:job.expected, key: jobKey(backend, job.chapterId), storageKey: job.jobKey, token: job.attempt ?? "restored-error", backend, chapterId: job.chapterId, mangaTitle: job.mangaTitle, native: isTauri(), controller: new AbortController(),
@@ -411,16 +431,16 @@ export function createDownloadStore() {
         })();
         restoring.set(scope, restore); try { await restore; } finally { if (restoring.get(scope) === restore) restoring.delete(scope); }
       },
-      downloadChapter: async (id, title, provided) => {
+      downloadChapter: async (id, title, provided, automatic) => {
         const backend = targetFor(provided);
-        if (isTauri() || backend.isDemo) return enqueueDeviceCopy(id, title, backend);
+        if (isTauri() || backend.isDemo) return enqueueDeviceCopy(id, title, backend, undefined, undefined, false, undefined, undefined, automatic);
         if (!Number.isSafeInteger(id) || id < 0) throw new Error("Choose a valid chapter to download.");
         await createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, "live").EnqueueChapterDownload({ input: { id } });
       },
-      saveChapterToDevice: (id, title, backend, expected) => enqueueDeviceCopy(id,title,backend,undefined,undefined,false,undefined,expected),
+      saveChapterToDevice: (id, title, backend, expected, automatic) => enqueueDeviceCopy(id,title,backend,undefined,undefined,false,undefined,expected,automatic),
       repairChapter: (id, title, backend) => enqueueDeviceCopy(id, title, backend, undefined, undefined, true),
       retryDownload: (id, title, backend) => enqueueDeviceCopy(id, title, backend),
-      cancelDownload: (id, provided) => { const backend = targetFor(provided); const entry = entries.get(jobKey(backend, id)); if (entry) void stop(entry, "cancel").catch(() => undefined); else void deleteDownloadJob(backend.serverBaseUrl, id, backend.isDemo, backend.libraryId ?? "").catch(() => undefined); },
+      cancelDownload: (id, provided) => { const backend = targetFor(provided); const entry = entries.get(jobKey(backend, id)); if (entry) void stop(entry, mayRetain(entry) ? "retain" : "cancel").catch(() => undefined); else void deleteDownloadJob(backend.serverBaseUrl, id, backend.isDemo, backend.libraryId ?? "").catch(() => undefined); },
       cancelAllDownloads: (provided) => { void stopBackend(targetFor(provided)).catch(() => undefined); },
       pauseDownload: async (id,backend) => {
         const entry=entries.get(jobKey(backend,id));

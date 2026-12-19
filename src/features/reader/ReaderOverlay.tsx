@@ -1,7 +1,8 @@
+import { ActivityButton } from "../../components/library/ActivityButton";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Sliders, Play, Pause, BookOpen, Maximize, Minimize, Keyboard, LayoutPanelTop, X } from "lucide-react";
+import { Undo2, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Sliders, Play, Pause, BookOpen, Maximize, Minimize, Keyboard, LayoutPanelTop, X } from "lucide-react";
 import { FitMode, PageSpread, ReaderMode, type ImageFilters, isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import { useReaderImageSource } from "./useReaderImageSource";
 import { ProgressSyncStatus } from "../../components/ProgressSyncStatus";
@@ -106,6 +107,8 @@ interface ReaderOverlayProps {
   onToggleOverride: () => void;
   buildPageUrl: (pageIndex: number) => string;
   onJumpToPage: (pageIndex: number) => void;
+  returnPage?: number;
+  onReturn?: () => void;
   onHeaderRef?: (element: HTMLDivElement | null) => void;
   onFooterRef?: (element: HTMLDivElement | null) => void;
   isAutoScrolling: boolean;
@@ -150,7 +153,7 @@ export function ReaderOverlay({
   hasOverride,
   onToggleOverride,
   buildPageUrl,
-  onJumpToPage,
+  onJumpToPage, returnPage, onReturn,
   onHeaderRef,
   onFooterRef,
   isAutoScrolling,
@@ -215,6 +218,7 @@ export function ReaderOverlay({
     <label className={settingRow}><span>{label}</span>
       <input type="checkbox" checked={pageLayout[key]} onChange={e=>changeLayout({[key]:e.target.checked})}/></label>;
   const shownPage = seekPreview ?? currentPage;
+  const returnTitle = returnPage === undefined ? "" : t("jump_back", {page:returnPage + 1});
   const toolLabel = (tab: ReaderPanel) => tab === "scroll" && !strip && !isTauri() ? "Timed page turns" : t(panelLabels[tab]);
   const panelLabel = activeSubTab ? toolLabel(activeSubTab) : "";
 
@@ -242,7 +246,7 @@ export function ReaderOverlay({
         </div>
         <div className="yomi-reader-header-tools">
           <button className="yomi-icon-button folio-tools" type="button" aria-label={t("reader_controls")} aria-expanded={toolsOpen} onClick={() => { setToolsOpen(!toolsOpen); setActiveSubTab(undefined); }}><Sliders aria-hidden="true"/></button>
-          {chapterActions}{pageTools}<button type="button" className="yomi-icon-button" aria-label={t("reader_shortcuts")} data-tooltip="" onClick={onOpenShortcuts}><Keyboard aria-hidden="true" /></button>{onToggleFullscreen && <button type="button" className="yomi-icon-button" aria-label={t(fullscreen ? "reader_leave_fullscreen" : "reader_enter_fullscreen")} data-tooltip="" onClick={onToggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>}</div>
+          {chapterActions}{pageTools}{!isTauri() && <ActivityButton />}<button type="button" className="yomi-icon-button" aria-label={t("reader_shortcuts")} data-tooltip="" onClick={onOpenShortcuts}><Keyboard aria-hidden="true" /></button>{onToggleFullscreen && <button type="button" className="yomi-icon-button" aria-label={t(fullscreen ? "reader_leave_fullscreen" : "reader_enter_fullscreen")} data-tooltip="" onClick={onToggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>}</div>
         </div>
         <ProgressSyncStatus />
       </div>
@@ -250,7 +254,13 @@ export function ReaderOverlay({
       <div ref={onFooterRef} className="yomi-reader-bottom yomi-reader-dock">
         <div className="yomi-reader-seek">
           <ChapterLink id={prevChapterId} previous />
+          {returnPage !== undefined && <button type="button" className="yomi-reader-control reader-return"
+            aria-label={returnTitle} data-tooltip="" onClick={onReturn}>
+            <Undo2 aria-hidden="true"/><span>{returnPage+1}</span>
+          </button>}
           {totalPages > 1 && <div className="folio-slider">
+            {returnPage !== undefined && <i aria-hidden="true" className="reader-origin"
+              style={{left:`calc(7.5px + (100% - 15px) * ${(readerMode === "RTL" ? totalPages - 1 - returnPage : returnPage) / (totalPages - 1)})`}}/>}
             {peek !== undefined && peek < totalPages && <div aria-hidden="true" className="folio-peek" style={{ left: (readerMode === "RTL" ? 1 - peek / (totalPages - 1) : peek / (totalPages - 1)) * 100 + "%" }}>
               {thumbnail === peek && Math.abs(peek - currentPage) <= previewRadius && <ReaderThumbnail key={peek} url={buildPageUrl(peek)} number={peek + 1} />}
               <span>{t("page_number", { page: peek + 1 })}</span>

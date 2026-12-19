@@ -49,6 +49,8 @@ for (const preference of ["normal", "system", "app"] as const) {
     await expect.poll(() => marker(updates)).toBe(reduced ? "none" : "room-settle");
     const icon = updates.locator("svg").first();
     await expect(icon).toHaveCSS("animation-name", reduced ? "none" : "yomi-nav-icon-enter");
+    await expect(icon.locator("path").last()).toHaveCSS("animation-name", reduced ? "none" : "press-ink");
+    await expect(icon.locator("path").nth(1)).toHaveCSS("animation-name", reduced ? "none" : "write-line");
     if (!reduced) {
       await expect(icon).toHaveCSS("animation-duration", "0.24s");
       await expect(library.locator("svg")).toHaveCSS("animation-duration", "0.16s");
@@ -101,9 +103,10 @@ test("switching destinations quickly keeps one marker and respects a live motion
   await expect.poll(() => marker(updates)).toBe("none");
   const gear = page.getByRole("link", { name: "Settings", exact: true });
   await gear.hover();
-  await expect(gear.locator("svg")).toHaveCSS("rotate", "22deg");
+  await expect(gear.locator("svg path")).toHaveCSS("rotate", "45deg");
+  await expect(gear.locator("svg circle")).toHaveCSS("rotate", "none");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(gear.locator("svg")).toHaveCSS("rotate", "none");
+  await expect(gear.locator("svg path")).toHaveCSS("rotate", "none");
   await expect.poll(() => marker(history)).toBe("none");
   await expect(history).toHaveAttribute("aria-current", "page");
   await expect(history.locator("svg")).toHaveCSS("animation-name", "none");
