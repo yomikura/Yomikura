@@ -150,14 +150,17 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
 
   useEffect(() => {
     if (!isTauri()) return;
+    let disposed=false;
     let unlisten: (() => void) | undefined;
     (async () => {
       const { listen } = await import("@tauri-apps/api/event");
+      if(disposed)return;
       unlisten = await listen("menu-check-updates", () => {
         window.dispatchEvent(new Event("yomikura-check-updates"));
       });
+      if(disposed)unlisten();
     })();
-    return () => unlisten?.();
+    return () => {disposed=true;unlisten?.()};
   }, []);
 
   useEffect(() => {
@@ -302,7 +305,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
           {desktopNav.map((item) => (
             <ShellNavLink key={item.path} item={item} />
           ))}
-          {!isTauri() && <ActivityButton labelled />}
+          <ActivityButton labelled />
         </nav>
         {navigation.quick && isTauri() && <QuickButton open={openQuick} />}
         <div className="yomi-sidebar-footer">

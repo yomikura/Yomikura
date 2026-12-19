@@ -57,8 +57,8 @@ self.addEventListener("message", (event) => {
   if (type === "yomikura-away" && event.ports[0]) {
     // A first visit may not yet be controlled. Ignore other apps on this origin.
     event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(windows =>
-      event.ports[0].postMessage(!windows.some(w => w.url.startsWith(self.registration.scope) &&
-        w.focused && w.visibilityState === "visible"))));
+      event.ports[0].postMessage({id:event.source?.id,away:!windows.some(w => w.url.startsWith(self.registration.scope) &&
+        w.focused && w.visibilityState === "visible")})));
     return;
   }
   if (type !== "take-shared-title" || typeof token !== "string" || !event.ports[0] || !event.source?.url) return;
@@ -123,6 +123,15 @@ self.addEventListener("notificationclick", event => {
   event.waitUntil((async () => {
     const url = new URL(routes.get(slot),self.registration.scope);
     const clients = await self.clients.matchAll({type:"window"});
+    const {token,clientId}=event.notification.data;
+    if(token && ["pause","read","seen"].includes(event.action)){
+      const owner=clients.find(c=>c.id===clientId && c.url.startsWith(self.registration.scope));
+      if(owner){
+        await owner.focus();
+        owner.postMessage({type:"yomikura-action",token,action:event.action});
+        return;
+      }
+    }
     const match = clients.find(client => client.url === url.href);
     if (match) return match.focus();
     return self.clients.openWindow(url.href);

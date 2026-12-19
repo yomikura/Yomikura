@@ -209,8 +209,8 @@ try {
   const notifications = sizes.filter(({file}) => /^(NotificationMonitor|NotificationSettings|noticeModel|delivery)-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const alertsJs = notifications.filter(({file}) => file.endsWith(".js")).reduce((sum,item)=>sum+item.bytes,0);
   const alertsCss = notifications.filter(({file}) => file.endsWith(".css")).reduce((sum,item)=>sum+item.bytes,0);
-  if (notifications.length !== 5 || !alertsJs || !alertsCss || alertsJs > 21 * 1024 || alertsCss > 1536)
-    failures.push("Notification assets must be separate and fit 21 KiB JS and 1.5 KiB CSS");
+  if (notifications.length !== 5 || !alertsJs || !alertsCss || alertsJs > 26 * 1024 || alertsCss > 1536)
+    failures.push("Notification assets must be separate and fit 26 KiB JS and 1.5 KiB CSS");
   console.log("System notifications:", alertsJs, "JS bytes,", alertsCss, "CSS bytes");
   const optionalBytes = alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);

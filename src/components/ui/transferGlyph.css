@@ -1,4 +1,4 @@
-.web-room svg.transfer {
+svg.transfer {
   flex:none; width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9;
   stroke-linecap:round; stroke-linejoin:round; border-radius:50%;
 }
@@ -18,13 +18,13 @@ button:is(:hover,:focus-visible) .transfer-cancel { display:block }
   .transfer[data-phase=saved] path { stroke:CanvasText }
 }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  .web-room:not(.reduce-motion) .transfer[data-motion=orbit] circle { animation:transfer-orbit 1.4s linear infinite }
-  .web-room:not(.reduce-motion) .transfer[data-motion=wave] circle { transition:stroke-dasharray .18s linear }
-  .web-room:not(.reduce-motion) .transfer-wave {
+  :root:not(.reduce-motion) .transfer[data-motion=orbit] circle { animation:transfer-orbit 1.4s linear infinite }
+  :root:not(.reduce-motion) .transfer[data-motion=wave] circle { transition:stroke-dasharray .18s linear }
+  :root:not(.reduce-motion) .transfer-wave {
     display:block; mask-image:conic-gradient(black var(--sweep),transparent 0);
   }
-  .web-room:not(.reduce-motion) .transfer-wave path { transform-origin:center; stroke-width:1; animation:transfer-orbit 2.8s linear infinite }
-  .web-room:not(.reduce-motion) .transfer[data-phase=saved] .transfer-symbol {
+  :root:not(.reduce-motion) .transfer-wave path { transform-origin:center; stroke-width:1; animation:transfer-orbit 2.8s linear infinite }
+  :root:not(.reduce-motion) .transfer[data-phase=saved] .transfer-symbol {
     stroke-dasharray:16; animation:transfer-tick .26s var(--room-ease);
   }
 }

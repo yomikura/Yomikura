@@ -1,3 +1,5 @@
+import {arm,retire,labels,views} from "./actions";
+import {miniature} from "./miniature";
 import {isTauri, useSettingsStore} from "../stores/useSettingsStore";
 import {canSend,group,message,parseChoices,snapshot,type Notice,type Choices} from "./noticeModel";
 import {quickOwner} from "../app/quickDraft";
@@ -56,6 +58,7 @@ function registration(){
 export function clearAlerts(slot?:string,progressOnly=false) {
   return serialized(async()=>{
     if(progressOnly && slot && !JSON.parse(localStorage.getItem("yomikura-alert-stamp:"+slot)??"null")?.progress)return;
+    retire(slot);
     if(isTauri()){
       await (await import("@tauri-apps/api/core")).invoke("clear_system_notifications",{slot:slot??null});
     }else if(navigator.serviceWorker && "Notification" in window && Notification.permission==="granted"){
@@ -86,32 +89,52 @@ export function sendAlert(event:Notice,owner=quickOwner()) {
       if(event.kind!=="test" && !(measured && !stamp?.measured) && now >= stamp?.at && now-stamp.at < (event.kind==="chapters" ? 86400000 : progress ? 8000 : event.kind==="sync" || event.kind==="backup" ? 900000 : 4500) &&
          (stamp?.signature===signature || progress && stamp?.progress))return false;
     }catch {return false}
+    const art=event.book && prefs.artwork && !prefs.private && !progress ?
+      await miniature(event.book,isTauri()) : undefined;
+    if(!valid())return false;
+    const task=prefs.private?undefined:event.task;
+    const token=task?crypto.randomUUID():undefined;
     if(isTauri()){
       const {invoke}=await import("@tauri-apps/api/core");
       if(!valid())return false;
-      await invoke("show_system_notification",{kind:event.kind, server:!!event.server, percent:event.percent??null,
+      const extra=token || art || event.count || event.total ? {
+        token,action:task?.name,art, count:event.count,books:event.books,done:event.done,total:event.total
+      }:undefined;
+      await invoke("show_system_notification",{...(extra?{extra}:{}),kind:event.kind, server:!!event.server, percent:event.percent??null,
         discreet:prefs.private, background:event.kind!=="test" && prefs.background});
     }else{
       const reg=await registration();
       if(!reg || !valid())return false;
+      let clientId:string|undefined;
       {
         // A second window may be reading the same library in the foreground.
         const channel=new MessageChannel();
         const away=await new Promise<boolean|null>(resolve=>{
           const timeout=window.setTimeout(()=>resolve(null),1500);
-          channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data===true)};
+          channel.port1.onmessage=e=>{
+            clearTimeout(timeout);
+            clientId=e.data?.id;
+            resolve(typeof e.data==="boolean"?e.data:e.data?.away===true);
+          };
           reg.active?.postMessage({type:"yomikura-away"},[channel.port2]);
         });
         channel.port1.close();
         if(away===null || (!away && prefs.background && event.kind!=="test") || !valid())return false;
       }
-      const options:NotificationOptions & {renotify:boolean}={
+      const actions=[{action:"view",title:prefs.private?"Open Yomikura":views[slot as keyof typeof views]}];
+      if(task && clientId)actions.unshift({action:task.name,title:labels[task.name]});
+      const max=(Notification as typeof Notification & {maxActions?:number}).maxActions??0;
+      const options:NotificationOptions & {renotify:boolean; actions:typeof actions}={
         body,tag,icon:new URL("yomikura-logo.png",reg.scope).href,
-        data:{slot},renotify:false,...(progress?{silent:true}:{}),
+        data:{slot,token,clientId},actions:actions.slice(0,max),renotify:false,...(progress?{silent:true}:{}),
       };
+      if(typeof art==="string")options.icon=art;
       await reg.showNotification("Yomikura",options);
     }
     if(!valid()) {void clearAlerts(slot);return false}
+    // A suppressed, failed or timed-out replacement leaves the old alert usable.
+    arm(slot,task,token,()=>initial===snapshot() && mayEnable(owner) &&
+      (isTauri() || Notification.permission==="granted"));
     try{localStorage.setItem(dedup,JSON.stringify({at:now,signature,progress,measured:progress && !prefs.private && (event.percent??0)>0}))}catch{/* optional coalescing */}
     return true;
   };

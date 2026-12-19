@@ -8,7 +8,7 @@ import { stageSharedSearchDraft } from "./sharedSearchDraft";
 import { quickOwner } from "./quickDraft";
 import { useFeedback } from "../components/ui/FeedbackProvider";
 
-type DesktopDestination = string | { notification: string } | { book: string } | { store: string } | { search: string | null } | { backup: { name: string; id: number } };
+type DesktopDestination = string | {alertaction:{token:string;action:string}} | { notification: string } | { book: string } | { store: string } | { search: string | null } | { backup: { name: string; id: number } };
 
 const destinations = new Map([
   ["serverqueue", "/downloads#server"], ["backupsettings", "/settings/backup"], ["noticesettings", "/settings/library#system-notifications"],
@@ -39,7 +39,10 @@ export default function DesktopLaunch() {
           if (!mounted || !destination) return;
           let path;
           if (typeof destination === "string") path = destinations.get(destination);
-          else if ("notification" in destination) {
+          else if ("alertaction" in destination) {
+            window.dispatchEvent(new CustomEvent("yomikura:toast-action",{detail:destination.alertaction}));
+            return;
+          } else if ("notification" in destination) {
             const target = destinations.get(destination.notification);
             const owner = quickOwner();
             const paused = () => {

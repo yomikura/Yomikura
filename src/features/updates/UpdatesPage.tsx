@@ -8,7 +8,7 @@ import { useBookListView } from "../../app/BookNavigation";
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, CalendarDays, Search, Check, CircleArrowDown, Clock3, Loader2, RefreshCw, Menu, BookOpen, Download, CheckCheck, SquareCheck, SlidersHorizontal, ChevronDown, type LucideIcon } from "lucide-react";
+import { Bookmark, CalendarDays, Search, Clock3, RefreshCw, Menu, BookOpen, Download, CheckCheck, SquareCheck, SlidersHorizontal, ChevronDown, type LucideIcon } from "lucide-react";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { ChapterOrderBy, DownloadState, SortOrder } from "../../api/graphql/generated/graphql";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -348,7 +348,6 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       ? t(onDevice && chapter.isDownloaded ? "update_download_both" : onDevice ? "chapter_saved_on_device" : "chapter_downloaded_on_server")
       : t(downloading ? "update_download_active" : "update_download_queued");
     const liveJob = !saved && (deviceState === "downloading" || deviceState === "queued" && !downloading) ? job : undefined;
-    const StatusIcon = saved ? Check : downloading ? Loader2 : Clock3;
 
     return <div key={chapter.id} className="yomi-update-chapter" data-read={chapter.isRead || undefined}
       role="group" aria-label={chapter.name}>
@@ -370,15 +369,14 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
             onClick={(event) => selection.toggle(chapter.id, event.shiftKey)}
             onChange={() => undefined}
             onKeyDown={(event) => { if (rangeKey(event)) selection.toggle(chapter.id, true); }} />
-          : deviceState && job.userPaused ? <Link className="yomi-text-link flex items-center gap-1" to="/downloads">{web && <TransferGlyph job={job} />}Paused</Link> : saved || downloading || queued
+          : deviceState && job.userPaused ? <Link className="yomi-text-link flex items-center gap-1" to="/downloads"><TransferGlyph job={job} />Paused</Link> : saved || downloading || queued
             ? <span className="yomi-update-download" data-saved={saved || undefined} role="img" aria-label={liveJob?.waitingForNetwork ? t("transfer_wait") : status} data-tooltip="">
-              {web ? <TransferGlyph job={liveJob} phase={liveJob ? undefined : saved ? "saved" : downloading ? "active" : "queued"}
+              <TransferGlyph job={liveJob} phase={liveJob ? undefined : saved ? "saved" : downloading ? "active" : "queued"}
                 fraction={serverState === DownloadState.Downloading ? queuedJob?.progress : undefined} />
-                : <StatusIcon aria-hidden="true" className={!saved && downloading ? "animate-spin" : undefined} />}
             </span>
             : <button type="button" className="yomi-icon-button yomi-update-download" aria-label={actionLabel}
               data-tooltip={!canAct ? t("update_download_reconnect") : failed ? actionLabel : t(onDeviceTarget ? "save_on_device" : "download_on_server")}
-              disabled={busy || !canAct} onClick={() => void downloadOne(chapter, onDeviceTarget)}>{web ? <TransferGlyph phase={failed ? "failed" : "ready"} /> : <CircleArrowDown aria-hidden="true" />}</button>}
+              disabled={busy || !canAct} onClick={() => void downloadOne(chapter, onDeviceTarget)}><TransferGlyph phase={failed ? "failed" : "ready"} /></button>}
       </div>
     </div>;
   };

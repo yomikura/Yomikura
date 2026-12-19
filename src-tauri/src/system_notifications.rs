@@ -18,7 +18,55 @@ pub enum Kind {
     Test,
 }
 
+#[derive(Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extra {
+    token: Option<uuid::Uuid>,
+    action: Option<String>,
+    count: Option<u32>,
+    books: Option<u32>,
+    done: Option<u32>,
+    total: Option<u32>,
+    art: Option<Vec<u8>>,
+}
+
 impl Kind {
+    fn action(
+        self,
+        server: bool,
+        discreet: bool,
+        extra: &Extra,
+    ) -> Option<(&'static str, &'static str)> {
+        if discreet || server || extra.token.is_none() {
+            return None;
+        }
+        match (self, extra.action.as_deref()) {
+            (Self::Chapters, Some("seen")) => Some(("seen", "Mark as seen")),
+            (Self::DownloadProgress, Some("pause")) => Some(("pause", "Pause")),
+            (Self::DownloadDone, Some("read")) => Some(("read", "Read now")),
+            _ => None,
+        }
+    }
+    fn target(
+        self,
+        server: bool,
+        discreet: bool,
+        extra: &Extra,
+        args: &str,
+    ) -> Option<Destination> {
+        if args.is_empty() || args == "view" {
+            return Some(self.content(server).2);
+        }
+        let (action, _) = self.action(server, discreet, extra)?;
+        if args != action {
+            return None;
+        }
+        Some(Destination::AlertAction {
+            token: extra.token?.to_string(),
+            action,
+        })
+    }
+
     fn content(self, server: bool) -> (&'static str, &'static str, Destination) {
         let download = if server { "server" } else { "device" };
         let target = if server {
@@ -83,7 +131,18 @@ impl Kind {
             ),
         }
     }
+    #[cfg(test)]
     fn xml(self, server: bool, discreet: bool, percent: Option<u8>) -> String {
+        self.rich_xml(server, discreet, percent, &Extra::default(), None)
+    }
+    fn rich_xml(
+        self,
+        server: bool,
+        discreet: bool,
+        percent: Option<u8>,
+        extra: &Extra,
+        cover: Option<&str>,
+    ) -> String {
         let (_, text, _) = self.content(server);
         let progress = matches!(self, Self::LibraryProgress | Self::DownloadProgress);
         let body = if discreet && !matches!(self, Self::Test) {
@@ -105,8 +164,66 @@ impl Kind {
         } else {
             ""
         };
+        let view = match self {
+            Self::Chapters | Self::LibraryProgress | Self::LibraryDone | Self::LibraryError => {
+                "View updates"
+            }
+            Self::Backup => "Review backups",
+            Self::Sync => "Review sync",
+            Self::Test => "Open settings",
+            _ => "View downloads",
+        };
+        let view = if discreet { "Open Yomikura" } else { view };
+        let secondary = self
+            .action(server, discreet, extra)
+            .map(|(id, label)| {
+                format!(
+                    r#"<action content="{label}" arguments="{id}" activationType="foreground"/>"#
+                )
+            })
+            .unwrap_or_default();
+        let mut detail = body.to_string();
+        let mut artwork = String::new();
+        if !discreet {
+            if let (Self::Chapters, Some(count), Some(books)) = (self, extra.count, extra.books) {
+                if books > 0 && books <= count && count <= 100 {
+                    detail = if count == 1 {
+                        String::from("1 new chapter in your library.")
+                    } else {
+                        format!(
+                            "{}{} new {} across {} {}.",
+                            count,
+                            if count == 100 { "+" } else { "" },
+                            if count == 1 { "chapter" } else { "chapters" },
+                            books,
+                            if books == 1 { "book" } else { "books" }
+                        )
+                    };
+                }
+            }
+            if let (true, Some(done), Some(total)) = (progress, extra.done, extra.total) {
+                if total > 0 && done <= total {
+                    detail = format!(
+                        "{body} · {done} of {total} {}",
+                        if matches!(self, Self::LibraryProgress) {
+                            "titles"
+                        } else {
+                            "pages"
+                        }
+                    );
+                }
+            }
+            if let Some(url) = cover {
+                let safe = url
+                    .replace('&', "&amp;")
+                    .replace('"', "&quot;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;");
+                artwork = format!(r#"<image placement="appLogoOverride" src="{safe}"/>"#);
+            }
+        }
         format!(
-            r#"<toast><visual><binding template="ToastGeneric"><text>Yomikura</text><text>{body}</text>{bar}</binding></visual>{audio}</toast>"#
+            r#"<toast><visual><binding template="ToastGeneric"><text>Yomikura</text><text>{detail}</text>{artwork}{bar}</binding></visual>{audio}<actions>{secondary}<action content="{view}" arguments="view" activationType="foreground"/></actions></toast>"#
         )
     }
 }
@@ -116,11 +233,12 @@ mod platform {
     use super::*;
     use std::sync::{atomic::AtomicBool, Arc};
     use windows::{
-        core::{IInspectable, Result, HSTRING},
+        core::{IInspectable, Interface, Result, HSTRING},
         Data::Xml::Dom::XmlDocument,
         Foundation::TypedEventHandler,
         UI::Notifications::{
-            NotificationSetting, ToastNotification, ToastNotificationManager, ToastNotifier,
+            NotificationSetting, ToastActivatedEventArgs, ToastNotification,
+            ToastNotificationManager, ToastNotifier,
         },
     };
     const ID: &str = "app.yomikura";
@@ -141,12 +259,52 @@ mod platform {
             Err(_) => "unavailable",
         }
     }
+    // Encode only fixed-size pixels. No caller-supplied filename, URI or encoded image.
+    fn cover_file(pixels: &[u8]) -> Option<(std::fs::File, String)> {
+        if pixels.len() != 64 * 96 * 4 {
+            return None;
+        }
+        use std::os::windows::fs::OpenOptionsExt;
+        // Windows removes the thumbnail after the last handle closes, even on a crash.
+        const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x04000000;
+        let path =
+            std::env::temp_dir().join(format!("yomikura-cover-{}.png", uuid::Uuid::new_v4()));
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+            .open(&path)
+            .ok()?;
+        {
+            let mut encoder = png::Encoder::new(&mut file, 64, 96);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            let mut writer = encoder.write_header().ok()?;
+            writer.write_image_data(pixels).ok()?;
+            writer.finish().ok()?;
+        }
+        let url = tauri::Url::from_file_path(path).ok()?.to_string();
+        Some((file, url))
+    }
+    #[test]
+    fn temporary_art_is_bounded_and_removed() {
+        assert!(cover_file(&[0; 64]).is_none());
+        let (file, url) = cover_file(&vec![100; 64 * 96 * 4]).unwrap();
+        let path = tauri::Url::parse(&url).unwrap().to_file_path().unwrap();
+        assert!(std::fs::read(&path).unwrap().starts_with(b"\x89PNG"));
+        drop(file);
+        assert!(!path.exists());
+    }
+    type Entry = (
+        ToastNotification,
+        i64,
+        Arc<AtomicBool>,
+        Option<(std::fs::File, String)>,
+    );
     // Hold the event source until the notification is replaced or cleared.
     // Only the seven fixed tags below can ever occupy a slot.
     static ACTIVE: std::sync::LazyLock<
-        std::sync::Mutex<
-            std::collections::HashMap<&'static str, (ToastNotification, i64, Arc<AtomicBool>)>,
-        >,
+        std::sync::Mutex<std::collections::HashMap<&'static str, Entry>>,
     > = std::sync::LazyLock::new(Default::default);
     pub fn show(
         app: tauri::AppHandle,
@@ -154,10 +312,23 @@ mod platform {
         server: bool,
         percent: Option<u8>,
         discreet: bool,
+        mut extra: Extra,
     ) -> Result<()> {
-        let (slot, _, destination) = kind.content(server);
+        let (slot, _, _) = kind.content(server);
+        let pixels = extra.art.take();
+        let cover = if !discreet && !server && matches!(kind, Kind::DownloadDone | Kind::Chapters) {
+            pixels.as_deref().and_then(cover_file)
+        } else {
+            None
+        };
         let xml = XmlDocument::new()?;
-        xml.LoadXml(&HSTRING::from(kind.xml(server, discreet, percent)))?;
+        xml.LoadXml(&HSTRING::from(kind.rich_xml(
+            server,
+            discreet,
+            percent,
+            &extra,
+            cover.as_ref().map(|(_, url)| url.as_str()),
+        )))?;
         let toast = ToastNotification::CreateToastNotification(&xml)?;
         toast.SetGroup(&HSTRING::from(GROUP))?;
         toast.SetTag(&HSTRING::from(slot))?;
@@ -168,9 +339,17 @@ mod platform {
         let live = Arc::new(AtomicBool::new(true));
         let activation = live.clone();
         let token = toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(
-            move |_, _| {
+            move |_, args| {
+                let arguments = args
+                    .as_ref()
+                    .and_then(|a| a.cast::<ToastActivatedEventArgs>().ok())
+                    .and_then(|event| event.Arguments().ok())
+                    .map(|s| s.to_string())
+                    .unwrap_or_default();
+                let Some(route) = kind.target(server, discreet, &extra, &arguments) else {
+                    return Ok(());
+                };
                 let handle = app.clone();
-                let route = destination.clone();
                 let valid = activation.clone();
                 let _ = app.run_on_main_thread(move || {
                     if !valid.load(Ordering::Acquire) {
@@ -187,7 +366,9 @@ mod platform {
         ))?;
         let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
         notifier()?.Show(&toast)?;
-        if let Some((prev, id, previous)) = active.insert(slot, (toast, token, live)) {
+        if let Some((prev, id, previous, _old_cover)) =
+            active.insert(slot, (toast, token, live, cover))
+        {
             previous.store(false, Ordering::Release);
             let _ = prev.RemoveActivated(id);
         }
@@ -246,10 +427,19 @@ mod platform {
         let verify = || -> Result<bool> {
             for n in [25, 75] {
                 let xml = XmlDocument::new()?;
-                xml.LoadXml(&HSTRING::from(Kind::DownloadProgress.xml(
+                let extra = Extra {
+                    token: Some(uuid::Uuid::new_v4()),
+                    action: Some("pause".into()),
+                    done: Some(n as u32),
+                    total: Some(100),
+                    ..Default::default()
+                };
+                xml.LoadXml(&HSTRING::from(Kind::DownloadProgress.rich_xml(
                     false,
                     false,
                     Some(n),
+                    &extra,
+                    None,
                 )))?;
                 let item = ToastNotification::CreateToastNotification(&xml)?;
                 item.SetGroup(&group)?;
@@ -260,7 +450,11 @@ mod platform {
                 for _ in 0..20 {
                     std::thread::sleep(std::time::Duration::from_millis(100));
                     let entries = inspect()?;
-                    if entries.len() == 1 && entries[0].contains(&format!("0.{n}")) {
+                    if entries.len() == 1
+                        && entries[0].contains(&format!("0.{n}"))
+                        && entries[0].contains("Pause")
+                        && entries[0].contains("View downloads")
+                    {
                         ok = true;
                         break;
                     }
@@ -286,7 +480,7 @@ mod platform {
     }
     pub fn clear(slot: Option<&str>) -> Result<()> {
         let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-        active.retain(|key, (toast, token, valid)| {
+        active.retain(|key, (toast, token, valid, _cover)| {
             if slot.is_some_and(|s| s != *key) {
                 return true;
             }
@@ -330,6 +524,7 @@ pub fn show_system_notification(
     percent: Option<u8>,
     discreet: bool,
     background: bool,
+    extra: Option<Extra>,
 ) -> Result<(), String> {
     if !main_window(&window)
         || window
@@ -342,8 +537,15 @@ pub fn show_system_notification(
     }
     #[cfg(windows)]
     if matches!(platform::permission(), "granted" | "default") {
-        return platform::show(window.app_handle().clone(), kind, server, percent, discreet)
-            .map_err(|_| "Windows could not show the notification".into());
+        return platform::show(
+            window.app_handle().clone(),
+            kind,
+            server,
+            percent,
+            discreet,
+            extra.unwrap_or_default(),
+        )
+        .map_err(|_| "Windows could not show the notification".into());
     }
     Err("System notifications unavailable".into())
 }
@@ -368,6 +570,35 @@ pub fn clear(slot: Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn action_contract() {
+        let extra = Extra {
+            token: Some(uuid::Uuid::new_v4()),
+            action: Some("pause".into()),
+            done: Some(6),
+            total: Some(8),
+            ..Default::default()
+        };
+        let kind = Kind::DownloadProgress;
+        let msg = kind.rich_xml(false, false, Some(75), &extra, None);
+        assert!(
+            msg.contains("Pause") && msg.contains("6 of 8 pages") && msg.contains("View downloads")
+        );
+        assert!(matches!(
+            kind.target(false, false, &extra, "pause"),
+            Some(Destination::AlertAction {
+                action: "pause",
+                ..
+            })
+        ));
+        assert!(kind.target(false, false, &extra, "read").is_none());
+        assert!(kind.target(true, false, &extra, "pause").is_none());
+        assert!(kind.target(false, true, &extra, "pause").is_none());
+        let private = kind.rich_xml(false, true, Some(75), &extra, Some("file:///private"));
+        for text in ["Pause", "6 of 8", "file:///", "View downloads", "progress"] {
+            assert!(!private.contains(text))
+        }
+    }
     #[test]
     fn progress_and_result_share_a_slot_and_fixed_route() {
         for server in [false, true] {

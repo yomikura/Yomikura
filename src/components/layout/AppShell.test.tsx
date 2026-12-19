@@ -222,3 +222,18 @@ describe("offline shell access", () => {
     expect(getCachedChapters).not.toHaveBeenCalled();
   });
 });
+
+it("opens Activity in the desktop rail and restores focus on Escape",async()=>{
+  useSettingsStore.setState({mockMode:true,connectionStatus:"connected"});
+  const {mockIPC,clearMocks}=await import("@tauri-apps/api/mocks");
+  mockIPC(()=>null,{shouldMockEvents:true});
+  try{
+    await open("/library");
+    const button=()=>view?.container.querySelector<HTMLButtonElement>(".yomi-primary-nav .activity-trigger");
+    await waitForRender(()=>expect(button()).toBeTruthy());
+    await act(async()=>{button()!.click()});
+    await waitForRender(()=>expect(document.querySelector("dialog.room-activity[open]")).toBeTruthy());
+    await act(async()=>{document.querySelector("dialog.room-activity")!.dispatchEvent(new Event("cancel",{cancelable:true}))});
+    await waitForRender(()=>expect(document.activeElement).toBe(button()));
+  }finally{await view?.unmount();view=undefined;clearMocks()}
+});

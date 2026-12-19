@@ -115,7 +115,7 @@ for (const away of [false,true]) test("a real browser save replaces partial prog
       await other.bringToFront();
       await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(false);
     }else{
-      await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Saving on this device · 50%"})]);
+      await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Saving on this device · 50% · 1 of 2 pages"})]);
     }
   }finally{
     await page.evaluate(()=>window.dispatchEvent(new Event("release-download")));
@@ -194,4 +194,53 @@ test("device quiet hours block even a test alert and a disabled category stays s
   await page.getByRole("button",{name:"Send test"}).click();
   await expect(page.getByText(/Could not send/)).toBeVisible();
   await expect.poll(()=>alerts(page)).toEqual([]);
+});
+
+test("notification pause and read target the live transfer and the saved chapter",async({page,context,baseURL})=>{
+  await context.grantPermissions(["notifications"],{origin:baseURL});
+  await open(page);
+  await page.getByRole("button",{name:"Enable notifications"}).click();
+  await page.getByRole("checkbox",{name:"Only when away"}).uncheck();
+  await page.getByRole("checkbox",{name:"Hide activity details"}).uncheck();
+  await page.getByRole("checkbox",{name:"Show cover art"}).check();
+  await page.getByRole("checkbox",{name:"Download progress"}).check();
+  await page.addInitScript(()=>{
+    const original=window.fetch.bind(window);
+    let hold=true;
+    window.addEventListener("allow-save",()=>{hold=false});
+    window.fetch=async(input,init)=>{
+      if(hold && String(input).endsWith("paper-garden-page.webp"))
+        await new Promise<void>((resolve,reject)=>{
+          window.addEventListener("allow-save",()=>resolve(),{once:true});
+          init?.signal?.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError")),{once:true});
+        });
+      return original(input,init);
+    };
+  });
+  await page.goto("/manga/10001");
+  const action=async(name:string)=>{
+    await context.serviceWorkers()[0].evaluate(async action=>{
+      const sw=globalThis as any;
+      const [notification]=await sw.registration.getNotifications({tag:"yomikura.device"});
+      if(!notification.actions.some((a:any)=>a.action===action))throw Error("Missing action "+action);
+      // Chrome requires a genuine OS gesture to focus a client. Keep message delivery real.
+      const focus=sw.WindowClient.prototype.focus;
+      sw.WindowClient.prototype.focus=async function(){return this};
+      try{
+        let task;
+        dispatchEvent(Object.assign(new Event("notificationclick"),{notification,action,waitUntil:(p:Promise<void>)=>task=p}));
+        await task;
+      }finally{sw.WindowClient.prototype.focus=focus}
+    },name);
+  };
+  await page.getByRole("button",{name:"Save Chapter 1: The Journey Begins for offline reading"}).click();
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({body:"Saving on this device · 50% · 1 of 2 pages"})]);
+  await action("pause");
+  await expect(page.getByText("Downloads paused.",{exact:true})).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new Event("allow-save")));
+  await page.getByRole("link",{name:"Paused",exact:true}).click();
+  await page.getByRole("button",{name:/^Resume/}).first().click();
+  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({body:"Download saved on this device.",icon:expect.stringContaining("data:image/png")})]);
+  await action("read");
+  await expect(page).toHaveURL(/\/reader\/\d+$/);
 });

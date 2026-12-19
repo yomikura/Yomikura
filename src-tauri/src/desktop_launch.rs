@@ -17,6 +17,7 @@ pub enum Destination {
     Extensions,
     Downloads,
     Notification(&'static str),
+    AlertAction { token: String, action: &'static str },
     Book(String),
     Store(String),
     #[cfg(windows)]
@@ -120,7 +121,7 @@ pub fn show_main_window(app: &tauri::AppHandle, destination: Option<Destination>
         if let Some(destination) = destination {
             if let Ok(mut pending) = app.state::<PendingDestination>().destination.lock() {
                 // Never displace an incoming backup or external open with a toast.
-                if !matches!(&destination, Destination::Notification(_)) || pending.is_none() {
+                if !matches!(&destination, Destination::Notification(_) | Destination::AlertAction {..}) || pending.is_none() {
                     *pending = Some(destination);
                 }
             }

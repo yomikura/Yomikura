@@ -617,7 +617,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const readingSurface = useRef<HTMLDivElement | null>(null);
   const pagedPosition = useRef<"turn" | "layout" | "jump">("turn");
   const alignToPageEnd = useRef(false);
-  const rememberScale = !isTauri() && !incognitoAtEntry && !experience.privacyCurtain &&
+  const rememberScale = !incognitoAtEntry && !experience.privacyCurtain &&
     (progressTarget.isDemo || !!progressTarget.libraryId && override?.savedFor === progressTarget.libraryId);
   const zoom = useReaderZoom(readingSurface, readerMode === "WEBTOON", lockZoom, () => { webtoon.cancel(); clearTimeout(pointerClickTimer.current); }, readerPreferences.doubleTapZoom, minZoom,
     mangaId === undefined ? undefined : rememberScale ? override?.zoomScale ?? 1 : 1);
@@ -891,7 +891,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const [origin, setOrigin] = useState<(ReaderCursor & { fraction?: number })>();
   useLayoutEffect(() => { setOrigin(undefined); }, [activeChapterId, readerMode]);
   const jumpFromControls = (index: number, instant = false) => {
-    if (!isTauri() && activeChapter && index !== currentPage) {
+    if (activeChapter && index !== currentPage) {
       // Capture before jump() resets the mutable reading line.
       const fraction = readerMode === "WEBTOON" ? webtoon.fraction.current : undefined;
       setOrigin(previous => previous ?? { chapterId:activeChapter.id, pageIndex:currentPage, fraction });

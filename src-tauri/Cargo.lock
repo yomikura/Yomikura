@@ -81,6 +81,7 @@ version = "1.0.26"
 dependencies = [
  "form_urlencoded",
  "log",
+ "png",
  "reqwest",
  "same-file",
  "serde",

@@ -233,5 +233,5 @@
 .chapter-seam span { color:var(--room-accent); font-size:10px; letter-spacing:.12em }
 .chapter-seam bdi { color:var(--text-strong); text-transform:none; letter-spacing:normal; font:550 16px/1.4 var(--font-display) }
 @media(prefers-reduced-motion:no-preference){
-  .web-room:not(.reduce-motion) .reader-return { animation:room-settle var(--room-feedback) var(--room-ease) }
+  :root:not(.reduce-motion) .reader-return { animation:room-settle var(--room-feedback) var(--room-ease) }
 }

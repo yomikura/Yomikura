@@ -1,3 +1,5 @@
+import {useNotificationActions} from "./actions";
+import {getCachedChapter} from "../api/suwayomi/offlineCache";
 import {useMatch} from "react-router-dom";
 import {lazy,useEffect,useMemo,useState,useSyncExternalStore} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
@@ -17,6 +19,7 @@ const ChapterNotice=lazy(()=>import("../components/library/NewChapterNotice"));
 // Only observe a running server queue. A vanished job can mean cancellation,
 // so confirm the saved chapter independently before announcing success.
 export default function NotificationMonitor(){
+  useNotificationActions();
   const backend=useProgressBackend();
   const raw=useSyncExternalStore(subscribe,snapshot);
   const prefs=useMemo(()=>parseChoices(raw),[raw]);
@@ -79,7 +82,7 @@ export default function NotificationMonitor(){
         lastCheck=start;
         if(stopped)return;
         wasRunning=true;
-        emit({kind:"libraryProgress",percent:percentage(info.finishedJobs,info.totalJobs)});
+        emit({kind:"libraryProgress",done:info.finishedJobs,total:info.totalJobs,percent:percentage(info.finishedJobs,info.totalJobs)});
       }else if(wasRunning){
         wasRunning=false;
         void clearAlerts("library",true);
@@ -166,6 +169,16 @@ export default function NotificationMonitor(){
       if(kind==="library-update-status")library(e.action.data);
       if(kind==="downloads")queue(e.action.data);
     });
+    // The sync banner can mount before this lazy observer has permission.
+    // Inspect its existing result once, without creating another query.
+    const sync=client.getQueryState<{
+      operations:{status:string}[];
+      tracking:{libraryId?:string;trackingProfile?:string;trackingError?:unknown}[];
+    }>(["progress-sync",backend.key,backend.libraryId]);
+    if(!backend.isDemo && (sync?.status==="error" ||
+      sync?.data?.operations?.some(op=>op.status==="blocked") ||
+      sync?.data?.tracking?.some(job=>job.trackingError && (!job.trackingProfile || job.trackingProfile===profile) &&
+        (job.libraryId??null)===(backend.libraryId??null))))emit({kind:"sync"});
     let deviceProgress=false;
     const devices=useDownloadStore.subscribe((s,prev)=>{
       if(!transfers || !current() || s.activeDownloads===prev.activeDownloads)return;
@@ -175,15 +188,24 @@ export default function NotificationMonitor(){
         emit({kind:"downloadError"});return;
       }
       const active=tasks.filter(j=>j.status==="downloading" && !j.waitingForNetwork && !j.pausing);
-      if(deviceProgress && !active.length)void clearAlerts("device",true);
+      if(deviceProgress && !active.length && (!prefs.downloadDone || tasks.some(j=>j.waitingForNetwork || j.pausing)))
+        void clearAlerts("device",true);
       deviceProgress=active.length>0;
       if(active.length){
         const sum=(k:"progress"|"total")=>active.reduce((n,j)=>n+j[k],0);
-        emit({kind:"downloadProgress",percent:active.every(j=>j.total>0)?percentage(sum("progress"),sum("total")):undefined});
+        const ids=Object.entries(s.activeDownloads).filter(([,job])=>active.includes(job)).map(([id])=>Number(id));
+        const owned=ids.map(id=>[id,s.downloadControllers[id]] as const);
+        emit({kind:"downloadProgress",done:sum("progress"),total:sum("total"),
+          task:{name:"pause",run:async valid=>{
+            const store=useDownloadStore.getState();
+            if(!valid() || !owned.every(([id,c])=>c && c===store.downloadControllers[id] && !c.signal.aborted))return;
+            await Promise.all(owned.map(([id])=>store.pauseDownload(id,backend)));
+            return owned.every(([id])=>useDownloadStore.getState().activeDownloads[id]?.userPaused)?"Downloads paused.":undefined;
+          }},percent:active.every(j=>j.total>0)?percentage(sum("progress"),sum("total")):undefined});
       }
     });
     const receive=(e:Event)=>{
-      const {backend:source,kind,id,server}=(e as CustomEvent<Signal>).detail;
+      const {backend:source,kind,id,server,...detail}=(e as CustomEvent<Signal>).detail;
       if(!current() || !source || source.key!==backend.key || source.libraryId!==backend.libraryId)return;
       if(kind==="watchLibrary"){wasRunning=true;stopped=false;return}
       if(kind==="closeLibrary"){stopped=true;void clearAlerts("library",true);return}
@@ -193,9 +215,21 @@ export default function NotificationMonitor(){
         if(!server && kind==="downloadDone" && Object.entries(useDownloadStore.getState().activeDownloads)
             .some(([other,job])=>Number(other)!==id && !job.userPaused && !job.waitingForNetwork &&
               (job.status==="queued" || job.status==="downloading")))return;
-        void clearAlerts(server?"server":"device",true);
+        if(kind!=="downloadDone" || !prefs.downloadDone)void clearAlerts(server?"server":"device",true);
       }
-      emit({kind,server,run:id});
+      if(kind==="downloadDone" && !server && id!=null && prefs.downloadDone){
+        void getCachedChapter(backend.serverBaseUrl,id,backend.isDemo,backend.libraryId).then(saved=>{
+          if(!current())return;
+          if(!saved){void clearAlerts("device",true);return}
+          const {cachedAt,mangaId}=saved;
+          void sendAlert({kind,book:{backend,id:mangaId},task:{name:"read",run:async valid=>{
+            const copy=await getCachedChapter(backend.serverBaseUrl,id,backend.isDemo,backend.libraryId);
+            if(valid() && copy && copy.mangaId===mangaId && copy.cachedAt===cachedAt)return "/reader/"+id;
+          }}},owner).then(sent=>{if(!sent && current())void clearAlerts("device",true)});
+        }).catch(()=>{if(current())void clearAlerts("device",true)});
+        return;
+      }
+      emit({...detail,kind,server,run:id});
     };
     const reflectPrivacy=(e:StorageEvent)=>{
       // A stale peer must not dismiss the new owner's alerts on unrelated writes.

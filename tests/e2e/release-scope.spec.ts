@@ -279,7 +279,7 @@ for (const failed of [false,true]) test("system releases and library results use
   state.running=true;
   await page.goto("/updates");
   const alerts=()=>page.evaluate(async()=> (await (await navigator.serviceWorker.ready).getNotifications()).map(n=>[n.tag,n.body]));
-  await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Checking your library · 0%"]);
+  await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Checking your library · 0% · 0 of 1"]);
   state.running=false;
   if(failed){
     await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Your library check needs attention."]);
@@ -288,8 +288,25 @@ for (const failed of [false,true]) test("system releases and library results use
   }
   await expect(notice(page)).toBeVisible({timeout:10000});
   await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Library check finished."]);
-  await expect.poll(alerts).toContainEqual(["yomikura.chapters","New unread chapters are available."]);
+  await expect.poll(alerts).toContainEqual(["yomikura.chapters","1 new chapter in your library."]);
   expect(await alerts()).toHaveLength(2);
+  await context.serviceWorkers()[0].evaluate(async()=>{
+    const sw=globalThis as any;
+    const [notification]=await sw.registration.getNotifications({tag:"yomikura.chapters"});
+    if(!notification.actions.some((a:any)=>a.action==="seen"))throw Error("Missing seen action");
+    const focus=sw.WindowClient.prototype.focus;
+    sw.WindowClient.prototype.focus=async function(){return this};
+    try{
+      let task;
+      dispatchEvent(Object.assign(new Event("notificationclick"),{notification,action:"seen",waitUntil:(p:Promise<void>)=>task=p}));
+      await task;
+    }finally{sw.WindowClient.prototype.focus=focus}
+  });
+  await expect(button(page,"Mark as seen")).toBeDisabled();
+  const seen=await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith("yomi-updates-seen:"))!)!));
+  expect(seen).toEqual([JSON.stringify([42,1,(Math.floor(state.start/1000)+2)*1000])]);
+  await expect(notice(page)).toHaveCount(0);
+  expect(state.mutations).toEqual([]);
 });
 
 for (const outcome of ["failed","removed","saved"]) test("server job outcome "+outcome,async({page,context,baseURL})=>{

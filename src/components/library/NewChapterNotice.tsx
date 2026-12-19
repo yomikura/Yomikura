@@ -1,3 +1,5 @@
+import {readLocal,seenReleases,storeLocal} from "../../features/updates/updateScope";
+import {assertLibrarySession} from "../../api/suwayomi/librarySession";
 import {signal as alertSignal} from "../../notifications/signal";
 import {useUpdateScope} from "../../features/updates/updateScope";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -30,7 +32,7 @@ export default function NewChapterNotice({ backend, completed, silent }: { silen
   const snapshot = useSyncExternalStore(subscribeToNotices, () => {
     try { return localStorage.getItem(key); } catch { return null; }
   });
-  const { checked, pending } = chapterNotice(snapshot);
+  const { checked, pending,candidates } = chapterNotice(snapshot);
   const savingData = useSyncExternalStore(subscribeToDataSaver, dataSaver);
   const [, setClock] = useState(0);
   const [dismissed, setDismissed] = useState<number>();
@@ -66,7 +68,30 @@ export default function NewChapterNotice({ backend, completed, silent }: { silen
   const eligible = allowed && !quiet && !!pending && completed===checked && pending!==dismissed &&
     result.isFetchedAfterMount && !result.isFetching && !result.isError && !!result.data?.found;
   useEffect(()=>{
-    if(eligible && scope.current()) alertSignal("chapters",backend,pending);
+    if(!eligible || !scope.current() || !scope.owner || !candidates?.length)return;
+    const books=new Set(candidates.map(c=>c.mangaId));
+    alertSignal("chapters",backend,pending,false,{
+      count:candidates.length,books:books.size,book:books.size===1?{id:candidates[0].mangaId,backend}:undefined,
+      task:{name:"seen",run:async valid=>{
+        const current=()=>valid() && scope.current() && scope.sharedAllowed(false) &&
+          useSettingsStore.getState().experience.chapterNotices.enabled && localStorage.getItem(key)===snapshot;
+        if(!current())return;
+        await assertLibrarySession(backend.serverBaseUrl,backend.libraryId);
+        const seenKey="yomi-updates-seen:"+scope.owner;
+        const save=()=>{
+          if(!current())return false;
+          const raw=readLocal(seenKey);
+          if(raw==="unavailable")throw Error();
+          const merged=seenReleases(raw);
+          for(const c of candidates)merged.add(JSON.stringify([c.mangaId,c.id,c.time]));
+          storeLocal(seenKey,[...merged].slice(-5000));
+          return true;
+        };
+        if(!await (navigator.locks?navigator.locks.request(seenKey,save):save()))return;
+        await changeChapterNotice(key,prior=>current()?{checked:prior.checked}:prior);
+        return "Marked these releases as seen.";
+      }},
+    });
   },[eligible,pending,backend]);
   if (silent || !eligible) return null;
   const dismiss = () => {

@@ -1,6 +1,6 @@
 /* Reading-room rhythm. All new chrome is opt-in at the web host boundary.
    Never make a state change depend on the end of an animation. */
-.web-room {
+:root {
   --room-press: 80ms;
   --room-feedback: 160ms;
   --room-reveal: 200ms;
@@ -620,62 +620,69 @@
   fill-opacity:.45;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .web-room:not(.reduce-motion) :is(.yomi-compact-navigation,.yomi-sidebar) [data-nav-motion=enter] {
+  :root:not(.reduce-motion) :is(.yomi-compact-navigation,.yomi-sidebar) [data-nav-motion=enter] {
     transform-origin:center;
   }
-  .web-room:not(.reduce-motion) [data-nav-motion] > * { transform-origin:12px 12px; }
-  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path {
+  :root:not(.reduce-motion) [data-nav-motion] > * { transform-origin:12px 12px; }
+  :root:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path {
     transform-origin:center bottom;
     transform-box:fill-box;
     animation:book-sway 320ms var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:nth-child(2) { animation-delay:35ms }
-  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:nth-child(3) { animation-delay:70ms }
-  .web-room:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:last-child { animation-delay:105ms }
-  .web-room:not(.reduce-motion) .lucide-newspaper[data-nav-motion=enter] path:last-child {
+  :root:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:nth-child(2) { animation-delay:35ms }
+  :root:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:nth-child(3) { animation-delay:70ms }
+  :root:not(.reduce-motion) .lucide-library[data-nav-motion=enter] path:last-child { animation-delay:105ms }
+  :root:not(.reduce-motion) .lucide-newspaper[data-nav-motion=enter] path:last-child {
     transform-origin:14px 8px;
     animation:press-ink 350ms var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .lucide-newspaper[data-nav-motion=enter] path:is(:nth-child(2),:nth-child(3)) {
+  :root:not(.reduce-motion) .lucide-newspaper[data-nav-motion=enter] path:is(:nth-child(2),:nth-child(3)) {
     stroke-dasharray:10; animation:write-line 270ms 40ms var(--room-ease) backwards;
   }
-  .web-room:not(.reduce-motion) .lucide-history[data-nav-motion=enter] path:last-child {
+  :root:not(.reduce-motion) .lucide-history[data-nav-motion=enter] path:last-child {
     animation:set-needle 440ms var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .lucide-compass[data-nav-motion=enter] path {
+  :root:not(.reduce-motion) .lucide-compass[data-nav-motion=enter] path {
     --swing:118deg; animation:set-needle 480ms var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .lucide-download[data-nav-motion=enter] :is(line,polyline) {
+  :root:not(.reduce-motion) .lucide-download[data-nav-motion=enter] :is(line,polyline) {
     animation:drop-arrow 340ms var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .lucide-download[data-nav-motion=enter] path {
+  :root:not(.reduce-motion) .lucide-download[data-nav-motion=enter] path {
     animation:catch-arrow 340ms var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .yomi-compact-navigation :is(a,button) {
+  :root:not(.reduce-motion) .yomi-compact-navigation :is(a,button) {
     transition:background-color var(--room-feedback),color var(--room-feedback);
   }
-  .web-room:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle {
+  :root:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle {
     animation:lift-dot .32s var(--room-ease);
   }
-  .web-room:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle:nth-child(2) { animation-delay:45ms }
-  .web-room:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle:last-child { animation-delay:90ms }
-  .web-room:not(.reduce-motion) [data-nav-destination=settings] .lucide-settings path {
+  :root:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle:nth-child(2) { animation-delay:45ms }
+  :root:not(.reduce-motion) .yomi-compact-navigation button[aria-expanded=true] circle:last-child { animation-delay:90ms }
+  :root:not(.reduce-motion) [data-nav-destination=settings] .lucide-settings path {
     transform-origin:12px 12px;
     transition:rotate .36s var(--room-ease);
   }
-  .web-room:not(.reduce-motion) [data-nav-destination=settings]:is(:hover,:focus-visible,.is-active) .lucide-settings path { rotate:45deg }
-  .web-room:not(.reduce-motion) :is(.yomi-icon-button,.yomi-search,.yomi-toolbar-button) .lucide-search path {
+  :root:not(.reduce-motion) [data-nav-destination=settings]:is(:hover,:focus-visible,.is-active) .lucide-settings path { rotate:45deg }
+  :root:not(.reduce-motion) :is(.yomi-icon-button,.yomi-search,.yomi-toolbar-button) .lucide-search path {
     transform-origin:17px 17px;
     transition:scale var(--room-feedback) var(--room-ease);
   }
-  .web-room:not(.reduce-motion) :is(.yomi-icon-button,.yomi-search,.yomi-toolbar-button):is(:hover,:focus-within) .lucide-search path { scale:1.32 }
-  .web-room:not(.reduce-motion) button[aria-pressed] .lucide-bookmark path {
+  :root:not(.reduce-motion) :is(.yomi-icon-button,.yomi-search,.yomi-toolbar-button):is(:hover,:focus-within) .lucide-search path { scale:1.32 }
+  :root:not(.reduce-motion) button[aria-pressed] .lucide-bookmark path {
     fill:currentColor; fill-opacity:0; transform-origin:12px 4px;
     transition:fill-opacity .2s,scale .24s var(--room-ease);
   }
-  .web-room:not(.reduce-motion) button[aria-pressed=true] .lucide-bookmark path { fill-opacity:1 }
-  .web-room:not(.reduce-motion) button:active .lucide-bookmark path { scale:1 .72 }
+  :root:not(.reduce-motion) button[aria-pressed=true] .lucide-bookmark path { fill-opacity:1 }
+  :root:not(.reduce-motion) button:active .lucide-bookmark path { scale:1 .72 }
 }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :root:not(.reduce-motion) .activity-trigger:is(:hover,:focus-visible) svg path {
+    stroke-dasharray:72;
+    animation:activity-trace 400ms var(--room-ease);
+  }
+}
+@keyframes activity-trace { from { stroke-dashoffset:72 } }
 @keyframes book-sway { 33% {rotate:-17deg} 69% {rotate:5deg} }
 @keyframes press-ink { 0% {scale:.45;fill-opacity:0} 52% {scale:1.12;fill-opacity:.9} }
 @keyframes write-line { from {stroke-dashoffset:10} }

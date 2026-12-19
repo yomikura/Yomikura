@@ -246,7 +246,7 @@ export function ReaderOverlay({
         </div>
         <div className="yomi-reader-header-tools">
           <button className="yomi-icon-button folio-tools" type="button" aria-label={t("reader_controls")} aria-expanded={toolsOpen} onClick={() => { setToolsOpen(!toolsOpen); setActiveSubTab(undefined); }}><Sliders aria-hidden="true"/></button>
-          {chapterActions}{pageTools}{!isTauri() && <ActivityButton />}<button type="button" className="yomi-icon-button" aria-label={t("reader_shortcuts")} data-tooltip="" onClick={onOpenShortcuts}><Keyboard aria-hidden="true" /></button>{onToggleFullscreen && <button type="button" className="yomi-icon-button" aria-label={t(fullscreen ? "reader_leave_fullscreen" : "reader_enter_fullscreen")} data-tooltip="" onClick={onToggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>}</div>
+          {chapterActions}{pageTools}<ActivityButton /><button type="button" className="yomi-icon-button" aria-label={t("reader_shortcuts")} data-tooltip="" onClick={onOpenShortcuts}><Keyboard aria-hidden="true" /></button>{onToggleFullscreen && <button type="button" className="yomi-icon-button" aria-label={t(fullscreen ? "reader_leave_fullscreen" : "reader_enter_fullscreen")} data-tooltip="" onClick={onToggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>}</div>
         </div>
         <ProgressSyncStatus />
       </div>

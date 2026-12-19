@@ -277,7 +277,7 @@ export default function DownloadsPage() {
               const waiting=item.state==="QUEUED",pct=Math.round(Math.min(1,Math.max(0,item.progress))*100);
               const url=item.manga.thumbnailUrl?resolveBackendUrl(serverBaseUrl,item.manga.thumbnailUrl):"identity/missing-cover.webp";
               return <div key={item.chapter.id} className="dq-row" data-id={item.chapter.id} data-waiting={waiting||undefined}>
-                {waiting?<button className="dq-grab" disabled={locked} aria-label={"Reorder "+item.chapter.name} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:desktop ? <Download/> :
+                {waiting?<button className="dq-grab" disabled={locked} aria-label={"Reorder "+item.chapter.name} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:
                   <TransferGlyph phase={item.state==="ERROR"?"failed":downloaderState==="STOPPED"?"paused":"active"} fraction={item.progress}/>}
                 <LibraryCover cache={false} loading="lazy" src={url} alt="" className="dq-cover"/>
                 <div><Link to={"/manga/"+item.manga.id}>{item.manga.title}</Link>

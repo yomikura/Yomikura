@@ -6,6 +6,7 @@ import {clearMocks,mockIPC} from "@tauri-apps/api/mocks";
 import {useSettingsStore} from "../stores/useSettingsStore";
 import {FeedbackProvider} from "../components/ui/FeedbackProvider";
 import {render,waitForRender} from "../test/render";
+import {arm,consume,retire,useNotificationActions} from "../notifications/actions";
 import DesktopLaunch from "./DesktopLaunch";
 import {permission,sendAlert,clearAlerts} from "../notifications/delivery";
 import {choiceKey,defaults} from "../notifications/noticeModel";
@@ -76,4 +77,53 @@ it("keeps an open native dialog in front and avoids launching another confirmati
     expect(view.container.querySelector("[data-yomi-confirm]")).toBeNull();
     expect(view.container.querySelector("output")?.textContent).toBe("/library");
   }finally{await view.unmount()}
+});
+
+function Consumer(){
+  useNotificationActions();
+  return <Route/>;
+}
+
+it("asks before leaving a reader under a subfolder",async()=>{
+  mockIPC(()=>undefined);
+  const view=await render(<MemoryRouter basename="/books" initialEntries={["/books/reader/22"]}>
+    <FeedbackProvider><Consumer/></FeedbackProvider></MemoryRouter>);
+  const trigger=()=>window.dispatchEvent(new CustomEvent("yomikura:toast-action",{detail:{token:"local",action:"read"}}));
+  try{
+    arm("device",{name:"read",run:async()=>"/reader/10"},"local",()=>true);
+    await act(async()=>{trigger()});
+    await waitForRender(()=>expect(view.container.querySelector("[data-yomi-confirm]")).toBeTruthy());
+    const stay=Array.from(view.container.querySelectorAll("button")).find(b=>b.textContent==="Stay here")!;
+    await act(async()=>{stay.click()});
+    expect(view.container.querySelector("output")?.textContent).toBe("/reader/22");
+  }finally{retire();await view.unmount()}
+});
+
+it("a failed replacement keeps the previous action usable exactly once",async()=>{
+  let fail=false;
+  let token="";
+  localStorage.setItem(choiceKey,JSON.stringify({...defaults,enabled:true,background:false,private:false}));
+  mockIPC((command,args)=>{
+    if(command==="notification_permission")return "granted";
+    if(command==="show_system_notification"){
+      if(fail)throw Error("fixture");
+      token=(args as {extra:{token:string}}).extra.token;
+    }
+  });
+  const task={name:"read" as const,run:async()=>"/reader/10"};
+  expect(await sendAlert({kind:"downloadDone",task})).toBe(true);
+  localStorage.removeItem("yomikura-alert-stamp:device");
+  fail=true;
+  expect(await sendAlert({kind:"downloadDone",task})).toBe(false);
+  expect(await consume(token,"read")).toBe("/reader/10");
+  expect(await consume(token,"read")).toBeUndefined();
+});
+
+it("new activity or a changed owner makes a previous action inert",async()=>{
+  const task={name:"pause" as const,run:async()=>"paused"};
+  arm("device",task,"old",()=>true);
+  arm("device",task,"next",()=>false);
+  expect(await consume("old","pause")).toBeUndefined();
+  expect(await consume("next","pause")).toBeUndefined();
+  expect(await consume("","pause")).toBeUndefined();
 });

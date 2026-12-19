@@ -10,7 +10,7 @@ import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { useChapterGroups } from "../manga/useChapterGroups";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ChevronRight, Download } from "lucide-react";
+import { Bookmark, ChevronRight } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { PolicyChapter } from "../manga/chapterPolicy";
 
@@ -123,10 +123,10 @@ export default function ReaderChapterPicker({ download, bookmarks, chapters, act
           : <Link className="yomi-reader-chapter-option" key={chapter.id} to={`/reader/${chapter.id}`}>
             {contents}<ChevronRight aria-hidden="true" /></Link>}
           {saved || chapter.isDownloaded && !device ? <small className="shrink-0 text-xs">{saved ? "On device" : "On server"}</small>
-            : !device && download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
+            : download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
             : requested.includes(chapter.id) ? <small>Requested</small> : download && <button className="yomi-icon-button shrink-0" type="button"
               aria-label={(device ? "Save on device · " : "Download on server · ") + chapter.name}
-              disabled={saving !== undefined} onClick={()=>void queue(chapter)}>{isTauri() ? <Download aria-hidden="true"/> : <TransferGlyph/>}</button>}
+              disabled={saving !== undefined} onClick={()=>void queue(chapter)}><TransferGlyph/></button>}
         </div>;
       })}
     </div> : <p role="status">{t("chapter_no_filter_matches")}</p>}

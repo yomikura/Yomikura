@@ -91,6 +91,7 @@ export default function NotificationSettings(){
     {choices.enabled && <>
       {option("background","Only when away","Suppress automatic notifications when Yomikura has focus.")}
       {option("private","Hide activity details","Show a generic message. Book names, files and server details always stay out of alerts.")}
+      {!choices.private && option("artwork","Show cover art","Use a locally available cover for a single book. It may remain in system notification history.")}
       <h3>Notify me about</h3>
       <p>Progress updates are silent and replace each other. {choices.private && "Turn off Hide activity details to see percentages."}</p>
       {(Object.keys(categories) as Category[]).map(k=>option(k,categories[k], k==="chapters" ?
