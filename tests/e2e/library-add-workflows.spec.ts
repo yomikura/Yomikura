@@ -69,12 +69,14 @@ test("compact light history includes a non-library comic once and exposes its he
   expect(data.titles.get(2)!.categories).toEqual([5]);
 });
 
-test("adding an alternate source warns before changing membership and Add anyway selects categories", async ({ page }) => {
+test("adding an alternate source warns before changing membership and Add anyway selects categories", async ({ page },info) => {
   const data = await fixture(page);
   await page.goto("/manga/2");
   await page.getByRole("button", { name: "Add to Library", exact: true }).click();
   const duplicates = page.getByRole("dialog", { name: "Possible duplicates", exact: true });
   await expect(duplicates.getByText("Original source", { exact: true })).toBeVisible();
+  await expect.poll(()=>duplicates.locator("article img").evaluate((n:HTMLImageElement)=>n.naturalWidth)).toBeGreaterThan(0);
+  await page.screenshot({path:info.outputPath("editions.png"),animations:"disabled"});
   await expect(duplicates.getByRole("link", { name: "Show entry", exact: true })).toHaveAttribute("href", "/manga/1");
   expect(data.mutations).toEqual([]);
   await duplicates.getByRole("button", { name: "Add anyway", exact: true }).click();
@@ -90,6 +92,14 @@ test("adding an alternate source warns before changing membership and Add anyway
 test("a duplicate can open Copy or Migrate with chapter/category choices without writing on cancellation", async ({ page }) => {
   const data = await fixture(page);
   await page.goto("/manga/2");
+  const open = page.getByRole("button", { name: "Add to Library", exact: true });
+  await open.click();
+  await page.getByRole("button", { name: "Copy", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Back to editions" }).press("Enter");
+  const picker = page.getByRole("dialog", { name: "Possible duplicates" });
+  await expect(picker.getByRole("button",{name:"Close add to library"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
   for (const action of ["Copy", "Migrate"]) {
     await page.getByRole("button", { name: "Add to Library", exact: true }).click();
     await page.getByRole("dialog", { name: "Possible duplicates", exact: true }).getByRole("button", { name: action, exact: true }).click();

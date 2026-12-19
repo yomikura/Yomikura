@@ -528,9 +528,6 @@
   :root .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:disabled { cursor:not-allowed; opacity:.58; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before {
-    transition:translate var(--room-feedback) var(--room-ease),background-color var(--room-feedback);
-  }
   .web-room:not(.reduce-motion) :is(.yomi-preference-toggle>input,.room-filter-list button,.quick-open [role=option],.yomi-context-menu button,.yomi-toolbar-segment button,.yomi-calendar-day,.yomi-text-link,.yomi-palette-card,.yomi-utility-button,.yomi-catalog-item) {
     transition:background-color var(--room-feedback),border-color var(--room-feedback),color var(--room-feedback);
   }
@@ -749,4 +746,46 @@
   .release-layout:not([data-week]) .room-calendar>div:first-child{margin-bottom:8px}
   .release-layout:not([data-week]) .room-calendar h2{font-size:20px}
   .release-layout:not([data-week]) .room-calendar .yomi-button{padding-inline:8px}
+}
+
+/* Keep a stable hit area. The thumb grows inside the track while pressed.
+   The checked position is still the native input's state, including on reversal. */
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+  :root:not(.reduce-motion) .yomi-switch input:not(:checked) + span::before,
+  :root:not(.reduce-motion) :is(.demo-switch,.yomi-incognito-switch)[aria-checked=false] .yomi-incognito-track::before,
+  :root:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]:not(:checked)::before {
+    scale:.82;
+  }
+  :root:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle > input[type=checkbox]::before,
+  :root:not(.reduce-motion) .yomi-switch input + span::before,
+  :root:not(.reduce-motion) .yomi-incognito-track::before {
+    transition:translate 195ms var(--room-ease),transform 195ms var(--room-ease),scale 150ms var(--room-ease),background-color 145ms ease;
+  }
+  :root:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle:active > input[type=checkbox]:enabled::before,
+  :root:not(.reduce-motion) .yomi-switch:active input:enabled + span::before,
+  :root:not(.reduce-motion) :is(.demo-switch,.yomi-incognito-switch):enabled:active .yomi-incognito-track::before {
+    scale:1.12 1.08;
+    transition-duration:80ms;
+  }
+  :root:not(.reduce-motion) .yomi-incognito-track{transition:background-color 145ms ease}
+  :root:not(.reduce-motion) .yomi-settings-content .yomi-preference-toggle:has(>input:enabled):active{
+    background:linear-gradient(90deg,transparent,var(--room-wash),transparent);
+  }
+}
+@media (prefers-reduced-motion:reduce),(forced-colors:active){
+  .yomi-switch > span,.yomi-switch > span::before,.yomi-incognito-track::before{transition:none}
+}
+.reduce-motion .yomi-switch > span,.reduce-motion .yomi-switch > span::before,.reduce-motion .yomi-incognito-track::before{transition:none}
+
+.web-release{display:flex;align-items:center;gap:16px;margin:12px auto;padding:14px 20px;max-width:790px;border:1px solid var(--line);border-radius:14px;background:var(--ink-900);color:var(--text-strong);font-size:14px}
+.web-release svg{color:var(--room-accent);flex:none}
+.web-release p{font-size:13px;color:var(--text-muted);line-height:1.5;margin-top:3px}
+
+.demo-switch .yomi-incognito-track{margin:0}
+.demo-switch[aria-checked=true] .yomi-incognito-track{background:var(--action-bg)}
+.demo-switch[aria-checked=true] .yomi-incognito-track::before{transform:translateX(14px)}
+.demo-switch:focus-visible{outline:2px solid var(--room-accent);outline-offset:2px;border-radius:12px}
+@media(forced-colors:active){
+  .yomi-incognito-track,.yomi-switch>span{outline:1px solid ButtonText}
+  .yomi-incognito-track::before,.yomi-switch>span::before{background:ButtonText!important;forced-color-adjust:none}
 }

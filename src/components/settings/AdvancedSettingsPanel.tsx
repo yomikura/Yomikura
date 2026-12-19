@@ -22,9 +22,9 @@ function Switch({ checked, label, onChange }: { checked: boolean; label: string;
       aria-label={label}
       aria-checked={checked}
       onClick={onChange}
-      className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 transition-[background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--yomi-signature))] ${checked ? "border-transparent bg-yomi-jade" : "border-white/15 bg-ink-950"}`}
+      className="demo-switch inline-grid h-11 w-11 shrink-0 place-items-center"
     >
-      <span className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-150 ${checked ? "translate-x-5 bg-ink-950" : "translate-x-0"}`} />
+      <span aria-hidden="true" className="yomi-incognito-track" />
     </button>
   );
 }

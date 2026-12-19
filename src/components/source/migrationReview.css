@@ -1,0 +1,29 @@
+[data-transfer=review]{max-width:790px;max-height:min(89dvh,920px);border-color:var(--line-strong);color:var(--text)}
+.transfer-stage{overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:12px}
+.transfer-review{overflow-wrap:anywhere}
+.transfer-heading,.transfer-map h4{font-size:14px;font-weight:600;color:var(--text-strong)}
+.transfer-pair{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;background:var(--ink-950);border-radius:14px;padding:18px 20px;border:1px solid var(--line)}
+.transfer-pair>div{display:grid;gap:5px;min-width:0}
+.transfer-pair small{font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:650;color:var(--room-accent)}
+.transfer-pair strong{font:570 22px/1.2 var(--font-display);letter-spacing:-.025em;color:var(--text-strong)}
+.transfer-pair span,.transfer-summary{font-size:13px;color:var(--text-muted)}
+.transfer-pair svg,.transfer-outcome svg{color:var(--room-accent)}
+.transfer-summary,.transfer-outcome p:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.transfer-summary{justify-content:space-between;font-variant-numeric:tabular-nums}
+.transfer-summary [role=status]{color:var(--room-accent);font-weight:600}
+.transfer-review label{cursor:pointer;min-height:32px}
+.transfer-review label:has(input:disabled){cursor:default}
+.transfer-map>div:not(:first-child):not([role]){border-color:var(--line);background:var(--ink-950);border-radius:10px;padding:6px 12px}
+.transfer-map small{display:block;padding-inline-start:30px}
+.transfer-outcome{padding:14px 18px;background:var(--ink-950);border-radius:12px;display:grid;gap:5px;border:1px solid var(--line)}
+.transfer-outcome[data-replace=true]{border-color:var(--room-accent)}
+.transfer-outcome p:first-child{font-size:14px;font-weight:600;color:var(--text-strong)}
+.transfer-outcome svg{width:17px}
+.transfer-actions{align-items:center}
+.transfer-actions button:first-child{margin-inline-end:auto}
+.transfer-actions :is(a,button){font-size:13px}
+@media(max-width:640px){.transfer-pair{grid-template-columns:1fr;gap:7px}.transfer-pair svg{rotate:90deg;width:16px}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .transfer-stage{animation:room-arrive var(--room-feedback) var(--room-ease)}
+  :root:not(.reduce-motion) .transfer-outcome{transition:border-color var(--room-feedback)}
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BookOpen } from "lucide-react";
 export function PwaUpdateNotice() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -14,5 +15,8 @@ export function PwaUpdateNotice() {
     void inspect().catch(() => undefined); window.addEventListener("yomikura:sw-ready", inspect);
     return () => { active = false; cleanup(); window.removeEventListener("yomikura:sw-ready", inspect); };
   }, []);
-  return ready ? <p role="status" className="mb-4 rounded-lg border border-white/10 bg-ink-900 p-3 text-sm text-slate-300">An app update is ready. Close all Yomikura tabs and reopen to apply it. Your saved reading progress stays on this device.</p> : null;
+  return ready ? <aside role="status" className="web-release">
+    <BookOpen aria-hidden="true"/>
+    <div><strong>An app update is ready.</strong><p>Close all Yomikura tabs and reopen to apply it. Your saved reading progress stays on this device.</p></div>
+  </aside> : null;
 }

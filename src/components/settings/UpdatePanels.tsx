@@ -1,5 +1,5 @@
 import { SettingsLink } from "../SettingsLink";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useServerRelease } from "../../hooks/useServerRelease";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useSettingsStore } from "../../stores/useSettingsStore";
@@ -8,20 +8,11 @@ import { UPDATE_BLOCK_MESSAGES } from "../../utils/desktopUpdate";
 import { useDesktopAppUpdate } from "../../hooks/useDesktopAppUpdate";
 import { AppUpdateError } from "../AppUpdateError";
 
+const ReleaseReview=lazy(()=>import("../ReleaseReview"));
 export function TauriUpdaterRow() {
-  const { update: updateInfo, error, block, checked, checking, installing, refresh, install } = useDesktopAppUpdate();
-  const [downloadProgress, setDownloadProgress] = useState<{ downloaded: number; total: number } | null>(null);
-
-  const handleInstallUpdate = async () => {
-    let totalBytes = 0, downloadedBytes = 0;
-    await install((event) => {
-      if (event.event === "Started") totalBytes = event.data.contentLength || 0;
-      if (event.event === "Progress") downloadedBytes += event.data.chunkLength;
-      setDownloadProgress(event.event === "Finished" || !totalBytes ? null : { downloaded: downloadedBytes, total: totalBytes });
-    });
-    setDownloadProgress(null);
-  };
-
+  const {update:updateInfo,error,block,checked,checking,installing,refresh,install,progress}=useDesktopAppUpdate();
+  const [review,show]=useState<typeof updateInfo>(null);
+  const percent=progress?.total && !progress.finished ? Math.min(100,Math.floor(progress.loaded/progress.total*100)) : null;
   return (
     <div className="rounded-xl border border-white/5 bg-ink-950/40 p-5 space-y-4">
       <div className="flex items-center justify-between">
@@ -36,10 +27,14 @@ export function TauriUpdaterRow() {
       {error && <AppUpdateError error={error} />}
       {checked && !checking && !updateInfo && !error && <p className="text-xs text-yomi-jade flex items-center gap-1.5 font-semibold" role="status"><CheckCircle2 className="h-4 w-4" />No newer stable release is available. Running v{APP_VERSION}.</p>}
       {block && <p className="text-xs text-slate-300" role="status">{UPDATE_BLOCK_MESSAGES[block]} {block === "restore" && <SettingsLink to="/settings/backup">Open Backups</SettingsLink>}</p>}
-      {updateInfo && <div className="rounded-lg bg-white/[0.02] border border-white/5 p-4 space-y-3 animate-fade-in">
-        <div className="flex items-center justify-between"><span className="text-xs font-bold text-slate-200">Update Available: v{updateInfo.version}</span></div>
-        <button onClick={() => void handleInstallUpdate()} disabled={installing} className="w-full flex items-center justify-center gap-2 rounded-lg bg-yomi-jade py-2 px-4 text-xs font-bold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50">
-          {installing ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>{downloadProgress ? `Downloading: ${Math.round((downloadProgress.downloaded / downloadProgress.total) * 100)}%` : "Installing update..."}</span></> : <span>Download &amp; Relaunch Update</span>}
+      {updateInfo && <div className="rounded-lg border border-white/5 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-200">Update Available: v{updateInfo.version}</span>
+          <button className="yomi-text-link text-sm" type="button" aria-haspopup="dialog" onClick={()=>show(updateInfo)}>What’s new</button>
+        </div>
+        {review===updateInfo && <Suspense fallback={null}><ReleaseReview close={()=>show(null)}/></Suspense>}
+        <button onClick={() => void install()} disabled={installing} className="w-full flex items-center justify-center gap-2 rounded-lg bg-yomi-jade py-2 px-4 text-xs font-bold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50">
+          {installing ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>{percent!==null ? "Downloading: "+percent+"%" : "Installing update..."}</span></> : <span>Download &amp; Relaunch Update</span>}
         </button>
       </div>}
     </div>

@@ -329,7 +329,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
           <UpdateNotificationBanner />
           {!isGuideRoute && <ExtensionUpdateNotice />}
         </div>
-        <PwaUpdateNotice />
+        {!isTauri() && <PwaUpdateNotice />}
         <LibraryUpdateNotice />
         <ReadingModeNotice />
         <SettingsActivity><ProgressSyncStatus wide /></SettingsActivity>

@@ -111,6 +111,9 @@ async function review(page: Page) {
 test("migration reviews fetched paginated chapters and copies while retaining the original by default", async ({ page }, info) => {
   const data = await fixture(page); const dialog = await review(page);
   expect(data.events).toEqual(["refresh"]);
+  await expect(dialog.locator(".transfer-pair")).toContainText("Original");
+  await expect(dialog.locator(".transfer-pair")).toContainText("Destination");
+  await page.screenshot({path:info.outputPath("mapping.png")});
   expect(data.pagination).toEqual([{ mangaId: 1 }, { mangaId: 1, after: "next" }, { mangaId: 2 }, { mangaId: 2, after: "next" }]);
   await expect(dialog.getByText("2 matched · 0 unmatched · 0 ambiguous", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "Replace original in library", exact: true })).not.toBeChecked();
@@ -168,6 +171,13 @@ test("ambiguous chapter matches stay visible and cannot be selected", async ({ p
 
 test("different page counts are disclosed and partial positions remain unchanged", async ({ page }) => {
   const data = await fixture(page, { changedPages: true }); const dialog = await review(page);
+  const issues=dialog.getByRole("button",{name:/Needs review/});
+  await issues.click();
+  await expect(dialog.getByText(/other selections still apply/)).toBeVisible();
+  await expect(dialog.getByText("2 selected")).toBeVisible();
+  await dialog.getByRole("button",{name:"Show all",exact:true}).click();
+  await expect(dialog.getByRole("checkbox",{name:"Copy Chapter One"})).toBeChecked();
+  expect(data.events).toEqual(["refresh"]);
   await expect(dialog.getByText(/Page position will stay unchanged/)).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "Replace original in library", exact: true })).toBeDisabled();
   await dialog.getByRole("button", { name: "Copy and keep original", exact: true }).click();
@@ -404,4 +414,14 @@ test("device migration fetches independent artwork and keeps the pinned original
     return rows.map(row=>row.id).sort();
   })).toEqual([101,201]);
   expect(await page.evaluate(async url=>(await (await caches.open("yomikura-page-cache")).match(url))?.text(),url)).toBe("protected-original");
+});
+
+test("return from chapter mapping restores migration search and Escape", async ({page}) => {
+  const data = await fixture(page);
+  const dialog = await review(page);
+  await dialog.getByRole("button", {name:"Choose another title"}).press("Enter");
+  await expect(dialog.getByRole("textbox", {name:"Search query"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(data.events).toEqual(["refresh"]);
 });

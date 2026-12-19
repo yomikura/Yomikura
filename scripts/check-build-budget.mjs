@@ -38,6 +38,10 @@ const webStylesBytes = 29 * 1024;
 const checkpointBytes = 4 * 1024;
 const navigationStyles = 6 * 1024;
 const activityTriggerBytes = 1536;
+// Shared offer state, reminder handling and native/PWA entry controls.
+// The illustrated dialog and edition styles are measured separately.
+const releaseShellBytes = 2 * 1024;
+const switchStylesBytes = 2 * 1024;
 // System event producers and the service worker are shared. Settings and
 // delivery logic are measured separately below.
 const notificationHooks = 3 * 1024;
@@ -47,13 +51,13 @@ const limits = {
   // Preserve beta.5's measured application allowance, plus bounded legal text.
   // Keep the workspace chrome and offline fallback cover within a bounded allowance.
   // Includes reader preferences, durable queue ownership, and guarded cleanup.
-  totalBytes: notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
+  totalBytes: releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
   licenseNoticeBytes: 128 * 1024,
   identityBytes: 768 * 1024 + themedArtworkAllowance,
   // Allow the shared cover lookup, stable Local chapter IDs and runtime diagnostics.
   // Allow 1 KiB each for shared contextual navigation and progress storage.
   // Includes reader preferences, shortcuts and storage checks shared by offline routes.
-  javascriptBytes: notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
+  javascriptBytes: releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
@@ -104,7 +108,7 @@ const limits = {
   readingTranslationPerLanguageBytes: 38 * 1024 + 256,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
-  largestJavaScriptBytes: 369 * 1024 + checkpointBytes,
+  largestJavaScriptBytes: 369 * 1024 + checkpointBytes + releaseShellBytes,
 };
 
 async function collect(directory) {
@@ -215,10 +219,17 @@ try {
   if (notifications.length !== 5 || !alertsJs || !alertsCss || alertsJs > 26 * 1024 || alertsCss > 1536)
     failures.push("Notification assets must be separate and fit 26 KiB JS and 1.5 KiB CSS");
   console.log("System notifications:", alertsJs, "JS bytes,", alertsCss, "CSS bytes");
-  const optionalBytes = alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const releaseChunks = sizes.filter(({file})=>/^ReleaseReview-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const releaseJs = releaseChunks.filter(({file})=>file.endsWith(".js")).reduce((n,row)=>n+row.bytes,0);
+  const releaseCss = releaseChunks.filter(({file})=>file.endsWith(".css")).reduce((n,row)=>n+row.bytes,0);
+  const editionsCss = sizes.filter(({file})=>/^(AddToLibraryDialog|SourceMigrationDialog)-[\w-]+\.css$/.test(path.basename(file))).reduce((n,row)=>n+row.bytes,0);
+  if(!releaseJs || !releaseCss || !editionsCss || releaseJs>6*1024 || releaseCss>5*1024 || editionsCss>5*1024)
+    failures.push("Release review and edition styles must stay lazy and within 6 KiB JS, 5 KiB CSS each");
+  console.log("Release dialog:",releaseJs,"JS,",releaseCss,"CSS. Edition styles:",editionsCss);
+  const optionalBytes = releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const sharedBytes = totalBytes - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

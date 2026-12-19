@@ -1,0 +1,13 @@
+[data-editions=true]{max-width:760px;max-height:min(86vh,810px);border-color:var(--line-strong);color:var(--text)}
+[data-editions=true] h2,[data-transfer] .room-migration-title{font:570 27px/1.2 var(--font-display);letter-spacing:-.035em;color:var(--text-strong)}
+.duplicate-editions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(278px,100%),1fr));gap:16px}
+.duplicate-editions article{padding:16px;background:var(--ink-950);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;overflow-wrap:anywhere}
+.duplicate-editions article:focus-within{border-color:var(--room-accent)}
+.duplicate-editions h3{font:580 21px/1.25 var(--font-display);color:var(--text-strong);letter-spacing:-.02em}
+.duplicate-editions article>div:last-child{margin:0;display:grid;grid-template-columns:1fr 1fr}
+.duplicate-editions article:only-child>div:last-child{align-self:end;max-width:310px}
+.duplicate-editions .yomi-button{min-width:0}
+.duplicate-editions article>div:first-child{align-items:center}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) [data-editions=true] .duplicate-editions{animation:room-arrive var(--room-feedback) var(--room-ease)}
+}

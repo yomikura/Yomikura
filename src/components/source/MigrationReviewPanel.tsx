@@ -1,9 +1,12 @@
+import {useMemo,useState} from "react";
+import { ArrowRight, Copy, ArrowRightLeft } from "lucide-react";
 import {useChapterGroups} from "../../features/manga/useChapterGroups";
 import {trackerChoices} from "./mangaMigration";
 import { Link } from "react-router-dom";
 import type { MigrationData, MigrationReview } from "./mangaMigration";
 
-export function MigrationReviewPanel({ review, selected, onSelected, replace, onReplace, canReplace, onExecute, onRefresh, onSearch, data, onData, onShowEntry, approveLabel }: {
+export function MigrationReviewPanel({ sourceName,targetName,review, selected, onSelected, replace, onReplace, canReplace, onExecute, onRefresh, onSearch, data, onData, onShowEntry, approveLabel }: {
+  sourceName?:string;targetName?:string;
   review: MigrationReview; selected: Set<number>; onSelected: (selected: Set<number>) => void;
   replace: boolean; onReplace: (replace: boolean) => void; canReplace: boolean;
   onExecute: () => void; onRefresh: () => void; onSearch: () => void;
@@ -11,17 +14,32 @@ export function MigrationReviewPanel({ review, selected, onSelected, replace, on
   onShowEntry: () => void;
   approveLabel?: string;
 }) {
-  const {rows:shown,pager}=useChapterGroups(review.rows.map(row=>({...row,id:row.source.id})),String(review.target.id));
+  const [exceptions,showExceptions]=useState(false);
+  const rows=useMemo(()=>review.rows.map(row=>({...row,id:row.source.id})),[review]);
+  const issues=useMemo(()=>rows.filter(row=>row.status!=="matched" || row.positionSkipped),[rows]);
+  const filtered=exceptions && issues.length>0;
+  const {rows:shown,pager}=useChapterGroups(filtered?issues:rows,review.target.id+":"+filtered);
   const links=trackerChoices(review.source,review.target);
   const matches = review.rows.filter((row) => row.status === "matched").length;
   const unmatched = review.rows.filter((row) => row.status === "unmatched").length;
   const ambiguous = review.rows.filter((row) => row.status === "ambiguous").length;
   const unresolved=review.prior.some(row=>row.stage==="Removing original");
   const canCopy = !unresolved && (!review.prior.length || data.reconcile) && (data.chapters || data.categories) && (!data.chapters || matches > 0 && review.target.chapters.length > 0 && selected.size > 0);
-  return <div className="space-y-4">
-    <div><h3 className="text-sm font-semibold text-slate-100">Review: {review.source.title} → {review.target.title}</h3><p className="mt-2 text-sm text-slate-400">{matches} matched · {unmatched} unmatched · {ambiguous} ambiguous</p></div>
+  return <div className="transfer-review space-y-4">
+    <h3 className="transfer-heading" aria-label={"Review: "+review.source.title+" → "+review.target.title}>Compare editions</h3>
+    <div className="transfer-pair">
+      <div><small>Original</small><strong><bdi>{review.source.title}</bdi></strong>
+        <span>{sourceName||"Source unavailable"} · {review.source.chapters.length} {review.source.chapters.length===1?"chapter":"chapters"}</span></div>
+      <ArrowRight aria-hidden="true"/>
+      <div><small>Destination</small><strong><bdi>{review.target.title}</bdi></strong>
+        <span>{targetName||"Source unavailable"} · {review.target.chapters.length} {review.target.chapters.length===1?"chapter":"chapters"}</span></div>
+    </div>
+    <div className="transfer-summary">
+      <span>{matches} matched · {unmatched} unmatched · {ambiguous} ambiguous</span>
+      <span role="status">{data.chapters?selected.size+" selected":"Chapter transfer off"}</span>
+    </div>
     <fieldset className="rounded-xl border border-white/10 p-4"><legend className="px-1 text-sm font-semibold text-slate-200">Select data to include</legend><div className="flex flex-wrap gap-6 text-sm text-slate-200"><label className="flex items-center gap-2"><input type="checkbox" checked={data.chapters} onChange={(event) => onData({ ...data, chapters: event.target.checked })} />Chapters</label><label className="flex items-center gap-2"><input type="checkbox" checked={data.categories} onChange={(event) => onData({ ...data, categories: event.target.checked })} />Categories</label></div><p className="mt-3 text-xs text-slate-400">Chapter data includes read status, bookmarks and safely matched reading positions. Categories are merged with the destination.</p></fieldset>
-    {review.backend.libraryId && <fieldset className="space-y-3 rounded-xl border border-white/10 p-4 text-sm">
+    {review.backend.libraryId && (review.layout || (!!review.deviceIds.length && data.chapters) || !!links.length) && <fieldset className="space-y-3 rounded-xl border border-white/10 p-4 text-sm">
       <legend>Optional copies</legend>
       {review.layout && <label className="block"><input type="checkbox" checked={!!data.layout} onChange={e=>onData({...data,layout:e.target.checked})}/> Copy saved reader layout · {review.layout.readerMode??"Default mode"} (excludes automatic downloads)</label>}
       {!!review.deviceIds.length && data.chapters && <label className="block"><input type="checkbox" checked={!!data.device} onChange={e=>onData({...data,device:e.target.checked})}/> Queue fresh device copies of selected matches ({review.deviceIds.length} saved originals). Check Downloads separately.</label>}
@@ -29,8 +47,8 @@ export function MigrationReviewPanel({ review, selected, onSelected, replace, on
         {links.map(({link,reason})=><p key={link.id}>{link.tracker.name} · {link.title} · {link.private?"Private · ":""}{reason || "Link on the destination first"}</p>)}
         {links.some(entry=>entry.reason!=="Already linked") && <p>Copy and keep the original. Review Tracking on the destination before replacing. No links are changed.</p>}
       </div>}
-      <p className="text-xs text-slate-300">{review.source.chapters.filter(ch=>ch.isDownloaded).length} server downloads · {review.deviceIds.length} device copies. Original downloads and tracker links stay in place. Review any pending saves in Downloads.</p>
     </fieldset>}
+    {review.backend.libraryId && <p className="text-xs text-slate-300">{review.source.chapters.filter(ch=>ch.isDownloaded).length} server downloads · {review.deviceIds.length} device copies. Original downloads and tracker links stay in place. Review any pending saves in Downloads.</p>}
     {!review.guarded && <p className="text-xs text-amber-200">This server cannot check for simultaneous edits. Partial page positions will stay on the original.</p>}
     <p className="text-xs text-slate-300">If KOReader Sync is enabled on your server, it can also receive copied reading progress.</p>
     {unresolved ? <p role="alert">An earlier removal is uncertain. Check both entries in Settings → Advanced → Migration recovery.</p>
@@ -41,7 +59,12 @@ export function MigrationReviewPanel({ review, selected, onSelected, replace, on
         <label><input type="checkbox" checked={!!data.reconcile} onChange={e=>onData({...data,reconcile:e.target.checked})}/> I reviewed both entries and want to retry</label>
       </div>}
     {!canCopy && !review.prior.length && <p role="alert" className="text-sm text-amber-200">Choose data to include. Chapter transfers need at least one safely matched chapter; you can copy categories alone.</p>}
-    {data.chapters && <div className="space-y-2" aria-label="Chapter mapping">
+    {data.chapters && <div className="transfer-map space-y-2" role="group" aria-label="Chapter mapping">
+      <div className="transfer-summary"><h4>Chapter mapping</h4>
+        {!!issues.length && <button type="button" className="yomi-button yomi-button-secondary"
+          aria-pressed={filtered} onClick={()=>showExceptions(!filtered)}>{filtered?"Show all":"Needs review ("+issues.length+")"}</button>}
+      </div>
+      {filtered && <p className="text-xs">Showing only unmatched or ambiguous chapters and skipped positions. Your other selections still apply.</p>}
       {pager}
       {shown.map((row) => <div key={String(row.source.id)} className="rounded-lg border border-white/10 bg-ink-950/30 p-3 text-sm text-slate-300">
         <label className="flex items-start gap-3"><input type="checkbox" aria-label={`Copy ${row.source.name}`} disabled={row.status !== "matched"} checked={selected.has(Number(row.source.id))} onChange={(event) => {
@@ -53,8 +76,12 @@ export function MigrationReviewPanel({ review, selected, onSelected, replace, on
     </div>}
     <p className="text-xs text-slate-400">Existing destination completion and bookmarks are preserved. Existing destination settings and tracker links are kept. Notes are retained with both entries for recovery.</p>
     {review.notes.value && <details className="rounded-lg border border-white/10 p-3 text-sm text-slate-300"><summary>Notes to keep with the destination</summary><p className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap">{review.notes.value}</p><p className="mt-2 text-xs text-slate-400">Existing notes and unsynced versions are preserved together. The original note stays with its book.</p></details>}
+    <div className="transfer-outcome" data-replace={replace}>
+      <p>{replace?<ArrowRightLeft aria-hidden="true"/>:<Copy aria-hidden="true"/>}
+        {replace?"The original leaves your library only after verification.":"The original stays in your library."}</p>
     <label className="flex items-center gap-3 text-sm text-slate-300"><input type="checkbox" checked={replace} disabled={!canReplace} onChange={(event) => onReplace(event.target.checked)} />Replace original in library</label>
     {!canReplace && <p className="text-xs text-slate-400">Replacement requires every chapter to match, selected reading data, original collections and compatible tracker links. You can copy the available selection and keep the original.</p>}
-    <div className="flex flex-wrap gap-3"><button type="button" disabled={!canCopy} onClick={onExecute} className={`yomi-button ${replace ? "yomi-button-danger" : "yomi-button-primary"}`}>{approveLabel ?? (replace ? "Copy and replace original" : "Copy and keep original")}</button><Link to={`/manga/${review.source.id}`} onClick={onShowEntry} className="yomi-button yomi-button-secondary">Show entry</Link><button type="button" onClick={onRefresh} className="yomi-button yomi-button-secondary">Refresh mapping</button><button type="button" onClick={onSearch} className="yomi-button yomi-button-secondary">Choose another title</button></div>
+    </div>
+    <div className="transfer-actions flex flex-wrap gap-3"><button type="button" disabled={!canCopy} onClick={onExecute} className={`yomi-button ${replace ? "yomi-button-danger" : "yomi-button-primary"}`}>{approveLabel ?? (replace ? "Copy and replace original" : "Copy and keep original")}</button><Link to={`/manga/${review.source.id}`} onClick={onShowEntry} className="yomi-button yomi-button-secondary">Show entry</Link><button type="button" onClick={onRefresh} className="yomi-button yomi-button-secondary">Refresh mapping</button><button type="button" onClick={onSearch} className="yomi-button yomi-button-secondary">Choose another title</button></div>
   </div>;
 }

@@ -1,3 +1,4 @@
+import "./migrationReview.css";
 import { queryVariants, rankCandidates, titleKey } from "./migrationSearch";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 import { currentAuthRevision, useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
@@ -19,6 +20,7 @@ import { MigrationReviewPanel } from "./MigrationReviewPanel";
 
 type Target = { id: number; title: string; sourceId?:string };
 export interface SourceMigrationModalProps {
+  onEditions?: () => void;
   isOpen: boolean; onClose: (result?: MigrationResult) => void; mangaId: number; mangaTitle: string; sourceName: string;
   originSource?:string; initialTarget?: Target;
   initialMode?: "copy" | "replace";
@@ -27,7 +29,7 @@ export interface SourceMigrationModalProps {
 }
 type Phase = "search" | "results" | "preparing" | "review" | "executing" | "done" | "error";
 
-export default function SourceMigrationDialog({ isOpen, onClose, mangaId, mangaTitle, sourceName, originSource, initialTarget, initialMode = "copy", initialTargetSource = "", onReview }: SourceMigrationModalProps) {
+export default function SourceMigrationDialog({ isOpen, onClose, onEditions, mangaId, mangaTitle, sourceName, originSource, initialTarget, initialMode = "copy", initialTargetSource = "", onReview }: SourceMigrationModalProps) {
   const { serverBaseUrl, mockMode } = useSettingsStore();
   const profile=useSettingsStore(state=>state.activeProfileId);
   const auth=useDesktopAuthRevision();
@@ -93,6 +95,11 @@ export default function SourceMigrationDialog({ isOpen, onClose, mangaId, mangaT
     dialog.current.focus();
     return () => previous?.focus();
   }, [isOpen]);
+  useEffect(()=>{
+    if(!isOpen || !dialog.current || dialog.current.contains(document.activeElement)) return;
+    const queryField = phase==="search" ? dialog.current.querySelector<HTMLInputElement>("form input.yomi-field:enabled") : null;
+    (queryField ?? dialog.current).focus({preventScroll:true});
+  },[isOpen,phase]);
   const search = async () => {
     if(!query.trim() || !sourceId || searching)return;
     const request = ++generation.current;
@@ -139,7 +146,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, mangaId, mangaT
 
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={detailId} tabIndex={-1}
-      className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-2xl outline-none"
+      data-transfer={phase} className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-2xl outline-none"
       onKeyDown={(event) => {
         event.stopPropagation();
         if (event.key === "Escape") { event.preventDefault(); close(); }
@@ -151,10 +158,11 @@ export default function SourceMigrationDialog({ isOpen, onClose, mangaId, mangaT
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
       }}>
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/5 pb-4">
-        <div><h2 id={titleId} className="text-base font-bold text-white room-migration-title">Source migration</h2><p id={detailId} className="mt-1 text-xs text-slate-400">{mangaTitle} · {sourceName}</p></div>
+        {phase==="review" && onEditions && <button type="button" className="yomi-button yomi-button-secondary me-3" onClick={onEditions}>Back to editions</button>}
+        <div className="min-w-0 flex-1"><h2 id={titleId} className="text-base font-bold text-white room-migration-title">Source migration</h2><p id={detailId} className={phase==="review"?"sr-only":"mt-1 text-xs text-slate-400 break-words"}>{mangaTitle} · {sourceName}</p></div>
         <button type="button" aria-label="Close source migration" disabled={busy} onClick={close} className="yomi-icon-button"><X className="h-5 w-5" /></button>
       </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-4 pr-1">
+      <div key={phase} className="transfer-stage min-h-0 flex-1 space-y-4 overflow-y-auto py-4 pr-1">
         {phase === "search" && <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <label className="block text-xs font-semibold text-slate-400">Target source
             <ThemedSelect aria-label="Target source" value={sourceId} onValueChange={(value) => setSourceId(value)} disabled={searching || loadingSources} className="yomi-select mt-2 w-full">
@@ -182,7 +190,9 @@ export default function SourceMigrationDialog({ isOpen, onClose, mangaId, mangaT
         {(phase === "preparing" || phase === "executing") && <div role="status" className="flex flex-col items-center gap-3 py-10 text-center text-sm text-slate-300"><Loader2 className="h-8 w-8 animate-spin text-yomi-jade" /><p>{phase === "preparing" ? "Refreshing destination chapters and preparing the review…" : "Copying and verifying selected progress and categories…"}</p><p className="max-w-md text-xs text-slate-400">The original stays in the library unless replacement was selected and every required transfer is confirmed.</p></div>}
         {phase === "review" && review && <>
           {reviewMessage && <p className="text-sm text-amber-200" role="alert">{reviewMessage}</p>}
-          <MigrationReviewPanel review={review} selected={selected} onSelected={(next) => { setSelected(next); setReplace(false); }} replace={replace} onReplace={setReplace} canReplace={canReplace} data={data} onData={(next) => { setData(next); setReplace(false); }} onShowEntry={close}
+          <MigrationReviewPanel sourceName={sourceName}
+            targetName={sources?.sources.nodes.find(s=>String(s.id)===String(review.target.sourceId))?.name}
+            review={review} selected={selected} onSelected={(next) => { setSelected(next); setReplace(false); }} replace={replace} onReplace={setReplace} canReplace={canReplace} data={data} onData={(next) => { setData(next); setReplace(false); }} onShowEntry={close}
             approveLabel={onReview ? "Add to migration batch" : undefined} onExecute={() => void execute()} onRefresh={() => void prepare({ id: review.target.id, title: review.target.title }, String(review.target.sourceId))} onSearch={() => setPhase("search")} />
         </>}
         {phase === "done" && result && <div className="space-y-4 py-6 text-center"><CheckCircle className="mx-auto h-10 w-10 text-yomi-jade" /><h3 className="text-base font-semibold text-white">Selected progress and categories verified</h3><p className="text-sm text-slate-300">{!!result.requested && <span>{result.requested} offline {result.requested===1?"save":"saves"} requested. Check Downloads for progress. </span>}{result.mode === "copy" ? "The original is kept in your library." : "The destination is in your library and the original has left the library. Its source entry and downloads were retained."}</p><button type="button" onClick={close} className="yomi-button yomi-button-primary">Close</button></div>}

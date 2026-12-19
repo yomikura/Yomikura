@@ -461,7 +461,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       </button>
       {!web && refresh}
       {seenKey && mode==="discovered" && <label className={web ? "feed-toggle flex items-center gap-2" : "flex items-center gap-2"}>
-          {web ? <span className="yomi-switch">{unseen}<span /></span> : unseen}
+          <span className="yomi-switch">{unseen}<span /></span>
           {t("feed_unseen")}
         </label>}
       </div>

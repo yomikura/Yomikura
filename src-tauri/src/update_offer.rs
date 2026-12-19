@@ -12,6 +12,31 @@ pub(crate) struct Offer {
     current_version: String,
     version: String,
     raw_json: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    body: Option<String>,
+}
+
+// Release copy is optional, untrusted display text. Never forward platform
+// objects, download locations, URL parameters, or markup as active content.
+fn display_notes(raw: &Value) -> Option<String> {
+    let text = raw.get("notes")?.as_str()?.trim();
+    if text.is_empty() || text.len() > 16_384 {
+        return None;
+    }
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| {
+            !line.contains("://")
+                && !(line.contains('?') && line.contains('='))
+                && !line.contains("www.")
+                && !line.chars().any(|c| {
+                    (c.is_control() && c != '\t')
+                        || matches!(c,'\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+                })
+        })
+        .collect();
+    let result = lines.join("\n");
+    (!result.trim().is_empty()).then_some(result)
 }
 
 fn stable_manifest(raw: &Value) -> bool {
@@ -68,12 +93,14 @@ pub(crate) async fn check_stable_desktop_update(webview: Webview) -> Result<Opti
             raw_json[key] = field.clone();
         }
     }
+    let body = display_notes(&update.raw_json);
     let rid = webview.resources_table().add(update);
     Ok(Some(Offer {
         rid,
         current_version,
         version,
         raw_json,
+        body,
     }))
 }
 
@@ -81,6 +108,20 @@ pub(crate) async fn check_stable_desktop_update(webview: Webview) -> Result<Opti
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn notes_are_optional_bounded_text_only() {
+        assert_eq!(display_notes(&json!({"notes":"- A new layout\nhttps://example.org/private?value=secret\n- More control", "platforms":{"url":"private"}})).as_deref(), Some("- A new layout\n- More control"));
+        for raw in [
+            json!({}),
+            json!({"notes":{"url":"private"}}),
+            json!({"notes":" ".repeat(20)}),
+            json!({"notes":"a".repeat(16385)}),
+            json!({"notes":"abc\u{202e}xyz"}),
+        ] {
+            assert!(display_notes(&raw).is_none());
+        }
+    }
 
     #[test]
     fn accepts_legacy_stable_and_rejects_ambiguous_metadata() {

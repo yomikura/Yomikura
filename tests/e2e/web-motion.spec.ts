@@ -78,7 +78,7 @@ for (const preference of ["normal", "system", "app"] as const) {
     await expect(toggle).toBeChecked({ checked: !before });
     const ms = await toggle.evaluate(el => parseFloat(getComputedStyle(el, "::before").transitionDuration) * 1000);
     if (reduced) expect(ms).toBeLessThan(1);
-    else expect(ms).toBeCloseTo(160);
+    else expect(ms).toBeCloseTo(195);
     await toggle.press("Space");
     await expect(toggle).toBeChecked({ checked: before });
     await page.keyboard.press("Escape");
@@ -322,5 +322,43 @@ for (const [width,height,themeMode] of [[1440,900,"dark"],[1024,768,"light"]] as
     const link=await header.getByRole("link").boundingBox();
     expect(link!.x-refresh!.x-refresh!.width).toBeLessThan(40);
     await page.screenshot({path:info.outputPath("desktop-history.png")});
+  });
+}
+
+
+for (const mode of ["normal", "system", "app"] as const) {
+  test("switch pressure and reversal keep the target steady with "+mode+" motion", async ({page}) => {
+    await enter(page, mode);
+    const rail = page.locator(".yomi-incognito-switch:visible").first();
+    await expect(rail).toBeVisible();
+    const thumb = (el: Locator) => el.evaluate(n => getComputedStyle(n,"::before").scale);
+    const press = async (button: Locator, track: Locator) => {
+      await button.hover();
+      const box = await button.boundingBox();
+      await page.mouse.down();
+      try {
+        await expect.poll(()=>thumb(track)).toBe(mode==="normal"?"1.12 1.08":"none");
+        expect(await button.boundingBox()).toEqual(box);
+      } finally {
+        await page.mouse.move(1,1);
+        await page.mouse.up();
+      }
+    };
+    await press(rail,rail.locator(".yomi-incognito-track"));
+    await page.goto("/settings/reader");
+    const toggle=page.locator("#reader-auto-delete");
+    await press(toggle,toggle);
+    const initial=await toggle.isChecked();
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked({checked:!initial});
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toBeChecked({checked:initial});
+    await expect.poll(()=>thumb(toggle)).toBe(initial || mode!=="normal"?"none":"0.82");
+    await page.goto("/settings/advanced");
+    const demo=page.getByRole("switch",{name:"Demo Sandbox Mode"});
+    await expect(demo).toHaveCSS("width","44px");
+    await press(demo,demo.locator(".yomi-incognito-track"));
+    await expect(demo).toHaveAttribute("aria-checked","true");
   });
 }

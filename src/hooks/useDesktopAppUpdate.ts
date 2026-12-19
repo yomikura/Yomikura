@@ -1,3 +1,4 @@
+import {defer,remaining,type Deferral} from "../utils/releaseNotice";
 import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
 import type { DownloadEvent, Update } from "@tauri-apps/plugin-updater";
 import type { UpdateBlock } from "../utils/desktopUpdate";
@@ -29,6 +30,18 @@ export function useUpdateOwner() {
   const [checked, setChecked] = useState(false);
   const [installing, setInstalling] = useState(false);
   const request = useRef(0);
+  const [hiddenUntil,setHiddenUntil]=useState(0);
+  const [progress,setProgress]=useState<{loaded:number;total:number;finished:boolean}>();
+  useEffect(()=>{
+    if(!hiddenUntil || !Number.isFinite(hiddenUntil))return;
+    const timer=window.setTimeout(()=>setHiddenUntil(0),Math.max(0,hiddenUntil-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[hiddenUntil]);
+  const postpone=(version:string,kind:Deferral)=>{
+    if(!update || update!==current.current || version!==update.version || active.current || !defer(version,kind))return false;
+    setHiddenUntil(Date.now()+remaining(version));
+    return true;
+  };
 
   // A Tauri offer owns a native resource, including any downloaded bytes.
   // An install in flight retains its handle until the checkpoint or handoff ends.
@@ -41,10 +54,11 @@ export function useUpdateOwner() {
   }, []);
   useEffect(() => () => { request.current++; retire(); }, [retire]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (manual=false) => {
     if (active.current) return;
     retire();
     const ticket = ++request.current;
+    setHiddenUntil(0);
     setUpdate(null);
     setError(null);
     setBlock(null);
@@ -54,7 +68,12 @@ export function useUpdateOwner() {
       const { checkStableDesktopUpdate } = await import("../utils/desktopUpdate");
       if (ticket !== request.current) return;
       const available = await checkStableDesktopUpdate();
-      if (ticket === request.current) { current.current = available; setUpdate(available); }
+      if (ticket === request.current) {
+        current.current = available;
+        const delay=available && !manual?remaining(available.version):0;
+        setHiddenUntil(delay?Date.now()+delay:0);
+        setUpdate(available);
+      }
       else await available?.close().catch(() => undefined);
     } catch (failure) {
       const problem = await describeFailure(failure, "checking");
@@ -67,22 +86,35 @@ export function useUpdateOwner() {
   const install = async (onProgress?: (event: DownloadEvent) => void) => {
     if (!update || current.current !== update || active.current) return;
     active.current = update;
+    setHiddenUntil(0);
     setInstalling(true);
+    setProgress(undefined);
     setError(null);
     setBlock(null);
     let phase: UpdatePhase = "installing";
     try {
       const { installDesktopUpdate } = await import("../utils/desktopUpdate");
       if (current.current !== update) return;
-      setBlock(await installDesktopUpdate(update, (next) => { phase = next; }, onProgress));
+      let total=0,loaded=0,last=-1;
+      setBlock(await installDesktopUpdate(update, (next) => { phase = next; },event=>{
+        if(event.event==="Started"){total=event.data.contentLength||0;loaded=0}
+        if(event.event==="Progress")loaded+=event.data.chunkLength;
+        const percent=total?Math.floor(100*loaded/total):0;
+        if(event.event!=="Progress" || percent!==last){
+          last=percent;
+          setProgress({loaded,total,finished:event.event==="Finished"});
+        }
+        onProgress?.(event);
+      }));
     } catch (failure) {
       setError(await describeFailure(failure, phase));
     } finally {
       active.current = null;
       if (current.current !== update) void update.close().catch(() => undefined);
       setInstalling(false);
+      setProgress(undefined);
     }
   };
 
-  return { update, error, block, checked, checking, installing, refresh, install };
+  return { update, error, block, checked, checking, installing, refresh, install, progress, postpone, deferred:!!hiddenUntil };
 }
