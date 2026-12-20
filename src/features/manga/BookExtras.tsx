@@ -1,3 +1,4 @@
+import {useTranslation} from "../../hooks/useTranslation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isMetadataSnapshot, markMetadataSnapshot } from "../../api/suwayomi/libraryMetadata";
@@ -26,6 +27,7 @@ export function relatedBooks<T extends Book>(book: Book, library: T[]) {
 }
 
 export default function BookExtras({displayKey, backend, book}: {displayKey:string; backend:ProgressBackend; book:Book}) {
+  const {t}=useTranslation();
   const {activeProfileId, serverBaseUrl, experience, updateExperience, connectionStatus} = useSettingsStore();
   const copies = useDownloadStore(s => s.cachedChapters);
   const [open, setOpen] = useState(false);
@@ -46,23 +48,23 @@ export default function BookExtras({displayKey, backend, book}: {displayKey:stri
   const saved = new Set(experience.downloadedOnly ? copies.map(c => c.mangaId) : []);
   const related = open && library.data ? relatedBooks(book,library.data.mangas.nodes.filter(b => !experience.downloadedOnly || b.downloadCount > 0 || saved.has(b.id) || String(b.sourceId) === "0")) : [];
   return <div className="my-4 space-y-3">
-    <div role="group" aria-label="My rating on this device" className="room-rating flex flex-wrap items-center gap-1">
-      <span className="mr-2 text-sm text-slate-400">My rating</span>
+    <div role="group" aria-label={t("detail_device_rating")} className="room-rating flex flex-wrap items-center gap-1">
+      <span className="mr-2 text-sm text-slate-400">{t("detail_rating")}</span>
       {[1,2,3,4,5].map(n => <button key={n} className="grid h-9 w-8 place-items-center rounded-lg hover:bg-white/10"
-        aria-label={n + (n===1?" star":" stars")} aria-pressed={stars===n} onClick={() => rate(n)}>
+        aria-label={n===1?t("detail_star"):t("detail_stars",{n})} aria-pressed={stars===n} onClick={() => rate(n)}>
         <Star className="h-4 w-4" fill={n<=stars?"currentColor":"none"} style={{color:n<=stars?"rgb(var(--yomi-signature))":"var(--text-muted)"}}/>
       </button>)}
-      {!!stars && <button className="yomi-text-link text-xs" aria-label="Clear rating" onClick={()=>rate(0)}>Clear</button>}
+      {!!stars && <button className="yomi-text-link text-xs" aria-label={t("detail_clear_rating")} onClick={()=>rate(0)}>{t("detail_clear")}</button>}
     </div>
-    <button className="yomi-text-link text-sm" aria-expanded={open} onClick={()=>setOpen(!open)}>Similar books in my library</button>
-    {open && (library.isPending ? <p role="status">Looking in your library…</p> : library.isError ?
-      <button className="yomi-text-link" onClick={()=>void library.refetch()}>Library unavailable. Retry</button> :
+    <button className="yomi-text-link text-sm" aria-expanded={open} onClick={()=>setOpen(!open)}>{t("detail_related")}</button>
+    {open && (library.isPending ? <p role="status">{t("detail_looking")}</p> : library.isError ?
+      <button className="yomi-text-link" onClick={()=>void library.refetch()}>{t("detail_related_retry")}</button> :
       <div className="space-y-2 text-sm">
-        {(connectionStatus !== "connected" || isMetadataSnapshot(library.data)) && <small>Using saved library details</small>}
+        {(connectionStatus !== "connected" || isMetadataSnapshot(library.data)) && <small>{t("detail_snapshot")}</small>}
         {related.map(({other,reason})=><Link className="block rounded-lg p-2 hover:bg-white/10" key={other.id} to={"/manga/"+other.id}>
-          <strong>{other.title}</strong><small className="block text-slate-400">{reason} · {other.source?.name ?? "Source " + other.sourceId}</small>
+          <strong dir="auto">{other.title}</strong><small className="block text-slate-400"><bdi>{reason}</bdi> · <bdi>{other.source?.name ?? t("lib_source")+" "+other.sourceId}</bdi></small>
         </Link>)}
-        {!related.length && <p>No other books share this author or genre.</p>}
+        {!related.length && <p>{t("detail_unrelated")}</p>}
       </div>)}
   </div>;
 }

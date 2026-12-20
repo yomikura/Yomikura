@@ -1,13 +1,14 @@
+import {desktopPreview} from "./fixtures/desktopPreview";
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 
-async function sourceFixture(page: Page, fail = false) {
+async function sourceFixture(page: Page, fail = false, language="en", number=1) {
   let initialized = false;
   let failing = fail;
   let fetches = 0;
   let discoverCount = 0;
-  const chapter = { id: 20002, name: "A chapter ready to read", chapterNumber: 1, sourceOrder: 1, isRead: false, isBookmarked: false, isDownloaded: false, scanlator: "Source", uploadDate: "2026-10-25" };
-  await page.addInitScript(() => localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { mockMode: false, serverBaseUrl: "http://127.0.0.1:45679", connectionStatus: "connected" } })));
+  const chapter = { id: 20002, name: "A chapter ready to read", chapterNumber: number, sourceOrder: 1, isRead: false, isBookmarked: false, isDownloaded: false, scanlator: "Source", uploadDate: "2026-10-25" };
+  await page.addInitScript(language => localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { language, mockMode: false, serverBaseUrl: "http://127.0.0.1:45679", connectionStatus: "connected" } })),language);
   await page.route("**/api/graphql", async (route) => {
     const { query, variables = {}, operationName } = route.request().postDataJSON();
     const name = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1] || "ConnectionTest";
@@ -38,7 +39,7 @@ test("a new source title loads its author, description and status without blocki
   await page.goto("/manga/10002");
   await expect(page.getByText("A story author", { exact: true })).toBeVisible();
   await expect(page.getByText("A complete description fetched from the source.", { exact: true })).toBeVisible();
-  await expect(page.getByText("ONGOING", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ongoing", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /^A chapter ready to read/ })).toBeVisible();
   await expect(page.getByText("UNKNOWN", { exact: true })).toHaveCount(0);
   expect(source.fetches()).toBe(1);
@@ -60,4 +61,43 @@ test("detail-fetch failure leaves chapters available and offers a working retry"
   await expect(page.getByText("A story author", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry book details", exact: true })).toHaveCount(0);
   expect(source.fetches()).toBe(2);
+});
+
+for(const desktop of [false,true])test("German metadata, fractional chapters and keyboard return · Desktop "+desktop,async({page},info)=>{
+  if(desktop)await desktopPreview(page,1024,768,"dark","de");
+  else await page.setViewportSize({width:1280,height:800});
+  await sourceFixture(page,false,"de",1.5);
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async(value:string)=>{
+      document.body.dataset.copied=value;
+    }}});
+  });
+  await page.goto("/manga/10002");
+  await expect(page.getByText("Laufend",{exact:true})).toBeVisible();
+  await expect(page.locator("a.yomi-book-read")).toContainText("Kap. 1,5");
+  await expect(page.getByRole("link",{name:"Zurück zu Bibliothek",exact:true})).toBeVisible();
+  const preview=page.getByRole("button",{name:"Cover ansehen"});
+  await preview.press("Enter");
+  const dialog=page.getByRole("dialog",{name:"Covervorschau"});
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeFocused();
+  const more=page.getByRole("button",{name:"Weitere Buchaktionen"});
+  await more.press("Enter");
+  const copy=page.getByRole("button",{name:"Titel kopieren",exact:true});
+  await expect(copy).toBeVisible();
+  await expect(page.getByRole("button",{name:desktop?"Windows-Verknüpfung speichern":"Direktlink zum Buch erstellen"})).toBeVisible();
+  await page.screenshot({path:info.outputPath("details-de.png")});
+  await copy.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-copied","Newly discovered story");
+  await expect(more).toBeFocused();
+  const add=page.getByRole("button",{name:"Tag hinzufügen",exact:true});
+  await add.press("Enter");
+  const input=page.getByRole("textbox",{name:"Tag-Name"});
+  await expect(input).toBeFocused();
+  await input.fill("قمر");
+  await expect(input).toHaveCSS("direction","rtl");
+  await input.press("Escape");
+  await expect(add).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });

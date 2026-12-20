@@ -1,3 +1,4 @@
+import { useTranslation } from "../hooks/useTranslation";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useNavigationType, type LinkProps, type Location } from "react-router-dom";
 import { useSettingsStore } from "../stores/useSettingsStore";
@@ -188,7 +189,7 @@ type Click = Pick<MouseEvent, "button" | "metaKey" | "ctrlKey" | "altKey" | "shi
 export const isPrimaryClick = (event: Click) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
 
-const listLabels: Record<string, string> = {
+const listLabels: Record<string, "downloads"|"upcoming"|"library"|"updates"|"history"|"search"|undefined> = {
   "/downloads": "downloads", "/upcoming": "upcoming", "/library": "library", "/updates": "updates", "/history": "history", "/browse/search": "search",
 };
 
@@ -212,13 +213,15 @@ export function BookBackLink({ children, className }: { children: ReactNode | ((
   const name = typeof from === "string" && listName(from.split(/[?#]/, 1)[0]);
   const navigate = useNavigate();
   const destination = name || "library";
-  const label = `Back to ${destination}`;
+  const {t,language}=useTranslation();
+  const place=t(destination==="upcoming"?"nav_upcoming":destination==="source"?"lib_source":destination);
+  const label=t("detail_back",{place:language==="en"?destination:place});
   return <Link className={className} to={name && typeof from === "string" ? from : "/library"} state={returnTo?.state} aria-label={label} data-tooltip="" onClick={(event) => {
     if (location.state?.bookList && name && window.history.state?.idx > 0 && isPrimaryClick(event)) {
       event.preventDefault();
       navigate(-1);
     }
   }}>
-    {typeof children === "function" ? children(destination) : children}
+    {typeof children === "function" ? children(place) : children}
   </Link>;
 }

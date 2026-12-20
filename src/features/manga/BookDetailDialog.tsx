@@ -42,7 +42,7 @@ export function BookDetailDialog({ title, subtitle, action, variant, children, o
       <header className="yomi-book-dialog-head">
         <div>
           <h2 id={id}>{title}</h2>
-          {subtitle && <p id={id + "-description"}>{subtitle}</p>}
+          {subtitle && <p dir="auto" id={id + "-description"}>{subtitle}</p>}
         </div>
         <div className="yomi-book-dialog-actions">
           <button ref={closeButton} type="button" className="yomi-icon-button" aria-label={t("close")} data-tooltip="" disabled={busy} onClick={dismiss}><X aria-hidden="true" /></button>

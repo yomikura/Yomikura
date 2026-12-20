@@ -1,3 +1,4 @@
+import {useTranslation} from "../../hooks/useTranslation";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
@@ -13,6 +14,7 @@ const createTagKey = () => prefix + Array.from(crypto.getRandomValues(new Uint8A
   (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 export default function BookTags({ backend, mangaId, title }: { backend: ProgressBackend; mangaId: number; title: string }) {
+  const {t,language}=useTranslation();
   const client = useQueryClient();
   const sdk = useMemo(() => createGraphqlClient(backend.serverBaseUrl + "/api/graphql",
     { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
@@ -51,7 +53,7 @@ export default function BookTags({ backend, mangaId, title }: { backend: Progres
       }
       const confirmed = await readTags(AbortSignal.timeout(10000));
       if (confirmed.some(({ value }) => compareTag(value) === identity) === remove) {
-        throw failure ?? new Error("The library didn’t confirm the tag change. Try again.");
+        throw failure ?? new Error(t("detail_tag_error"));
       }
       return confirmed;
     },
@@ -63,32 +65,32 @@ export default function BookTags({ backend, mangaId, title }: { backend: Progres
     },
   });
 
-  return <div className="yomi-book-tags" role="group" aria-label="Personal tags">
+  return <div className="yomi-book-tags" role="group" aria-label={t("detail_tags")}>
     {[...visibleTags.values()].map((tag) => <span className="yomi-book-tag" key={compareTag(tag)}>
-      <span>{tag}</span>
-      <button type="button" aria-label={"Remove tag " + tag} data-tooltip="" disabled={edit.isPending}
+      <span dir="auto">{tag}</span>
+      <button type="button" aria-label={t("detail_remove_tag",{tag})} data-tooltip="" disabled={edit.isPending}
         onClick={() => edit.mutate({ label: tag, remove: true })}><X aria-hidden="true" /></button>
     </span>)}
-    {tags.isError ? <button type="button" className="yomi-text-link" onClick={() => void tags.refetch()}>Retry tags</button>
+    {tags.isError ? <button type="button" className="yomi-text-link" onClick={() => void tags.refetch()}>{t("detail_retry_tag")}</button>
       : <button type="button" ref={addButton} className="yomi-book-add-tag" aria-haspopup="dialog" aria-disabled={edit.isPending || undefined}
-        onClick={() => { if (!edit.isPending) { edit.reset(); setInput(""); setAdding(true); } }}><Plus aria-hidden="true" />Add tag</button>}
-    {edit.isError && !adding && <p role="alert" className="yomi-book-tag-message">{getErrorMessage(edit.error)}</p>}
-    {adding && <BookDetailDialog title="Add tag" subtitle={title} variant="compact" initialFocus={inputRef}
+        onClick={() => { if (!edit.isPending) { edit.reset(); setInput(""); setAdding(true); } }}><Plus aria-hidden="true" />{t("detail_add_tag")}</button>}
+    {edit.isError && !adding && <p role="alert" className="yomi-book-tag-message">{language==="en"?getErrorMessage(edit.error):t("detail_tag_error")}</p>}
+    {adding && <BookDetailDialog title={t("detail_add_tag")} subtitle={title} variant="compact" initialFocus={inputRef}
       busy={edit.isPending} onClose={() => setAdding(false)}>
       <form onSubmit={(event) => {
         event.preventDefault();
         if (label && !duplicate && !edit.isPending) edit.mutate({ label, remove: false });
       }}>
-        <label className="block text-sm">Tag name
-          <input ref={inputRef} className="yomi-field mt-2 w-full" value={input} maxLength={80}
+        <label className="block text-sm">{t("detail_tag_name")}
+          <input ref={inputRef} dir="auto" className="yomi-field mt-2 w-full" value={input} maxLength={80}
             readOnly={edit.isPending} onChange={(event) => setInput(event.target.value)} />
         </label>
-        {duplicate && <p role="status" className="mt-2 text-sm">This book already has that tag.</p>}
-        {edit.isError && <p role="alert" className="mt-2 text-sm">{getErrorMessage(edit.error)}</p>}
+        {duplicate && <p role="status" className="mt-2 text-sm">{t("detail_duplicate")}</p>}
+        {edit.isError && <p role="alert" className="mt-2 text-sm">{language==="en"?getErrorMessage(edit.error):t("detail_tag_error")}</p>}
         <div className="yomi-book-dialog-footer">
-          <button type="button" className="yomi-button yomi-button-secondary" disabled={edit.isPending} onClick={() => setAdding(false)}>Cancel</button>
+          <button type="button" className="yomi-button yomi-button-secondary" disabled={edit.isPending} onClick={() => setAdding(false)}>{t("cancel")}</button>
           <button type="submit" className="yomi-button yomi-button-primary" disabled={!label || duplicate || edit.isPending}>
-            {edit.isPending ? "Adding…" : "Add tag"}
+            {edit.isPending ? t("detail_adding") : t("detail_add_tag")}
           </button>
         </div>
       </form>
