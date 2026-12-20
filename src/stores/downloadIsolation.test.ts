@@ -802,3 +802,63 @@ for (const native of [false,true]) for (const policy of ["reuse", "lower cap", "
     await vi.waitFor(()=>expect(objects.size).toBe(2));
   });
 }
+
+describe("interrupted native page recovery",()=>{
+  it("publishes only reassembled bytes after the original attempt is rechecked",async()=>{
+    const owner=identifyLibrary();
+    const partial={offset:3,total:8,tag:'"v1"'};
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve});
+    releases.push(release);
+    mocks.invoke.mockImplementation(async(command,args)=>{
+      if(command!=="fetch_local_page")throw Error();
+      if(args.url===liveUrl(owner,1))return png("second");
+      if(!args.resume)return {...png("abc"),partial};
+      await gate;
+      return {...png("defgh"),appended:true};
+    });
+    await store.getState().downloadChapter(12,undefined,owner);
+    await vi.waitFor(()=>expect(mocks.invoke.mock.calls.some(([,args])=>args.resume?.offset===3)).toBe(true));
+    expect(await saved(owner)).toBeNull();
+    const job=(await cache.getDownloadJobs(owner.serverBaseUrl))[0];
+    expect(job.checkpoint?.pages[0]).toBeUndefined();
+    expect(JSON.stringify(job)).not.toContain("v1");
+    release();
+    await vi.waitFor(async()=>expect(await saved(owner)).toBeTruthy());
+    const copy=(await saved(owner))!;
+    expect(await objects.get(copy.cachedUrls[0])?.clone().text()).toBe("abcdefgh");
+    expect(copy.downloadCheckpoint?.pages[0].size).toBe(8);
+  });
+  it("discards the suffix if Incognito starts while it is in flight",async()=>{
+    const owner=identifyLibrary();
+    livePages=livePages.slice(0,1);
+    mocks.invoke.mockImplementation(async(_,args)=>{
+      if(!args.resume)return {...png("abc"),partial:{offset:3,total:8,tag:'"v1"'}};
+      Object.assign(mocks.settings,{experience:{incognito:true,downloads:DEFAULT_DOWNLOAD_EXPERIENCE}});
+      return {...png("defgh"),appended:true};
+    });
+    await store.getState().downloadChapter(12,undefined,owner);
+    await vi.waitFor(()=>expect(store.getState().activeDownloads[12]?.status).toBe("error"));
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+    expect(await saved(owner)).toBeNull();
+    expect(objects.size).toBe(0);
+  });
+  it("does not resume after the cancelled request returns",async()=>{
+    const owner=identifyLibrary();
+    let release!:()=>void;
+    const gate=new Promise<void>(resolve=>{release=resolve});
+    releases.push(release);
+    mocks.invoke.mockImplementation(async()=>{
+      await gate;
+      return {...png("abc"),partial:{offset:3,total:8,tag:'"v1"'}};
+    });
+    await store.getState().downloadChapter(12,undefined,owner);
+    await vi.waitFor(()=>expect(mocks.invoke).toHaveBeenCalled());
+    store.getState().cancelDownload(12,owner);
+    release();
+    await vi.waitFor(async()=>expect(await cache.getDownloadJobs(owner.serverBaseUrl)).toHaveLength(0));
+    expect(mocks.invoke.mock.calls.some(([,args])=>args.resume)).toBe(false);
+    expect(await saved(owner)).toBeNull();
+    expect(objects.size).toBe(0);
+  });
+});

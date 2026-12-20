@@ -176,6 +176,13 @@ async function requireDownloadAttempt(store: IDBObjectStore, key: string, token:
   return job;
 }
 
+/** A second window may have retired this attempt during the first response. */
+export async function verifyDownloadAttempt(key:string, token:string){
+  await offlineTransaction([DOWNLOAD_JOB_STORE_NAME], "readonly", async tx=>{
+    await requireDownloadAttempt(tx.objectStore(DOWNLOAD_JOB_STORE_NAME),key,token);
+  });
+}
+
 async function cleanupDownloadAttempts(attempts: string[], urls: string[] = []) {
   if (attempts.length) {
     const tokens = new Set(attempts);

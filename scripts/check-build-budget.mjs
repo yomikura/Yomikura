@@ -284,7 +284,11 @@ try {
   const refJs=references.filter(item=>item.file.endsWith(".js")).reduce((total,item)=>total+item.bytes,0);
   if(references.length!==4 || refBytes>15*1024 || refJs>11*1024)failures.push("Reference window must stay separate within 15 KiB and 11 KiB JS");
   console.log("Reference window:",refBytes,"bytes including",refJs,"JS");
-  const optionalBytes = refJs + labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const pageTransport=javascript.filter(item=>/^downloadPage-[\w-]+\.js$/.test(path.basename(item.file)));
+  const transferBytes=pageTransport.reduce((sum,item)=>sum+item.bytes,0);
+  if(pageTransport.length!==1 || transferBytes>5*1024)failures.push("Image recovery must stay lazy and fit 5 KiB");
+  console.log("Image recovery:",transferBytes,"JS bytes");
+  const optionalBytes = transferBytes + refJs + labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const extensionStyles = sizes.find(({file})=>/^ExtensionsPage-[\w-]+\.css$/.test(path.basename(file)))?.bytes;

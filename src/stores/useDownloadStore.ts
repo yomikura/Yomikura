@@ -17,7 +17,6 @@ import { validatePageBlob } from "../api/suwayomi/validatePageBlob";
 import { splitTallImage } from "../api/suwayomi/tallImageTiles";
 import { assertLibrarySession, rememberedLibrary, LIBRARY_SESSION_EVENT } from "../api/suwayomi/librarySession";
 import { downloadChecksum, readVerifiedDownloadPage } from "../api/suwayomi/downloadCheckpoint";
-import { protectedResponse } from "../api/suwayomi/desktopAuth";
 import { desktopUpdateInProgress, closingOrResetting, pendingLibraryRestore } from "../api/suwayomi/restoreIdentity";
 
 export interface DownloadProgress { pausing?:boolean; userPaused?: boolean; progress: number; total: number; status: "queued" | "downloading" | "error" | "success"; mangaTitle?: string; chapterName?: string; attempts?: number; error?: string; waitingForNetwork?: boolean; repair?: boolean }
@@ -55,22 +54,10 @@ function canRestoreJobs(backend: ProgressBackend) {
 }
 const currentKey = () => { try { return backendScope(targetFor()); } catch { return ""; } };
 const jobKey = (target: ProgressBackend, id: number) => JSON.stringify([backendScope(target), id]);
-let nativeCore: Promise<typeof import("@tauri-apps/api/core")> | undefined;
 
 export function canSaveBrowserChapters() {
   return globalThis.isSecureContext === true && !!globalThis.crypto?.subtle &&
     typeof caches !== "undefined" && typeof indexedDB !== "undefined";
-}
-
-async function fetchCachedPage(url: string, entry: Entry): Promise<Response> {
-  if (entry.controller.signal.aborted) throw new DOMException("Download cancelled", "AbortError");
-  if (!entry.native || entry.backend.isDemo) return fetch(url, { mode: "cors", signal: entry.controller.signal });
-  const protectedPage = await protectedResponse(url, entry.backend.serverBaseUrl, entry.controller.signal);
-  if (protectedPage) return protectedPage;
-  const { invoke } = await (nativeCore ??= import("@tauri-apps/api/core"));
-  const page = await invoke<{ bytes: number[]; contentType: string }>("fetch_local_page", { url, serverBaseUrl: entry.backend.serverBaseUrl });
-  if (entry.controller.signal.aborted) throw new DOMException("Download cancelled", "AbortError");
-  return new Response(new Uint8Array(page.bytes), { headers: { "content-type": page.contentType } });
 }
 
 function attemptPageUrl(networkUrl: string, index: number, entry: Entry) {
@@ -186,10 +173,9 @@ export function createDownloadStore() {
             if (prior) await recordDownloadPage(storageKey, token, index);
             await networkGate(entry);
             check(entry);
-            const response = await fetchCachedPage(url, entry);
+            const {fetchDownloadPage} = await import("../api/suwayomi/downloadPage");
+            const response = await fetchDownloadPage(url,entry,()=>check(entry),()=>networkGate(entry));
             check(entry);
-            if (response.status===401 || response.status===403) throw Error("Access denied. Reconnect or check your account permissions before retrying.");
-            if (!response.ok) throw new Error(`Chapter page could not be downloaded (HTTP ${response.status}).`);
             blob = await response.blob();
             await validatePageBlob(blob, signal);
             const checksum = savedPages ? await downloadChecksum(await blob.arrayBuffer()) : undefined;

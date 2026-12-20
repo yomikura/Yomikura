@@ -26,6 +26,7 @@ mod managed_shutdown;
 mod managed_storage;
 #[cfg(target_os = "windows")]
 mod native_folders;
+mod page_transfer;
 mod reader_exports;
 mod reader_platform;
 mod reference_window;
@@ -44,6 +45,10 @@ mod window_layout;
 struct DownloadedPage {
     bytes: Vec<u8>,
     content_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    partial: Option<page_transfer::Tail>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    appended: bool,
 }
 
 struct BackendState {
@@ -238,7 +243,12 @@ fn ci_smoke_autostart_enabled() -> bool {
 }
 
 #[tauri::command]
-async fn fetch_local_page(url: String, server_base_url: String) -> Result<DownloadedPage, String> {
+async fn fetch_local_page(
+    url: String,
+    server_base_url: String,
+    allow_partial: Option<bool>,
+    resume: Option<page_transfer::Tail>,
+) -> Result<DownloadedPage, String> {
     let requested =
         reqwest::Url::parse(&url).map_err(|_| "The requested page URL is invalid.".to_string())?;
     let server = reqwest::Url::parse(&server_base_url)
@@ -259,40 +269,7 @@ async fn fetch_local_page(url: String, server_base_url: String) -> Result<Downlo
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|err| format!("Could not initialize the local page client: {err}"))?;
-    let response = client
-        .get(requested)
-        .send()
-        .await
-        .map_err(|err| format!("Could not fetch the page from Suwayomi: {err}"))?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "Suwayomi returned HTTP {} while fetching a page.",
-            response.status()
-        ));
-    }
-    if response
-        .content_length()
-        .is_some_and(|size| size > MAX_PAGE_DOWNLOAD_BYTES)
-    {
-        return Err("A page exceeds Yomikura's 32 MB safety limit.".to_string());
-    }
-    let content_type = response
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("image/jpeg")
-        .to_string();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|err| format!("Could not read the downloaded page: {err}"))?;
-    if bytes.len() as u64 > MAX_PAGE_DOWNLOAD_BYTES {
-        return Err("A page exceeds Yomikura's 32 MB safety limit.".to_string());
-    }
-    Ok(DownloadedPage {
-        bytes: bytes.to_vec(),
-        content_type,
-    })
+    page_transfer::request(&client, requested, allow_partial.unwrap_or(false), resume).await
 }
 
 fn backend_pid_path(app_handle: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
@@ -1756,6 +1733,8 @@ mod tests {
         let json = serde_json::to_value(super::DownloadedPage {
             bytes: vec![1, 2],
             content_type: "image/png".into(),
+            partial: None,
+            appended: false,
         })
         .unwrap();
         assert_eq!(json["contentType"], "image/png");

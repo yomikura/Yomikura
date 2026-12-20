@@ -161,6 +161,12 @@ The frontend must not execute APKs, translate Kotlin extension code, bypass sour
 - **Desktop:** Same UI in Tauri; Suwayomi data + optional JRE in a user-chosen folder; system tray and auto-updater.
 - **All platforms:** No extension execution or content scraping in the Yomikura UI layer.
 
+### Interrupted device images
+
+During an active device download, a same-origin browser request or an unauthenticated Desktop page request can retry a broken transfer once. The server must advertise byte ranges and supply a strong entity tag, a known length up to 32 MiB, and an unencoded image. The prefix lives only in memory. A matching 206 must cover the exact remaining bytes with the same tag, total and image type. A complete 200 replaces the prefix. Other results fail the page. The job checks its library, privacy state and attempt around the retry. Only complete images that pass decoding and the ordinary page checks can become checkpoints.
+
+This adapts the range request in [Mihon's download helper](https://github.com/mihonapp/mihon/blob/feadad5e1e2bf638be6e2ca317d11657b09d4596/core/common/src/main/kotlin/eu/kanade/tachiyomi/network/OkHttpExtensions.kt#L119-L147) with [If-Range validation](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.5). Availability depends on the server and route. [Mihon issue 4124](https://github.com/mihonapp/mihon/issues/4124) illustrates source-specific failures. There is no assumption that Suwayomi or a particular extension supports resumption. A pause, cancellation, restart or unverifiable transfer discards partial bytes. The usual whole-page retry and completed-page recovery remain available.
+
 ### Cancelled device downloads
 
 The browser and the Desktop webview use the same device queue and verified page checkpoints. A native page request changes the transport only. Retaining completed pages after a user cancels is off by default and scoped to the current storage profile, server, verified library identity and demo status. The preference applies only to device downloads. It cannot change Suwayomi's server queue.
