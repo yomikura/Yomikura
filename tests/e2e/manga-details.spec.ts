@@ -99,5 +99,14 @@ for(const desktop of [false,true])test("German metadata, fractional chapters and
   await expect(input).toHaveCSS("direction","rtl");
   await input.press("Escape");
   await expect(add).toBeFocused();
+  const filters=page.getByRole("button",{name:"Kapitelsuche und Filter"});
+  await filters.press("Enter");
+  const search=page.getByRole("searchbox",{name:"Kapitel suchen"});
+  await search.fill("#1,5");
+  await expect(page.locator(".yomi-chapter-row")).toHaveCount(1);
+  await search.press("Escape");
+  await expect(filters).toBeFocused();
+  await filters.press("Enter");
+  await expect(search).toHaveValue("#1,5");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
