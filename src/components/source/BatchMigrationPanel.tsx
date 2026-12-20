@@ -1,3 +1,5 @@
+import { useEditionCopy } from "../../locales/editions/useEditionCopy";
+import { useTranslation } from "../../hooks/useTranslation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createGraphqlClient } from "../../api/graphql/client";
@@ -22,6 +24,8 @@ type Item = {
 };
 
 export default function BatchMigrationPanel({ backend, inventory }: { backend: ProgressBackend; inventory: Book[] }) {
+  const { copy, message } = useEditionCopy();
+  const { t, language } = useTranslation();
   const queryClient = useQueryClient();
   const { confirm } = useFeedback();
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
@@ -50,10 +54,10 @@ export default function BatchMigrationPanel({ backend, inventory }: { backend: P
   };
   const review = (plan: ReviewedMigration) => {
     const { source, target } = plan.review;
-    if (!isCurrent()) return "The library changed. Reopen batch migration.";
-    if (selectedIds.has(target.id)) return "This destination is selected as an original in the batch. Choose a different destination.";
+    if (!isCurrent()) return copy.reopen;
+    if (selectedIds.has(target.id)) return copy.reserved;
     if (items.some((item) => item.book.id !== source.id && item.destination?.id === target.id)) {
-      return "This destination is already used in the batch. Choose a different edition.";
+      return copy.used;
     }
     update(source.id, { plan, destination: { id: target.id, title: target.title,sourceId:String(target.sourceId) }, failure: undefined });
     setReviewing(undefined);
@@ -67,11 +71,11 @@ export default function BatchMigrationPanel({ backend, inventory }: { backend: P
     try {
       const replacements = plans.filter(({ mode }) => mode === "replace").length;
       if (!await confirm({
-        title: "Run these reviewed migrations?",
-        detail: replacements
-          ? `Transfer ${plans.length} reviewed titles. ${replacements} will replace the original only after the transfer is verified.`
-          : `Copy ${plans.length} reviewed titles while keeping their originals in the library.`,
-        confirmLabel: "Run migration batch",
+        title: copy.confirm,
+        detail: message("reviewCount", { count: plans.length }) + ". " +
+          (replacements ? message("replaceCount", { count: replacements }) : copy.keepAll),
+        confirmLabel: copy.run,
+        cancelLabel: t("cancel"),
       })) return;
       for (const { review, selected, mode, data } of plans) {
         if (controller.signal.aborted || !isCurrent()) break;
@@ -81,8 +85,8 @@ export default function BatchMigrationPanel({ backend, inventory }: { backend: P
           update(review.source.id, { done: mode, plan: undefined });
         } catch (error) {
           const failure = error instanceof MigrationError
-            ? `${error.message} ${error.original === "unknown" ? "Check both library entries before retrying." : "The original was kept."}`
-            : "The transfer could not be verified. Check both library entries before retrying.";
+            ? `${error.message} ${error.original === "unknown" ? copy.unclear : copy.originalKept}`
+            : copy.notVerified + " " + copy.unclear;
           update(review.source.id, { plan: undefined, failure });
           break;
         }
@@ -98,66 +102,66 @@ export default function BatchMigrationPanel({ backend, inventory }: { backend: P
     }
   };
 
-  return <section aria-label="Batch source migration" className="mt-4 space-y-4">
-    <p className="text-sm text-slate-400">Choose titles and review each destination before running the batch. The batch stops at the first unconfirmed transfer. Unreviewed titles stay in your library.</p>
+  return <section aria-label={copy.batchTitle} className="mt-4 space-y-4">
+    <p className="text-sm text-slate-400">{copy.batchHint}</p>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm">Original source
-        <ThemedSelect className="mt-1 w-full" value={from} aria-label="Original source" disabled={running}
+      <label className="text-sm">{copy.from}
+        <ThemedSelect className="mt-1 w-full" value={from} aria-label={copy.from} disabled={running}
           onValueChange={(value) => { setFrom(value); setVisible(30); }}>
-          <option value="">All sources</option>
-          {originIds.map((id) => <option key={id} value={id}>{sourceNames.get(id) || `Source ${id}`}</option>)}
+          <option value="">{t("lib_sources")}</option>
+          {originIds.map((id) => <option key={id} value={id}>{sourceNames.get(id) || t("lib_source") + " " + id}</option>)}
         </ThemedSelect>
       </label>
-      <label className="text-sm">Default destination source
-        <ThemedSelect className="mt-1 w-full" value={destinationSource} aria-label="Default destination source" disabled={running}
+      <label className="text-sm">{copy.to}
+        <ThemedSelect className="mt-1 w-full" value={destinationSource} aria-label={copy.to} disabled={running}
           onValueChange={setDestinationSource}>
-          <option value="">Choose in each review</option>
+          <option value="">{copy.each}</option>
           {sources.data?.sources.nodes.filter((source) => source.extension?.isInstalled || String(source.id) === "0")
             .map((source) => <option key={String(source.id)} value={String(source.id)}>{source.name}</option>)}
         </ThemedSelect>
       </label>
     </div>
-    <label className="block text-sm">Find originals
-      <input type="search" className="yomi-field mt-1 w-full" value={search} onChange={(event) => { setSearch(event.target.value); setVisible(30); }} />
+    <label className="block text-sm">{copy.find}
+      <input type="search" dir="auto" className="yomi-field mt-1 w-full" value={search} onChange={(event) => { setSearch(event.target.value); setVisible(30); }} />
     </label>
-    <ul className="max-h-56 space-y-2 overflow-auto rounded-lg border border-white/10 p-3 text-sm" aria-label="Choose original titles">
+    <ul className="max-h-56 space-y-2 overflow-auto rounded-lg border border-white/10 p-3 text-sm" aria-label={copy.chooseOriginals}>
       {candidates.slice(0, visible).map((book) => <li key={book.id}><label className="flex items-start gap-2">
-        <input type="checkbox" aria-label={`Select original ${book.title} (${book.id})`} className="mt-1" checked={selectedIds.has(book.id)}
+        <input type="checkbox" aria-label={message("pick", { name: book.title, id: String(book.id) })} className="mt-1" checked={selectedIds.has(book.id)}
           disabled={running || reservedIds.has(book.id) || !!items.find((item) => item.book.id === book.id)?.done}
           onChange={(event) => { const checked = event.target.checked; setItems((list) => checked ? [...list, { book }] : list.filter((item) => item.book.id !== book.id)); }} />
-        <span>{book.title} <small className="text-slate-400">· {sourceNames.get(String(book.sourceId)) || `Source ${book.sourceId}`}</small></span>
+        <span><bdi>{book.title}</bdi> <small className="text-slate-400">· {sourceNames.get(String(book.sourceId)) || t("lib_source") + " " + book.sourceId}</small></span>
       </label></li>)}
-      {!candidates.length && <li>No titles match this filter.</li>}
+      {!candidates.length && <li>{copy.noBooks}</li>}
     </ul>
-    {candidates.length > visible && <button type="button" className="yomi-button yomi-button-secondary" onClick={() => setVisible((count) => count + 30)}>Show more titles</button>}
+    {candidates.length > visible && <button type="button" className="yomi-button yomi-button-secondary" onClick={() => setVisible((count) => count + 30)}>{copy.more}</button>}
     {items.length > 0 && <div className="space-y-3">
-      <ul aria-label="Reviewed migration batch" className="space-y-2">
+      <ul aria-label={copy.reviewed} className="space-y-2">
         {items.map((item) => <li key={item.book.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 p-3 text-sm">
           <div className="min-w-0 flex-1 break-words">
-            <strong>{item.book.title}{item.destination && ` → ${item.destination.title}`}</strong>
+            <strong><bdi>{item.book.title}</bdi>{item.destination && <> → <bdi>{item.destination.title}</bdi></>}</strong>
             {item.failure ? <p className="text-amber-200" role="status">{item.failure}</p> : <p className="text-slate-400">
-              {item.done ? item.done === "copy" ? "Copied. Original kept." : "Replaced in the library after verification."
-                : item.plan ? item.plan.mode === "copy" ? "Ready to copy. Keep original." : "Ready to copy and replace."
-                : "Destination needs review."}
+              {item.done ? item.done === "copy" ? copy.copied : copy.replacedVerified
+                : item.plan ? item.plan.mode === "copy" ? copy.readyKeep : copy.readyReplace
+                : copy.needsReview}
             </p>}
           </div>
           {!item.done && <button type="button" className="yomi-button yomi-button-secondary" disabled={running}
             onClick={() => setReviewing(item.book.id)}
-            aria-label={`${item.failure ? "Review retry for" : "Review destination for"} ${item.book.title}`}>
-            {item.failure ? "Review retry" : item.destination ? "Review again" : "Review destination"}
+            aria-label={message(item.failure ? "reviewRetryFor" : "destinationFor", { name: item.book.title })}>
+            {item.failure ? copy.reviewRetry : item.destination ? copy.reviewAgain : copy.destination}
           </button>}
         </li>)}
       </ul>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="yomi-button yomi-button-primary" disabled={running || !plans.length} onClick={() => void run()}>
-          Run migration batch ({plans.length})
+          {copy.run} ({plans.length.toLocaleString(language)})
         </button>
-        {current && <p role="status" className="text-sm">Transferring {current}…</p>}
-        {current && <button type="button" className="yomi-button yomi-button-secondary" onClick={() => stop.current?.abort()}>Stop after this title</button>}
+        {current && <p role="status" className="text-sm">{message("working", { name: current })}</p>}
+        {current && <button type="button" className="yomi-button yomi-button-secondary" onClick={() => stop.current?.abort()}>{copy.stopAfter}</button>}
       </div>
     </div>}
     {reviewItem && <SourceMigrationModal isOpen originSource={reviewItem.book.sourceId==null?undefined:String(reviewItem.book.sourceId)} mangaId={reviewItem.book.id} mangaTitle={reviewItem.book.title}
-      sourceName={sourceNames.get(String(reviewItem.book.sourceId)) ?? `Source ${reviewItem.book.sourceId}`}
+      sourceName={sourceNames.get(String(reviewItem.book.sourceId)) ?? t("lib_source") + " " + reviewItem.book.sourceId}
       initialTargetSource={destinationSource} initialTarget={reviewItem.destination} onReview={review}
       onClose={() => setReviewing(undefined)} />}
   </section>;

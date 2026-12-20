@@ -2,7 +2,6 @@ import { HardDrive, Sliders, Wrench } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ExtensionHealthPanel } from "../ExtensionHealthPanel";
-import { DuplicateScanner } from "../library/DuplicateScanner";
 import { useFeedback } from "../ui/FeedbackProvider";
 import { useTranslation } from "../../hooks/useTranslation";
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
@@ -30,6 +29,7 @@ function Switch({ checked, label, onChange }: { checked: boolean; label: string;
 }
 
 const ExternalSyncPanel=lazy(()=>import("./ExternalSyncPanel"));
+const DuplicateScanner = lazy(() => import("../library/DuplicateScanner").then(module => ({ default: module.DuplicateScanner })));
 const MigrationRecovery=lazy(()=>import("../source/MigrationRecovery"));
 export function AdvancedSettingsPanel() {
   const [syncOpen,setSyncOpen]=useState(false);
@@ -103,7 +103,8 @@ export function AdvancedSettingsPanel() {
           {isTauri() && <div className="flex items-start justify-between gap-5"><div><h3 className="text-sm font-semibold text-slate-200">Application storage</h3><p className="mt-1 max-w-lg text-xs leading-5 text-slate-400">Open the folder containing databases, extensions, configuration, and logs.</p></div><button type="button" onClick={() => void openStorage()} className="yomi-button yomi-button-secondary shrink-0">Open folder</button></div>}
           {isTauri() && serverDataPath && <Suspense fallback={null}><StartupAttempts dataPath={serverDataPath} /></Suspense>}
           {isTauri() && <Suspense fallback={null}><PortableStoragePanel /></Suspense>}
-          <div className="border-t border-white/10 pt-6"><Suspense fallback={null}><MigrationRecovery/></Suspense><DuplicateScanner /></div>
+          <div className="border-t border-white/10 pt-6"><Suspense fallback={null}><MigrationRecovery/></Suspense>
+            <Suspense fallback={<p role="status">{t("wait_library")}</p>}><DuplicateScanner /></Suspense></div>
         </div>
       </section>
 

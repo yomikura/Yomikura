@@ -1,5 +1,5 @@
 [data-transfer=review]{max-width:790px;max-height:min(89dvh,920px);border-color:var(--line-strong);color:var(--text)}
-.transfer-stage{overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:12px}
+.transfer-stage{padding-inline:5px;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:12px}
 .transfer-review{overflow-wrap:anywhere}
 .transfer-heading,.transfer-map h4{font-size:14px;font-weight:600;color:var(--text-strong)}
 .transfer-pair{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;background:var(--ink-950);border-radius:14px;padding:18px 20px;border:1px solid var(--line)}
@@ -32,3 +32,5 @@
 .edition-inspect>div { flex:1; min-width:12rem; line-height:1.7 }
 .edition-inspect p { margin:0 }
 .edition-inspect bdi { color:var(--text-strong) }
+
+.transfer-pair:dir(rtl)>svg{transform:scaleX(-1)}

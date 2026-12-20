@@ -1,3 +1,6 @@
+import { desktopPreview } from "./fixtures/desktopPreview";
+import { translations } from "../../src/locales/translations";
+import type english from "../../src/locales/migration/migration-en";
 import { chooseOption } from "./fixtures/themedSelect";
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
@@ -29,7 +32,7 @@ test("duplicate scans reach titles beyond the first thousand library entries", a
   expect([...pages]).toEqual([0, 250, 500, 750, 1000]);
 });
 
-async function fixture(page: Page, options: { tracker?:boolean; layout?:boolean; empty?: boolean; ambiguous?: boolean; changedPages?: boolean; fail?: boolean; duplicates?: boolean; notes?: boolean } = {}) {
+async function fixture(page: Page, options: { language?: string; tracker?:boolean; layout?:boolean; empty?: boolean; ambiguous?: boolean; changedPages?: boolean; fail?: boolean; duplicates?: boolean; notes?: boolean } = {}) {
   const titles = new Map([
     [1, { id: 1, title: "Migration fixture", inLibrary: true, sourceId: "fixture-source", categories: [5], chapters: [chapter(101, 1, 1, { isRead: true }), chapter(102, 1, 2, { isBookmarked: true, lastPageRead: 3 })] }],
     [2, { id: 2, title: options.duplicates ? "Migration fixture" : "Migration destination", inLibrary: !!options.duplicates, sourceId: "fixture-source", categories: [8], chapters: options.empty ? [] : [chapter(201, 2, 1, options.ambiguous ? { name: "Release A" } : {}), chapter(202, 2, 2, { pageCount: options.changedPages ? 20 : 10 })] }],
@@ -40,9 +43,9 @@ async function fixture(page: Page, options: { tracker?:boolean; layout?:boolean;
   const revisions = new Map<number, { key: string; value: string }[]>();
   const pagination: { mangaId: number; after?: string }[] = [];
   let failing = !!options.fail;
-  await page.addInitScript(({ backend,layout }) => {
-    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", autoDownloadCount: 0, mangaSettingsOverrides:layout?{[JSON.stringify([JSON.stringify(["live",backend]),"1"])]:{readerMode:"RTL",autoDownloadCount:5,savedFor:"11111111-1111-4111-8111-111111111111"}}:{} } }));
-  }, { backend,layout:options.layout });
+  await page.addInitScript(({ backend,layout,language }) => {
+    if (language || !localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { language: language ?? "en", serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", autoDownloadCount: 0, mangaSettingsOverrides:layout?{[JSON.stringify([JSON.stringify(["live",backend]),"1"])]:{readerMode:"RTL",autoDownloadCount:5,savedFor:"11111111-1111-4111-8111-111111111111"}}:{} } }));
+  }, { backend,layout:options.layout,language:options.language });
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend) return route.abort("connectionrefused");
     const { query, variables = {}, operationName } = route.request().postDataJSON();
@@ -580,3 +583,200 @@ for(const ambiguous of [false,true])test("migration explains next unread coverag
   await expect(dialog.getByRole("checkbox",{name:"Replace original in library"})).toBeDisabled();
   expect(data.events).toEqual(["refresh"]);
 });
+
+// These accessible names also verify integration with the existing reader dictionary.
+const readerNames: Record<string, { mode_rtl: string; migrate_source: string }> = {
+  de: {"mode_rtl": "Von rechts nach links", "migrate_source": "Quelle wechseln"},
+  en: {"mode_rtl": "Right to left", "migrate_source": "Migrate Source"},
+  es: {"mode_rtl": "De derecha a izquierda", "migrate_source": "Migrar fuente"},
+  fr: {"mode_rtl": "De droite à gauche", "migrate_source": "Changer de source"},
+  it: {"mode_rtl": "Da destra a sinistra", "migrate_source": "Migra fonte"},
+  ja: {"mode_rtl": "右から左", "migrate_source": "ソースを移行"},
+  ko: {"mode_rtl": "오른쪽에서 왼쪽으로", "migrate_source": "소스 이전"},
+  pt: {"mode_rtl": "Da direita para a esquerda", "migrate_source": "Migrar fonte"},
+  ru: {"mode_rtl": "Справа налево", "migrate_source": "Сменить источник"},
+  zh: {"mode_rtl": "从右到左", "migrate_source": "迁移来源"},
+};
+
+for (const language of Object.keys(translations)) for (const desktop of [false, true]) {
+  test("edition review in " + language + (desktop ? " desktop" : " web"), async ({ page }, info) => {
+    const copy: typeof english = (await import("../../src/locales/migration/migration-" + language)).default;
+    const reading = readerNames[language];
+    if (desktop) await desktopPreview(page, 1024, 768, "dark", language);
+    else await page.setViewportSize({ width: 1280, height: 800 });
+    const state = await fixture(page, { language, ambiguous: true, changedPages: true, notes: true, layout: true });
+    await page.goto("/manga/1");
+    const open = page.getByRole("button", { name: reading.migrate_source, exact: true });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: copy.title, exact: true });
+    const query = dialog.getByRole("textbox", {name:copy.query, exact:true});
+    await query.fill("ليلة 海辺");
+    await expect(query).toHaveCSS("direction", "rtl");
+    await query.evaluate(node => node.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, isComposing: true })));
+    await expect(query).toHaveValue("ليلة 海辺");
+    await query.fill("Migration fixture");
+    await chooseOption(dialog.getByRole("combobox", {name:copy.source, exact:true}), "fixture-source");
+    await dialog.getByRole("button", {name:copy.search, exact:true}).click();
+    await dialog.getByRole("button", {name:"Migration destination",exact:true}).click();
+    await expect(dialog.getByText(copy.skipped, {exact:true})).toBeVisible();
+    await expect(dialog.getByRole("checkbox",{name:copy.copyChapter.replace("{name}", "Chapter One")})).toBeDisabled();
+    await expect(dialog.getByRole("checkbox",{name:copy.replace,exact:true})).toBeDisabled();
+    await expect(dialog.getByText(copy.layout.replace("{mode}", reading.mode_rtl))).toBeVisible();
+    const notes = dialog.getByText(copy.notes, {exact:true});
+    await notes.press("Enter");
+    await expect(dialog.getByText(copy.notesHint, {exact:true})).toBeVisible();
+    await notes.press("Tab");
+    await expect(dialog.getByRole("button", { name:copy.confirmKeep,exact:true })).toBeFocused();
+    expect(await dialog.locator(".transfer-stage").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    if (["de","ru","ja"].includes(language)) await page.screenshot({path:info.outputPath("review-"+language+".png")});
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    expect(state.events).toEqual(["refresh"]);
+    expect(state.titles.get(1)!.inLibrary).toBe(true);
+    expect(state.titles.get(2)!.inLibrary).toBe(false);
+  });
+}
+
+test("German recovery keeps a changed receipt and rechecks membership", async ({page}, info) => {
+  const state = await fixture(page);
+  const dialog = await review(page);
+  let removes = 0;
+  await page.route("**/api/graphql", async route => {
+    const {operationName, variables} = route.request().postDataJSON();
+    if (operationName === "ToggleMangaLibrary" && variables.input.id === 1) {
+      removes++;
+      return route.abort("connectionreset");
+    }
+    return route.fallback();
+  });
+  await dialog.getByRole("checkbox", {name:"Replace original in library"}).check();
+  await dialog.getByRole("button", {name:"Copy and replace original"}).click();
+  await expect(dialog.getByText(/membership could not be confirmed/)).toBeVisible();
+  const originalEvents = [...state.events];
+  await page.evaluate(() => {
+    const prefs = JSON.parse(localStorage.getItem("yomikura-settings")!);
+    prefs.state.language = "de";
+    localStorage.setItem("yomikura-settings", JSON.stringify(prefs));
+  });
+  await page.goto("/settings/advanced");
+  const copy = (await import("../../src/locales/migration/migration-de")).default;
+  const check = page.getByRole("button", {name: copy.checkBoth, exact: true});
+  const dismiss = page.getByRole("button", {name: copy.dismiss, exact: true});
+  await check.click();
+  await expect(dismiss).toBeVisible();
+  await expect(page.getByText(copy.membershipHint, {exact:true})).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("yomikura-migration-checks");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("receipts", "readwrite");
+        const store = tx.objectStore("receipts");
+        const request = store.getAll();
+        request.onsuccess = () => {
+          if (request.result.length !== 1) return tx.abort();
+          const row = request.result[0];
+          store.put({ ...row, updated: row.updated + 60000 });
+        };
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+    window.dispatchEvent(new Event("yomi-migration-changed"));
+  });
+  await expect(dismiss).toHaveCount(0);
+  await check.click();
+  await expect(dismiss).toBeVisible();
+  state.titles.get(1)!.inLibrary = false;
+  await dismiss.click();
+  await expect(page.getByText(new RegExp(copy.outside))).toBeVisible();
+  await expect(dismiss).toBeVisible();
+  await page.screenshot({path: info.outputPath("recovery-de.png")});
+  await dismiss.click();
+  await expect(page.getByRole("heading", {name:copy.recovery})).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByText(copy.checkBoth)).toHaveCount(0);
+  expect(state.events).toEqual(originalEvents);
+  expect(removes).toBe(1);
+});
+
+test("a lost removal remains uncertain through a failed refresh and blocks further copying", async ({page}) => {
+  const state = await fixture(page);
+  const dialog = await review(page);
+  let failRefresh = false;
+  let failedRefreshes = 0;
+  let removes = 0;
+  await page.route("**/api/graphql", async route => {
+    const {operationName,variables} = route.request().postDataJSON();
+    if (operationName === "ToggleMangaLibrary" && variables.input.id === 1) {
+      removes++;
+      return route.abort("connectionreset");
+    }
+    if (operationName === "RefreshMigrationTarget" && failRefresh) {
+      failedRefreshes++;
+      return route.fulfill({json:{errors:[{message:"No response from the catalog"}]}});
+    }
+    return route.fallback();
+  });
+  await dialog.getByRole("checkbox", {name:"Replace original in library"}).check();
+  await dialog.getByRole("button", {name:"Copy and replace original"}).click();
+  const unknown = dialog.getByText(/membership could not be confirmed/);
+  await expect(unknown).toBeVisible();
+  const before = [...state.events];
+  failRefresh = true;
+  await dialog.getByRole("button",{name:"Refresh mapping"}).click();
+  await expect.poll(() => failedRefreshes).toBe(1);
+  await expect(dialog.getByRole("alert")).toContainText("The request couldn’t be confirmed.");
+  await expect(unknown).toBeVisible();
+  await expect(dialog.getByText(/stopped before removing/)).toHaveCount(0);
+  failRefresh = false;
+  await dialog.getByRole("button",{name:"Refresh mapping"}).click();
+  const recovery = dialog.getByRole("link",{name:"Migration recovery",exact:true});
+  await expect(recovery).toBeVisible();
+  await expect(unknown).toBeVisible();
+  await expect(dialog.getByText(/original stays in your library/)).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:/Copy and/})).toHaveCount(0);
+  await recovery.click();
+  await expect(page.getByRole("button",{name:"Check both entries"})).toBeVisible();
+  expect(removes).toBe(1);
+  expect(state.events).toEqual([...before, "refresh"]);
+});
+
+for (const language of Object.keys(translations)) {
+  test("reviewed batch can be cancelled without losing the selection · " + language, async ({page},info) => {
+    const labels = (await import("../../src/locales/editions/editions-" + language)).default;
+    const transfer = (await import("../../src/locales/migration/migration-" + language)).default;
+    const state = await fixture(page, {language});
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/settings/advanced");
+    await page.getByText(labels.multiple, { exact:true }).press("Enter");
+    const batch = page.getByRole("region", { name: labels.batchTitle, exact: true });
+    const original = batch.getByRole("checkbox", {name: labels.pick.replace("{name}", "Migration fixture").replace("{id}", "1"), exact:true});
+    await original.check();
+    await batch.getByRole("button", {name: labels.destinationFor.replace("{name}", "Migration fixture"), exact:true}).press("Enter");
+    const dialog = page.getByRole("dialog", { name:transfer.title, exact:true });
+    await chooseOption(dialog.getByRole("combobox",{name:transfer.source,exact:true}),"fixture-source");
+    await dialog.getByRole("button", {name:transfer.search,exact:true}).click();
+    await dialog.getByRole("button", {name:"Migration destination",exact:true}).click();
+    await dialog.getByRole("button", {name:transfer.batch,exact:true}).click();
+    const run = batch.getByRole("button", { name:labels.run + " (1)",exact:true });
+    await run.press("Enter");
+    const confirm = page.getByRole("alertdialog", { name:labels.confirm,exact:true });
+    await expect(confirm).toContainText(labels.keepAll);
+    await expect(confirm.getByRole("button").first()).toBeFocused();
+    if (["de","ru","ja"].includes(language)) await page.screenshot({ path: info.outputPath("batch-" + language + ".png") });
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(original).toBeChecked();
+    await expect(run).toBeEnabled();
+    await expect(run).toBeFocused();
+    expect(state.events).toEqual(["refresh"]);
+    expect(state.titles.get(1)!.inLibrary).toBe(true);
+    expect(state.titles.get(2)!.inLibrary).toBe(false);
+  });
+}

@@ -1,3 +1,5 @@
+import { useTranslation } from "../../hooks/useTranslation";
+import { useMigrationCopy } from "../../locales/migration/useMigrationCopy";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -14,7 +16,13 @@ export default function MigrationRecovery() {
   const profile=useSettingsStore(s=>s.activeProfileId);
   const auth=useDesktopAuthRevision();
   const scope=backend && (backend.libraryId || backend.isDemo) ? migrationScope(backend,profile) : "";
-  const [result,setResult]=useState<{token:string; message:string; checked:boolean}>();
+  const { t, language } = useTranslation();
+  type Snapshot = Pick<Receipt, "token" | "stage" | "updated" | "scope"> & { auth: number };
+  const [result, setResult] = useState<Snapshot & (
+    { checked: false } | { checked: true; original: boolean; destination: boolean }
+  )>();
+  const current = (row: Receipt) => result?.token === row.token && result.auth === auth &&
+    result.scope === scope && row.scope === scope && result.stage === row.stage && result.updated === row.updated;
   const [busy,setBusy]=useState(false);
   const {data,refetch,isError}=useQuery({queryKey:["migration-recovery",scope,auth],queryFn:()=>receiptsFor(scope),enabled:!!scope,staleTime:0});
   useEffect(()=>{
@@ -22,12 +30,14 @@ export default function MigrationRecovery() {
     window.addEventListener(migrationChanged,refresh);
     return ()=>window.removeEventListener(migrationChanged,refresh);
   },[refetch,scope]);
-  if(!backend || !scope || !data?.length)return isError?<p role="alert">Migration records could not be opened.</p>:null;
+  const { copy, stages } = useMigrationCopy(isError || !!data?.length);
+  if (!backend || !scope || !data?.length) return isError ? <p role="alert">{copy.readError}</p> : null;
   const check=async(row:Receipt,archive=false)=>{
     const guard=()=>{
       if(scope!==row.scope || !isSelectedLibrary(backend) || useSettingsStore.getState().activeProfileId!==profile ||
          currentAuthRevision()!==auth)throw Error();
     };
+    const snapshot: Snapshot = { token: row.token, stage: row.stage, updated: row.updated, scope, auth };
     setBusy(true);
     try {
       await withMigrationLock(backend,async()=>{
@@ -40,27 +50,30 @@ export default function MigrationRecovery() {
         if(await editionDigest(source,target)!==row.editions || typeof source.inLibrary!=="boolean" || typeof target.inLibrary!=="boolean")throw Error();
         if(!backend.isDemo)await assertLibrarySession(backend.serverBaseUrl,backend.libraryId);
         guard();
-        const message="Original "+(source.inLibrary?"in library":"outside library")+" · Destination "+(target.inLibrary?"in library":"outside library");
+        // Verify the same two observed membership values even if the interface language changes.
         if(archive && !navigator.locks) throw Error();
-        if(archive && result?.checked && result.message===message && result.token===row.token){
+        if (archive && result?.checked && current(row) &&
+            result.original === source.inLibrary && result.destination === target.inLibrary) {
           await retireReceipt(row);await refetch();setResult(undefined);
-        } else setResult({token:row.token,message,checked:true});
+        } else setResult({ ...snapshot, original: source.inLibrary, destination: target.inLibrary, checked: true });
       });
-    } catch {setResult({token:row.token,message:"Could not verify both editions. Check your connection and library. The record was kept.",checked:false});}
+    } catch { setResult({ ...snapshot, checked: false }); }
     finally {setBusy(false);}
   };
   return <section className="yomi-surface mb-4 space-y-3 p-4 text-sm">
-    <h3 className="font-semibold">Migration recovery</h3>
-    <p>These transfers stopped before confirmation. Check membership and review both books. A timed-out server request can still finish. No changes are replayed.</p>
+    <h3 className="font-semibold">{copy.recovery}</h3>
+    <p>{copy.reviewBoth}</p>
     {data.map(row=><div className="space-y-2 border-t border-white/10 pt-3" key={row.token}>
-      <p>{row.mode==="copy"?"Copy":"Replace"} · {row.stage} · {row.selected} chapters · {new Date(row.updated).toLocaleString()}</p>
-      <button type="button" className="yomi-text-link" disabled={busy} onClick={()=>void check(row)}>Check both entries</button>
-      {result?.token===row.token && <div role="status"><p>{result.message}</p>
-        {result.checked && <><p>Membership alone does not confirm chapters, notes or links.</p>
+      <p>{row.mode === "copy" ? copy.copyMode : copy.replaceMode} · {stages[row.stage]} · {t(row.selected === 1 ? "chapter_list_one" : "chapter_list_many", { count: row.selected })} · {new Date(row.updated).toLocaleString(language)}</p>
+      <button type="button" className="yomi-text-link" disabled={busy} onClick={()=>void check(row)}>{copy.checkBoth}</button>
+      {result && current(row) && <div role="status"><p>{result.checked ? <>
+          {t("edition_original")} {result.original ? copy.inLibrary : copy.outside} · {t("edition_target")} {result.destination ? copy.inLibrary : copy.outside}
+        </> : copy.verifyError}</p>
+        {result.checked && <><p>{copy.membershipHint}</p>
           <div className="mt-2 flex flex-wrap gap-3">
-            <Link className="yomi-text-link" to={"/manga/"+row.source}>Original #{row.source}</Link>
-            <Link className="yomi-text-link" to={"/manga/"+row.target}>Destination #{row.target}</Link>
-            {navigator.locks ? <button type="button" disabled={busy} className="yomi-button yomi-button-secondary" onClick={()=>void check(row,true)}>Dismiss record only</button> : <p>Use a browser with Web Locks to dismiss this record safely.</p>}
+            <Link className="yomi-text-link" to={"/manga/"+row.source}>{t("edition_original")} #{row.source}</Link>
+            <Link className="yomi-text-link" to={"/manga/"+row.target}>{t("edition_target")} #{row.target}</Link>
+            {navigator.locks ? <button type="button" disabled={busy} className="yomi-button yomi-button-secondary" onClick={()=>void check(row,true)}>{copy.dismiss}</button> : <p>{copy.locks}</p>}
           </div></>}
       </div>}
     </div>)}

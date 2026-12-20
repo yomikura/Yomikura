@@ -1,3 +1,4 @@
+import { useMigrationCopy } from "../../locales/migration/useMigrationCopy";
 import { useTranslation } from "../../hooks/useTranslation";
 import "./migrationReview.css";
 import { queryVariants, rankCandidates, titleKey } from "./migrationSearch";
@@ -42,7 +43,8 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
   const opened=useRef(scope);
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
   const queryClient = useQueryClient();
-  const {t}=useTranslation();
+  const { t, language } = useTranslation();
+  const { copy, message: format } = useMigrationCopy();
   const [phase, setPhase] = useState<Phase>("search");
   const [sourceId, setSourceId] = useState(initialTargetSource);
   const [query, setQuery] = useState(mangaTitle);
@@ -55,7 +57,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
   const [replace, setReplace] = useState(false);
   const [data, setData] = useState<MigrationData>(DEFAULT_MIGRATION_DATA);
   const [result, setResult] = useState<MigrationResult>();
-  const [failure, setFailure] = useState({ message: "", original: "unchanged" as "unchanged" | "unknown" });
+  const [failure, setFailure] = useState({ message: "", original: "unchecked" as "unchecked" | "unchanged" | "unknown" });
   const generation = useRef(0);
   const resultScroll=useRef(0);
   const dialog = useRef<HTMLDivElement>(null);
@@ -81,13 +83,14 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
       setReplace(initialMode === "replace" && canReplaceMigration(next, matched));
       setPhase("review");
     } catch (error) {
-      if (request === generation.current) { setFailure({ message: error instanceof MigrationError ? error.message : getErrorMessage(error), original: "unchanged" }); setPhase("error"); }
+      if (request === generation.current) { setFailure(previous => ({ message: error instanceof MigrationError ? error.message : getErrorMessage(error), original: previous.original === "unknown" ? "unknown" : "unchecked" })); setPhase("error"); }
     }
   }, [backend, mangaId, mangaTitle, initialMode,profile,auth,originSource]);
   useEffect(() => {
     if (!isOpen) return;
     if (scope!==opened.current) {onClose();return;}
     generation.current += 1;
+    setFailure({ message: "", original: "unchecked" });
     setPhase("search"); setSourceId(initialTargetSource); setQuery(mangaTitle); setReview(undefined); setResult(undefined); setReplace(false); setData(DEFAULT_MIGRATION_DATA); setSearching(false); setResults([]);
     if (initialTarget) void prepare(initialTarget);
     return () => { pending.current?.abort(); generation.current += 1; };
@@ -132,7 +135,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
         setResults(rankCandidates(found,mangaTitle)); setPhase("results");
       }
     } catch (error) {
-      if (request === generation.current) { setFailure({ message: getErrorMessage(error), original: "unchanged" }); setPhase("error"); }
+      if (request === generation.current) { setFailure(previous => ({ message: getErrorMessage(error), original: previous.original === "unknown" ? "unknown" : "unchecked" })); setPhase("error"); }
     } finally { if (request === generation.current) setSearching(false); }
   };
   const execute = async () => {
@@ -164,58 +167,61 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
       data-transfer={phase} className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-2xl outline-none"
       onKeyDown={(event) => {
         event.stopPropagation();
+        if (event.defaultPrevented || event.nativeEvent.isComposing) return;
         if (event.key === "Escape") { event.preventDefault(); close(); }
         if (event.key !== "Tab") return;
-        const items = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]') ?? [])];
+        const items = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]') ?? [])].filter(item => item.getClientRects().length && item.tabIndex >= 0);
         const first = items[0], last = items[items.length - 1];
         if (!first) { event.preventDefault(); return; }
         if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last.focus(); }
         else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
       }}>
-      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/5 pb-4">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-white/5 pb-4">
         {phase==="review" && onEditions && <button type="button" className="yomi-button yomi-button-secondary me-3" onClick={onEditions}>{t("edition_back")}</button>}
         {phase==="review" && !!results.length && <button type="button" className="yomi-button yomi-button-secondary" onClick={()=>setPhase("results")}>{t("sample_results")}</button>}
-        <div className="min-w-0 flex-1"><h2 id={titleId} className="text-base font-bold text-white room-migration-title">Source migration</h2><p id={detailId} className={phase==="review"?"sr-only":"mt-1 text-xs text-slate-400 break-words"}>{mangaTitle} · {sourceName}</p></div>
-        <button type="button" aria-label="Close source migration" disabled={busy} onClick={close} className="yomi-icon-button"><X className="h-5 w-5" /></button>
+        <div className="min-w-32 flex-1 break-words"><h2 id={titleId} className="text-base font-bold text-white room-migration-title">{copy.title}</h2><p id={detailId} className={phase==="review"?"sr-only":"mt-1 text-xs text-slate-400 break-words"}><bdi>{mangaTitle}</bdi> · <bdi>{sourceName}</bdi></p></div>
+        <button type="button" aria-label={copy.close} disabled={busy} onClick={close} className="yomi-icon-button"><X className="h-5 w-5" /></button>
       </div>
-      <div key={phase} className="transfer-stage min-h-0 flex-1 space-y-4 overflow-y-auto py-4 pr-1">
+      <div key={phase} className="transfer-stage min-h-0 flex-1 space-y-4 overflow-y-auto py-4 pe-1">
         {phase === "search" && <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-          <label className="block text-xs font-semibold text-slate-400">Target source
-            <ThemedSelect aria-label="Target source" value={sourceId} onValueChange={(value) => setSourceId(value)} disabled={searching || loadingSources} className="yomi-select mt-2 w-full">
-              <option value="">Choose source</option>
+          <label className="block text-xs font-semibold text-slate-400">{copy.source}
+            <ThemedSelect aria-label={copy.source} value={sourceId} onValueChange={(value) => setSourceId(value)} disabled={searching || loadingSources} className="yomi-select mt-2 w-full">
+              <option value="">{copy.choose}</option>
               {sources?.sources.nodes.filter((source) => source.extension?.isInstalled || String(source.id) === "0").map((source) => <option key={String(source.id)} value={String(source.id)}>{source.name}</option>)}
             </ThemedSelect>
           </label>
-          {sourcesError && <p role="alert" className="text-xs text-red-300">Sources could not be loaded. <button type="button" onClick={() => void retrySources()} className="underline">Retry sources</button></p>}
-          <label className="block text-xs font-semibold text-slate-400">Search query<input value={query} onChange={(event) => setQuery(event.target.value)} disabled={searching} className="yomi-field mt-2 w-full" /></label>
-          <label className="block text-sm">Additional terms (optional)<input className="yomi-field mt-2 w-full" value={extra} disabled={searching} onChange={e=>setExtra(e.target.value)}/></label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={variants} disabled={searching} onChange={e=>setVariants(e.target.checked)}/>Try title variants on this source</label>
-          {variants && <p className="text-xs text-slate-300">Up to three searches · {queryVariants(query).join(" · ")}</p>}
-          {searching && <button type="button" className="yomi-text-link" onClick={()=>{generation.current++;pending.current?.abort();setSearching(false);}}>Stop search</button>}
-          <button type="submit" disabled={!sourceId || !query.trim() || searching} className="yomi-button yomi-button-primary w-full">{searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}Search matching titles</button>
+          {sourcesError && <p role="alert" className="text-xs text-red-300">{t("sources_unavailable")} <button type="button" onClick={() => void retrySources()} className="underline">{copy.retry}</button></p>}
+          <label className="block text-xs font-semibold text-slate-400">{copy.query}<input dir="auto" value={query} onChange={(event) => setQuery(event.target.value)} disabled={searching} className="yomi-field mt-2 w-full" /></label>
+          <label className="block text-sm">{copy.extra}<input dir="auto" className="yomi-field mt-2 w-full" value={extra} disabled={searching} onChange={e=>setExtra(e.target.value)}/></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={variants} disabled={searching} onChange={e=>setVariants(e.target.checked)}/>{copy.variants}</label>
+          {variants && <p className="text-xs text-slate-300">{copy.max} · <bdi>{queryVariants(query).join(" · ")}</bdi></p>}
+          {searching && <button type="button" className="yomi-text-link" onClick={()=>{generation.current++;pending.current?.abort();setSearching(false);}}>{copy.stop}</button>}
+          <button type="submit" disabled={!sourceId || !query.trim() || searching} className="yomi-button yomi-button-primary w-full">{searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}{copy.search}</button>
         </form>}
         {phase === "results" && <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-slate-300">Choose a title to review its chapters</p><button type="button" className="text-xs text-yomi-jade underline" onClick={() => setPhase("search")}>Change search</button></div>
-          <p className="text-xs text-slate-300">Exact normalized titles appear first. Check the edition and chapters before copying.</p>
+          <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-slate-300">{copy.reviewPrompt}</p><button type="button" className="text-xs text-yomi-jade underline" onClick={() => setPhase("search")}>{copy.change}</button></div>
+          <p className="text-xs text-slate-300">{copy.matchesHint}</p>
           {results.map((manga) => <button type="button" key={manga.id} data-candidate={manga.id} disabled={manga.id === mangaId} onClick={event=>{
             resultScroll.current=event.currentTarget.closest(".transfer-stage")?.scrollTop??0;
             void prepare({ id: manga.id, title: manga.title }, sourceId);
-          }} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-ink-950/40 p-3 text-left disabled:opacity-40">
-            <LibraryCover cache={false} loading="lazy" src={manga.thumbnailUrl ? resolveBackendUrl(serverBaseUrl, manga.thumbnailUrl) : "identity/missing-cover.webp"} alt="" className="h-12 w-9 rounded-md object-cover" /><span className="text-sm text-slate-200">{manga.title}{manga.id === mangaId ? " (current title)" : ""}</span>
-            {manga.id!==mangaId && titleKey(manga.title)===titleKey(mangaTitle) && <small aria-hidden="true">Title match</small>}
+          }} className="flex w-full items-center gap-3 rounded-lg border border-white/10 bg-ink-950/40 p-3 text-start disabled:opacity-40">
+            <LibraryCover cache={false} loading="lazy" src={manga.thumbnailUrl ? resolveBackendUrl(serverBaseUrl, manga.thumbnailUrl) : "identity/missing-cover.webp"} alt="" className="h-12 w-9 rounded-md object-cover" /><span className="text-sm text-slate-200"><bdi>{manga.title}</bdi>{manga.id === mangaId ? " (" + copy.current + ")" : ""}</span>
+            {manga.id!==mangaId && titleKey(manga.title)===titleKey(mangaTitle) && <small aria-hidden="true">{copy.match}</small>}
           </button>)}
-          {!results.length && <p className="p-6 text-center text-sm text-slate-400">No matching titles found. Refine the search query.</p>}
+          {!results.length && <p className="p-6 text-center text-sm text-slate-400">{copy.empty}</p>}
         </div>}
-        {(phase === "preparing" || phase === "executing") && <div role="status" className="flex flex-col items-center gap-3 py-10 text-center text-sm text-slate-300"><Loader2 className="h-8 w-8 animate-spin text-yomi-jade" /><p>{phase === "preparing" ? "Refreshing destination chapters and preparing the review…" : "Copying and verifying selected progress and categories…"}</p><p className="max-w-md text-xs text-slate-400">The original stays in the library unless replacement was selected and every required transfer is confirmed.</p></div>}
+        {(phase === "preparing" || phase === "executing") && <div role="status" className="flex flex-col items-center gap-3 py-10 text-center text-sm text-slate-300"><Loader2 className="h-8 w-8 animate-spin text-yomi-jade" /><p>{phase === "preparing" ? copy.preparing : copy.executing}</p><p className="max-w-md text-xs text-slate-400">{copy.rule}</p></div>}
         {phase === "review" && review && <>
           {reviewMessage && <p className="text-sm text-amber-200" role="alert">{reviewMessage}</p>}
           <MigrationReviewPanel sourceName={sourceName}
             targetName={sources?.sources.nodes.find(s=>String(s.id)===String(review.target.sourceId))?.name}
             review={review} selected={selected} onSelected={(next) => { setSelected(next); setReplace(false); }} replace={replace} onReplace={setReplace} canReplace={canReplace} data={data} onData={(next) => { setData(next); setReplace(false); }} onShowEntry={close}
-            approveLabel={onReview ? "Add to migration batch" : undefined} onExecute={() => void execute()} onRefresh={() => void prepare({ id: review.target.id, title: review.target.title }, String(review.target.sourceId))} onSearch={() => setPhase("search")} />
+            approveLabel={onReview ? copy.batch : undefined} onExecute={() => void execute()} onRefresh={() => void prepare({ id: review.target.id, title: review.target.title }, String(review.target.sourceId))} onSearch={() => setPhase("search")} />
         </>}
-        {phase === "done" && result && <div className="space-y-4 py-6 text-center"><CheckCircle className="mx-auto h-10 w-10 text-yomi-jade" /><h3 className="text-base font-semibold text-white">Selected progress and categories verified</h3><p className="text-sm text-slate-300">{!!result.requested && <span>{result.requested} offline {result.requested===1?"save":"saves"} requested. Check Downloads for progress. </span>}{result.mode === "copy" ? "The original is kept in your library." : "The destination is in your library and the original has left the library. Its source entry and downloads were retained."}</p><button type="button" onClick={close} className="yomi-button yomi-button-primary">Close</button></div>}
-        {phase === "error" && <div role="alert" className="space-y-4 py-6 text-center"><AlertTriangle className="mx-auto h-9 w-9 text-amber-300" /><h3 className="text-base font-semibold text-white">Migration needs attention</h3><p className="text-sm text-slate-300">{failure.message}</p><p className="text-xs text-slate-400">{failure.original === "unknown" ? "The original's library membership could not be confirmed. Open Settings → Advanced → Migration recovery and check both entries." : "This migration stopped before removing the original. Confirmed copies remain available."}</p><div className="flex flex-wrap justify-center gap-3">{target && <button type="button" onClick={() => void prepare(target, initialTarget ? undefined : sourceId || undefined)} className="yomi-button yomi-button-secondary">Refresh mapping</button>}<button type="button" onClick={() => setPhase("search")} className="yomi-button yomi-button-secondary">Change search</button></div></div>}
+        {phase === "done" && result && <div className="space-y-4 py-6 text-center"><CheckCircle className="mx-auto h-10 w-10 text-yomi-jade" /><h3 className="text-base font-semibold text-white">{copy.done}</h3><p className="text-sm text-slate-300">{!!result.requested && <span>{language === "en" && result.requested === 1
+          ? "1 offline save requested. Check Downloads for progress."
+          : format("requests", { count: result.requested })} </span>}{result.mode === "copy" ? copy.kept : copy.replaced}</p><button type="button" onClick={close} className="yomi-button yomi-button-primary">{t("close")}</button></div>}
+        {phase === "error" && <div role="alert" className="space-y-4 py-6 text-center"><AlertTriangle className="mx-auto h-9 w-9 text-amber-300" /><h3 className="text-base font-semibold text-white">{copy.attention}</h3><p className="text-sm text-slate-300">{failure.message}</p>{failure.original !== "unchecked" && <p className="text-xs text-slate-400">{failure.original === "unknown" ? copy.uncertain : copy.stopped}</p>}<div className="flex flex-wrap justify-center gap-3">{target && <button type="button" onClick={() => void prepare(target, initialTarget ? undefined : sourceId || undefined)} className="yomi-button yomi-button-secondary">{copy.refresh}</button>}<button type="button" onClick={() => setPhase("search")} className="yomi-button yomi-button-secondary">{copy.change}</button></div></div>}
       </div>
     </div>
   </div>;
