@@ -1,6 +1,7 @@
 import {useDesktopAuthRevision} from "../../api/suwayomi/desktopAuth";
 import {BookLink,useBookListView} from "../../app/BookNavigation";
 import "./readingStats.css";
+import { useInsightsCopy } from "../../locales/insights/useInsightsCopy";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,19 +21,22 @@ import { readReadingTime, readingTimeScope, READING_TIME_CHANGED, setReadingTime
 type Backend = NonNullable<ReturnType<typeof useProgressBackend>>;
 
 export default function InsightsPage({ embedded = false }: { embedded?: boolean }) {
+  const { t } = useTranslation();
+  const { copy } = useInsightsCopy();
   const backend = useProgressBackend();
   const { pathname } = useLocation();
   const profile=useSettingsStore(s=>s.activeProfileId);
   const auth=useDesktopAuthRevision();
   const calendar = pathname === "/upcoming" && !embedded;
   if (!backend) return <div className={embedded ? undefined : "yomi-workspace"}>
-    {!embedded && <h1>{calendar ? "Upcoming" : "Reading statistics"}</h1>}
-    <p>Connect your library to see its reading activity.</p>
+    {!embedded && <h1>{calendar ? t("nav_upcoming") : t("statistics")}</h1>}
+    <p>{copy.connect}</p>
   </div>;
   return <LibraryInsights key={JSON.stringify([backend.key,backend.libraryId,profile,auth,calendar])} account={JSON.stringify([profile,auth])} backend={backend} calendar={calendar} embedded={embedded} />;
 }
 function LibraryInsights({ backend, calendar, embedded, account }: { account:string; backend: Backend; calendar: boolean; embedded: boolean }) {
   const { t } = useTranslation();
+  const { copy } = useInsightsCopy();
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
   const library = useQuery({
     queryKey: ["library", backend.serverBaseUrl, backend.isDemo, backend.libraryId, calendar ? "calendar" : "statistics",account],
@@ -48,19 +52,16 @@ function LibraryInsights({ backend, calendar, embedded, account }: { account:str
   const time = !calendar && <ReadingTime scope={readingTimeScope(backend)} />;
   return <div className={embedded ? "yomi-settings-insights" : "yomi-workspace room-insights"}>
     <header className={embedded ? "mb-3 flex justify-end" : "yomi-workspace-head"}>
-      {!embedded && <div>
-        <h1>{calendar ? "Upcoming" : "Your reading, in perspective."}</h1>
-        <p>{calendar ? "A little something to look forward to." : "A quiet look at the stories in your library."}</p>
-      </div>}
-      <button type="button" className="yomi-icon-button shrink-0" disabled={library.isFetching} aria-label="Refresh library insights" onClick={() => void library.refetch()}><RefreshCw aria-hidden="true" className={library.isFetching ? "animate-spin" : ""} /></button>
+      {!embedded && <h1>{calendar ? t("nav_upcoming") : t("statistics")}</h1>}
+      <button type="button" className="yomi-icon-button shrink-0" disabled={library.isFetching} aria-label={copy.refresh} onClick={() => void library.refetch()}><RefreshCw aria-hidden="true" className={library.isFetching ? "animate-spin" : ""} /></button>
     </header>
-    {!embedded && <nav className="mb-6 flex gap-5 text-sm" aria-label="Reading insights"><Link className="yomi-text-link" aria-current={calendar ? "page" : undefined} to="/upcoming">Release calendar</Link><Link className="yomi-text-link" aria-current={!calendar ? "page" : undefined} to="/statistics">{t("statistics")}</Link></nav>}
+    {!embedded && <nav className="mb-6 flex gap-5 text-sm" aria-label={copy.navigation}><Link className="yomi-text-link" aria-current={calendar ? "page" : undefined} to="/upcoming">{t("release_calendar")}</Link><Link className="yomi-text-link" aria-current={!calendar ? "page" : undefined} to="/statistics">{t("statistics")}</Link></nav>}
     {library.isPending ? <p role="status">{t("wait_library")}</p> : library.isError ? <div className="yomi-surface p-6" role="alert"><p>{t("insights_load_failed")}</p><button className="yomi-button yomi-button-secondary mt-4" onClick={() => void library.refetch()}>{t("retry")}</button></div> : library.data.kind === "calendar" ? <ReleaseCalendar books={library.data.books} sdk={sdk} backendKey={backend.key} account={JSON.stringify([backend.libraryId,account])} /> : <ReadingStatistics books={library.data.books} backend={backend} />}
     {time}
   </div>;
 }
 function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backend: Backend }) {
-  const { language } = useTranslation();
+  const { language, copy, message } = useInsightsCopy();
   const stats = useMemo(() => libraryStatistics(books), [books]);
   const snapshot = isMetadataSnapshot(books);
   const device = useQuery({ queryKey: ["library-insights-device", backend.key, backend.libraryId], queryFn: () => getCachedChapters(backend.serverBaseUrl, backend.isDemo, backend.libraryId ?? "", true), retry: false });
@@ -69,32 +70,30 @@ function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backen
   const copies = books.reduce((total, book) => total + (local.get(String(book.id)) ?? 0), 0);
   type Count = [string, number | string];
   const shelves: Count[] = [
-    ["Books in your library", stats.books],
-    ["Books started", stats.started],
-    ["Books in Reading", stats.reading],
-    ["Books in Completed", stats.caughtUp],
-    ["Completed & caught up", stats.completed],
+    [copy.books, stats.books],
+    [copy.started, stats.started],
+    [copy.reading, stats.reading],
+    [copy.completed, stats.caughtUp],
+    [copy.finished, stats.completed],
   ];
   const chapters: Count[] = [
-    ["Chapters read", stats.read],
-    ["Unread chapters", stats.unread],
-    ["Available chapters", stats.chapters],
+    [copy.read, stats.read],
+    [copy.unread, stats.unread],
+    [copy.available, stats.chapters],
   ];
-  const deviceCount = (count: number) => device.isError ? "Unavailable" : device.isPending ? "…" : count;
+  const deviceCount = (count: number) => device.isError ? copy.unavailable : device.isPending ? "…" : count;
   const saved: Count[] = [
-    ["Books on the server", snapshot ? "Unavailable" : availability["smart:on_server"]],
-    ["Books on this device", deviceCount(availability["smart:on_device"])],
-    ["Saved on the server", snapshot ? "Unavailable" : stats.downloaded],
-    ["Saved on this device", deviceCount(copies)],
+    [copy.serverBooks, snapshot ? copy.unavailable : availability["smart:on_server"]],
+    [copy.deviceBooks, deviceCount(availability["smart:on_device"])],
+    [copy.server, snapshot ? copy.unavailable : stats.downloaded],
+    [copy.device, deviceCount(copies)],
   ];
-  const tracking: Count = ["Books linked to a tracker", stats.unknownTracking ? stats.tracked + " · " + stats.unknownTracking + " unknown" : stats.tracked];
-  const genres = [...stats.genres].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
+  const tracking: Count = [copy.tracking, stats.unknownTracking ? stats.tracked.toLocaleString(language) + " · " + message("unknown", { count: stats.unknownTracking }) : stats.tracked];
+  const genres = [...stats.genres].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], language)).slice(0, 10);
   const format = (n: number | string) => typeof n === "number" ? n.toLocaleString(language) : n;
   const metric = ([label, value]: Count) => <div key={label}><dt>{label}</dt><dd>{format(value)}</dd></div>;
-  const explanation = <>The Reading and Completed counts match those collections in Library. Completed &amp; caught up counts finished series with every listed chapter read. Saved counts are chapters, including alternate translations. Device and server copies may overlap.</>;
-
   const bar = ([label, value]: [string, number]) => <div key={label}>
-    <dt>{label}</dt>
+    <dt dir="auto">{label}</dt>
     <dd>{format(value)}
       <span aria-hidden="true" className="reading-bar"><i style={{ width: value / stats.books * 100 + "%" }} /></span>
     </dd>
@@ -105,9 +104,9 @@ function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backen
     : fraction > .99 && fraction < 1 ? ">99%" : fraction.toLocaleString(language, { style: "percent" });
   const peak = Math.max(...stats.progress);
   return <div className="reading-stats">
-    {snapshot && <p role="status">Showing the last saved library counts.</p>}
+    {snapshot && <p role="status">{copy.snapshot}</p>}
     <section className="reading-balance" aria-labelledby="chapter-balance">
-      <div className="reading-ring" role="img" aria-label={fraction === null ? "No chapters available" : percent + " of chapters read"}>
+      <div className="reading-ring" role="img" aria-label={fraction === null ? copy.none : message("percent", { value: percent })}>
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle cx="50" cy="50" r="45" />
           {!!fraction && <circle cx="50" cy="50" r="45" pathLength="100" strokeDasharray={fraction * 100 + " 100"} />}
@@ -115,14 +114,14 @@ function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backen
         <strong>{percent}</strong>
       </div>
       <div>
-        <h2 id="chapter-balance">{fraction === null ? "No chapters yet" : "Chapter progress"}</h2>
+        <h2 id="chapter-balance">{fraction === null ? copy.none : copy.progress}</h2>
         <dl>{chapters.map(metric)}</dl>
       </div>
     </section>
     <div className="reading-charts">
       <section aria-labelledby="progress-title">
-        <h2 id="progress-title">Books by progress</h2>
-        {peak ? <dl className="reading-columns" aria-label="Books by percentage of chapters read">
+        <h2 id="progress-title">{copy.bins}</h2>
+        {peak ? <dl className="reading-columns" aria-label={copy.binsLabel}>
           {["0–24%", "25–49%", "50–74%", "75–99%", "100%"].map((label, index) => {
             const count = stats.progress[index];
             return <div key={label}>
@@ -130,38 +129,38 @@ function ReadingStatistics({ books, backend }: { books: StatisticsBook[]; backen
               <dd>{format(count)}<i aria-hidden="true" style={{ height: count / peak * 100 + "%" }} /></dd>
             </div>;
           })}
-        </dl> : <p>No chapters to compare yet.</p>}
-        {stats.unlisted > 0 && <p>Books without listed chapters · {format(stats.unlisted)}</p>}
+        </dl> : <p>{copy.empty}</p>}
+        {stats.unlisted > 0 && <p>{copy.unlisted} · {format(stats.unlisted)}</p>}
       </section>
       <section aria-labelledby="genres-title">
-        <h2 id="genres-title">Top genres</h2>
+        <h2 id="genres-title">{copy.genres}</h2>
         {genres.length ? <>
           <dl className="reading-genres">{genres.slice(0, 5).map(bar)}</dl>
           {genres.length > 5 && <details>
-            <summary>More genres ({genres.length - 5})</summary>
+            <summary>{copy.more} ({format(genres.length - 5)})</summary>
             <dl className="reading-genres">{genres.slice(5).map(bar)}</dl>
           </details>}
-        </> : <p>{stats.books ? "No genres listed for these books." : "Your most common genres will appear as you add books."}</p>}
+        </> : <p>{stats.books ? copy.noGenres : copy.addBooks}</p>}
       </section>
       <section aria-labelledby="shelf-breakdown">
-        <h2 id="shelf-breakdown">Your library</h2>
+        <h2 id="shelf-breakdown">{copy.shelf}</h2>
         <dl className="reading-counts">{[...shelves, tracking].map(metric)}</dl>
       </section>
       <section aria-labelledby="copies-title">
-        <h2 id="copies-title">Saved copies</h2>
+        <h2 id="copies-title">{copy.copies}</h2>
         <dl className="reading-counts">{saved.map(metric)}</dl>
       </section>
     </div>
     <details>
-      <summary>How these counts work</summary>
-      <p>Books are grouped by the percentage of listed chapters read, rounded down. Genre bars show the share of your library in each genre. Books can belong to several genres. {explanation}</p>
+      <summary>{copy.how}</summary>
+      <p>{copy.explain}</p>
     </details>
   </div>;
 }
 
 function ReadingTime({ scope }: { scope?: string }) {
   const enabled = useReadingTimeEnabled();
-  const { language } = useTranslation();
+  const { language, copy } = useInsightsCopy();
   const [error, setError] = useState(false);
   const key = ["reading-time", scope];
   const query = useQuery({ queryKey: key, queryFn: () => readReadingTime(scope!), enabled: !!scope, retry: false });
@@ -176,18 +175,26 @@ function ReadingTime({ scope }: { scope?: string }) {
   const seconds = Math.floor((query.data ?? 0) / 1000);
   const duration = new Intl.NumberFormat(language, { style: "unit", unit: "minute", unitDisplay: "long" });
   return <section className="yomi-surface mb-6 p-5" aria-labelledby="reading-time-title">
-    <h2 className="font-display text-xl" id="reading-time-title">Active reading time</h2>
-    <p data-reading-seconds={seconds} className="my-2 text-lg font-medium">{query.isError ? "Unavailable" : query.isPending ? "…" : seconds > 0 && seconds < 60 ? "Less than a minute" : duration.format(Math.floor(seconds / 60))}</p>
+    <h2 className="font-display text-xl" id="reading-time-title">{copy.time}</h2>
+    <p data-reading-seconds={seconds} className="my-2 text-lg font-medium">{query.isError ? copy.unavailable : query.isPending ? "…" : seconds > 0 && seconds < 60 ? copy.short : duration.format(Math.floor(seconds / 60))}</p>
     <label className="flex items-center gap-3"><input type="checkbox" checked={enabled} onChange={(event) => {
       try { setReadingTimeEnabled(event.target.checked); setError(false); }
       catch { setError(true); }
-    }} />Record reading time on this device</label>
-    <p className="mt-2 text-sm text-slate-400">Saved in this profile. Timing pauses when the reader is hidden, unfocused, in Incognito, or inactive for five minutes.</p>
-    {error && <p role="alert">The reading time preference couldn’t be saved on this device.</p>}
+    }} />{copy.record}</label>
+    <p className="mt-2 text-sm text-slate-400">{copy.pause}</p>
+    {error && <p role="alert">{copy.saveError}</p>}
   </section>;
 }
 function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; books: InsightBook[]; sdk: ReturnType<typeof createGraphqlClient>; backendKey: string }) {
   const client = useQueryClient();
+  const { t } = useTranslation();
+  const { language, copy, message } = useInsightsCopy();
+  const dates = useMemo(() => ({
+    weekday: new Intl.DateTimeFormat(language, { weekday: "short", timeZone: "UTC" }),
+    full: new Intl.DateTimeFormat(language, { dateStyle: "full", timeZone: "UTC" }),
+    short: new Intl.DateTimeFormat(language, { month: "short", day: "numeric", timeZone: "UTC" }),
+    interval: new Intl.NumberFormat(language, { style: "unit", unit: "day", unitDisplay: "long" }),
+  }), [language]);
   const [today,setToday]=useState(()=>localCalendarDay(Date.now()));
   useEffect(()=>{
     const refresh=()=>setToday(localCalendarDay(Date.now()));
@@ -237,59 +244,107 @@ function ReleaseCalendar({ books, sdk, backendKey, account }: { account:string; 
     } })); return results;
   }, retry: false });
   const rows = (estimates.data ?? []).map(({ book, chapters }) => ({ book, estimate: chapters && releaseEstimate(chapters), error: !chapters }));
+  const failures = rows.filter(row => row.error).length;
+  const overdue = rows.filter(row => row.estimate?.overdue).length;
+  const irregular = rows.filter(row => !row.estimate && !row.error).length;
+  const retry = useRef<HTMLButtonElement>(null);
+  const result = useRef<HTMLSpanElement>(null);
+  const returnFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!estimates.isFetching && returnFocus.current) {
+      returnFocus.current = false;
+      if (!failures && document.activeElement === document.body) result.current?.focus();
+    }
+  }, [estimates.isFetching, failures]);
   const events = new Map<number, number>();
   for (const row of rows) if (row.estimate && !row.estimate.overdue) events.set(row.estimate.date, (events.get(row.estimate.date) ?? 0) + 1);
   const matching = rows.filter((row) => row.estimate && !row.estimate.overdue && (selected !== null ? row.estimate.date === selected : week ? row.estimate.date>=weekStart && row.estimate.date<weekStart+7*86400000 : row.estimate.date >= monthStart && row.estimate.date < nextMonth));
   return <>
-    <p className="mb-4 max-w-3xl text-sm leading-6 text-slate-400">These are estimates from recent chapter dates, never promised releases. Irregular, sparse and overdue patterns stay outside the calendar.</p>
+    <p className="mb-4 max-w-3xl text-sm leading-6 text-slate-400">{copy.hint}</p>
     {categories.length > 0 && <div className="mb-5 text-sm text-slate-300">
-      <details><summary ref={filterSummary} className="cursor-pointer">Filter collections</summary>
-        <div className="mt-3 flex flex-wrap gap-2">{categories.map((item) => <button type="button" className="yomi-button yomi-button-secondary" aria-label={`${item.name}: ${filters[item.id] ?? "any"}`} key={item.id} onClick={() => setFilters((current) => ({ ...current, [item.id]: nextFilterChoice(current[item.id] ?? "any") }))}>{item.name}{filters[item.id] === "include" ? " · Include" : filters[item.id] === "exclude" ? " · Exclude" : ""}</button>)}</div>
-        <p className="mt-2 text-xs">Choose a collection to include, exclude, or clear it.</p>
+      <details><summary ref={filterSummary} className="cursor-pointer">{copy.filter}</summary>
+        <div className="mt-3 flex flex-wrap gap-2">{categories.map(item => {
+          const choice = filters[item.id] ?? "any";
+          const label = choice === "any" ? t("lib_any") : copy[choice];
+          return <button type="button" className="yomi-button yomi-button-secondary" key={item.id}
+            aria-label={item.name + ": " + label}
+            onClick={() => setFilters(current => ({ ...current, [item.id]: nextFilterChoice(current[item.id] ?? "any") }))}>
+            <bdi>{item.name}</bdi>{choice !== "any" && " · " + label}
+          </button>;
+        })}</div>
+        <p className="mt-2 text-xs">{copy.cycle}</p>
       </details>
       {activeFilters.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-3">
-        <ul aria-label="Active collection filters" className="flex flex-wrap gap-2">{activeFilters.map((item) => <li key={item.id} className="rounded-md border border-white/10 px-2 py-1 text-xs"><strong>{filters[item.id] === "include" ? "Include" : "Exclude"}</strong> {item.name}</li>)}</ul>
-        <button type="button" className="yomi-text-link text-xs" onClick={() => { setFilters({}); filterSummary.current?.focus(); }}>Clear collection filters</button>
+        <ul aria-label={copy.active} className="flex flex-wrap gap-2">{activeFilters.map((item) => <li key={item.id} className="rounded-md border border-white/10 px-2 py-1 text-xs"><strong>{filters[item.id] === "include" ? copy.include : copy.exclude}</strong> <bdi>{item.name}</bdi></li>)}</ul>
+        <button type="button" className="yomi-text-link text-xs" onClick={() => { setFilters({}); filterSummary.current?.focus(); }}>{copy.clear}</button>
       </div>}
     </div>}
     <div className="release-layout" data-week={week || undefined}>
-    <section className="room-calendar yomi-surface p-4 sm:p-6" aria-label="Release calendar">
+    <section className="room-calendar yomi-surface p-4 sm:p-6" aria-label={t("release_calendar")}>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-2xl text-slate-100" aria-live="polite">{date.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" })}</h2>
+        <h2 className="font-display text-2xl text-slate-100" aria-live="polite">{date.toLocaleDateString(language, { month: "long", year: "numeric", timeZone: "UTC" })}</h2>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="yomi-button yomi-button-secondary" aria-pressed={week}
-            onClick={()=>{setWeek(!week);setSelected(null);}}>{week?"Month view":"Week view"}</button>
-          <button type="button" className="yomi-icon-button" aria-label={week?"Previous week":"Previous month"} onClick={() => goTo(week?cursor-7*86400000:shiftCalendarMonth(cursor, -1))}><ChevronLeft /></button>
-          <button type="button" className="yomi-button yomi-button-secondary" onClick={() => {goTo(today);setSelected(today);}}>Today</button>
-          <button type="button" className="yomi-icon-button" aria-label={week?"Next week":"Next month"} onClick={() => goTo(week?cursor+7*86400000:shiftCalendarMonth(cursor, 1))}><ChevronRight /></button>
+          <button type="button" className="yomi-button yomi-button-secondary"
+            onClick={()=>{setWeek(!week);setSelected(null);}}>{week ? copy.month : copy.week}</button>
+          <button type="button" className="yomi-icon-button" aria-label={week?copy.prevWeek:copy.prevMonth} onClick={() => goTo(week?cursor-7*86400000:shiftCalendarMonth(cursor, -1))}><ChevronLeft /></button>
+          <button type="button" className="yomi-button yomi-button-secondary" onClick={() => {goTo(today);setSelected(today);}}>{t("today")}</button>
+          <button type="button" className="yomi-icon-button" aria-label={week?copy.nextWeek:copy.nextMonth} onClick={() => goTo(week?cursor+7*86400000:shiftCalendarMonth(cursor, 1))}><ChevronRight /></button>
         </div>
       </div>
-      <p id="calendar-keyboard" className="sr-only">Use arrow keys to move by day or week. Page Up and Page Down change months. Press Enter to select a date.</p>
-      <div ref={grid} className="yomi-calendar-grid" role="group" aria-label="Calendar dates" aria-describedby="calendar-keyboard">
-        {Array.from({ length: 7 }, (_, index) => <span key={`week-${index}`} className="yomi-calendar-weekday">{new Date(Date.UTC(2024, 0, index + 1)).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })}</span>)}
+      <p id="calendar-keyboard" className="sr-only">{copy.keys}</p>
+      <div ref={grid} className="yomi-calendar-grid" role="group" aria-label={copy.dates} aria-describedby="calendar-keyboard">
+        {Array.from({ length: 7 }, (_, index) => <span key={`week-${index}`} className="yomi-calendar-weekday">{dates.weekday.format(Date.UTC(2024, 0, index + 1))}</span>)}
         {days.map((day, index) => day === null ? <span key={`blank-${index}`} /> : <button
           type="button" key={day} data-day={day} tabIndex={day === cursor ? 0 : -1}
           className={`yomi-calendar-day ${day === today ? "is-today" : ""}`} aria-current={day === today ? "date" : undefined}
-          aria-pressed={selected === day} aria-label={`${new Date(day).toLocaleDateString(undefined, { dateStyle: "full", timeZone: "UTC" })}, ${events.get(day) ?? 0} estimated releases`}
+          aria-pressed={selected === day} aria-label={dates.full.format(day) + (events.has(day) ? ", " + message("day", { count: events.get(day)! }) : "")}
           onFocus={() => setCursor(day)} onClick={() => { setCursor(day); setSelected(selected === day ? null : day); }}
           onKeyDown={(event) => {
-            const destination = calendarKeyboardDay(day, event.key);
+            const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+            const mirror = horizontal && getComputedStyle(event.currentTarget).direction === "rtl";
+            const destination = calendarKeyboardDay(day, mirror ? (event.key === "ArrowLeft" ? "ArrowRight" : "ArrowLeft") : event.key);
             if (destination === undefined) return;
             event.preventDefault();
             goTo(destination, true);
           }}
-        ><span>{new Date(day).getUTCDate()}</span>{events.has(day) && <small>{events.get(day)}<span className="sr-only"> estimated releases</span></small>}</button>)}
+        ><span>{new Date(day).getUTCDate().toLocaleString(language)}</span>{events.has(day) && <small>{events.get(day)?.toLocaleString(language)}</small>}</button>)}
       </div>
     </section>
-    <section className="release-list" aria-label="Release estimates">
-    {selected===null ? <h2 className="font-display text-xl">{week?"Weekly estimates":"Monthly estimates"}</h2> : <div className="flex flex-wrap items-center gap-3 text-sm">
-      <strong>{new Date(selected).toLocaleDateString(undefined,{dateStyle:"full",timeZone:"UTC"})}</strong>
-      <button type="button" className="yomi-text-link" onClick={()=>{setSelected(null);goTo(selected,true);}}>Show whole {week?"week":"month"}</button>
+    <section className="release-list" aria-label={copy.estimates}>
+    {selected===null ? <h2 className="font-display text-xl">{week?copy.weekly:copy.monthly}</h2> : <div className="flex flex-wrap items-center gap-3 text-sm">
+      <strong>{dates.full.format(selected)}</strong>
+      <button type="button" className="yomi-text-link" onClick={()=>{setSelected(null);goTo(selected,true);}}>{week ? copy.allWeek : copy.allMonth}</button>
     </div>}
-    {estimates.isPending ? <p role="status" className="mt-5 text-sm text-slate-400">Checking recent release patterns…</p> : estimates.isError ? <p role="alert" className="mt-5 text-sm">Release patterns couldn’t be loaded. <button className="yomi-text-link" onClick={() => void estimates.refetch()}>Retry estimates</button></p> : <div className="mt-6"><p className="mb-4 text-xs text-slate-400">{considered.length} of {candidates.length} eligible books checked · {rows.filter((row) => row.estimate?.overdue).length} overdue patterns · {rows.filter((row) => !row.estimate && !row.error).length} without a stable pattern{rows.some((row) => row.error) && <> · Some books couldn’t be checked. <button className="yomi-text-link" onClick={() => void estimates.refetch()}>Retry</button></>}</p>
-      {matching.length ? <div className="yomi-surface">{matching.sort((a, b) => a.estimate!.date - b.estimate!.date).map(({ book, estimate }) => <BookLink key={book.id} bookId={book.id} className="yomi-surface-row"><div className="yomi-row-copy"><span className="yomi-row-title">{book.title}</span><p>Estimated {new Date(estimate!.date).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })} · Usually every {estimate!.interval} days</p><small>Based on {estimate!.samples} recent release days</small></div><ChevronRight className="h-4 w-4 text-slate-400" /></BookLink>)}</div> : <p className="py-6 text-sm text-slate-400">No reliable estimates {selected !== null ? "for this day" : week ? "in this week" : "in this month"}. Read at your own pace.</p>}
-      {considered.length < candidates.length && <button className="yomi-button yomi-button-secondary mt-4" onClick={() => setLimit((value) => value + 24)}>Check more books</button>}
-    </div>}
+    {estimates.isPending ? <p role="status" className="mt-5 text-sm text-slate-400">{copy.loading}</p>
+      : estimates.isError ? <p role="alert" className="mt-5 text-sm">{copy.failure} <button className="yomi-text-link" onClick={() => void estimates.refetch()}>{t("retry")}</button></p>
+      : <div className="mt-6">
+        <div className="mb-4 text-xs text-slate-400">
+          <span ref={result} tabIndex={-1} role="status">{estimates.isFetching ? copy.loading : [
+            message("checked", { count: rows.length - failures, total: candidates.length }),
+            overdue && message("late", { count: overdue }),
+            irregular && message("irregular", { count: irregular }),
+            failures && message("failed", { count: failures }),
+          ].filter(Boolean).join(" · ")}</span>
+          {failures > 0 && <> <button ref={retry} className="yomi-text-link" aria-disabled={estimates.isFetching}
+            onBlur={() => { returnFocus.current = false; }}
+            onClick={() => {
+              if (estimates.isFetching) return;
+              returnFocus.current = document.activeElement === retry.current;
+              void estimates.refetch({ cancelRefetch: false });
+            }}>{t("retry")}</button></>}
+        </div>
+        {matching.length ? <div className="yomi-surface">{matching.sort((a, b) => a.estimate!.date - b.estimate!.date).map(({ book, estimate }) =>
+          <BookLink key={book.id} bookId={book.id} className="yomi-surface-row">
+            <div className="yomi-row-copy">
+              <span dir="auto" className="yomi-row-title">{book.title}</span>
+              <p>{message("date", { date: dates.short.format(estimate!.date) })} · {message("interval", { days: dates.interval.format(estimate!.interval) })}</p>
+              <small>{message("sample", { count: estimate!.samples })}</small>
+            </div>
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          </BookLink>)}</div>
+          : !failures && <p className="py-6 text-sm text-slate-400">{selected !== null ? copy.noDay : week ? copy.noWeek : copy.noMonth}</p>}
+        {considered.length < candidates.length && <button className="yomi-button yomi-button-secondary mt-4" onClick={() => setLimit(value => value + 24)}>{copy.checkMore}</button>}
+      </div>}
     </section>
     </div>
   </>;

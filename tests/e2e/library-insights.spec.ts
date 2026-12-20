@@ -1,16 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
+import { desktopPreview } from "./fixtures/desktopPreview";
+import { translations } from "../../src/locales/translations";
 import AxeBuilder from "@axe-core/playwright";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 import { chooseOption } from "./fixtures/themedSelect";
 test.use({ serviceWorkers: "block" });
 const server = "http://127.0.0.1:45677";
-async function fixture(page: Page, options: { incomplete?: boolean; rejectOrder?: boolean; light?: boolean } = {}) {
+async function fixture(page: Page, options: { incomplete?: boolean; rejectOrder?: boolean; light?: boolean; language?: string } = {}) {
   await page.clock.setFixedTime(new Date("2026-10-10T12:00:00Z"));
   const categories = [{ id: 1, name: "Reading", order: 1 }, { id: 2, name: "Favorites", order: 2 }];
   const book = { id: 10001, title: "Weekly Lantern", thumbnailUrl: "/demo/paper-garden.webp", status: "ONGOING", genre: ["Fantasy"], unreadCount: 40, downloadCount: 3, lastReadChapter: { id: 20001 }, chapters: { totalCount: 100 }, trackRecords: { totalCount: 1 }, categories: { nodes: [{ id: 1, name: "Reading" }] } };
   const books = [book, { ...book, id: 10002, title: "Finished Garden", status: "COMPLETED", chapters: { totalCount: 20 }, unreadCount: 0, downloadCount: 0, trackRecords: { totalCount: 0 }, categories: { nodes: [{ id: 2, name: "Favorites" }] } }];
   const samples: number[] = [], moves: unknown[] = [];
-  await page.addInitScript(({ server, light }) => { localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: server, mockMode: false, connectionStatus: "connected", themeMode: light ? "light" : "dark", colorPalette: light ? "moonstone" : "ember", profiles: [{ id: "one", name: "Reading library", url: server }], activeProfileId: "one" } })); }, { server, light: options.light });
+  await page.addInitScript(({ server, light, language }) => { localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { language, serverBaseUrl: server, mockMode: false, connectionStatus: "connected", themeMode: light ? "light" : "dark", colorPalette: light ? "moonstone" : "ember", profiles: [{ id: "one", name: "Reading library", url: server }], activeProfileId: "one" } })); }, { server, light: options.light, language: options.language ?? "en" });
   await page.route("**/api/graphql", async (route) => {
     const { operationName, query, variables = {} } = route.request().postDataJSON(), name = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1]; let data: unknown;
     if (name === "GetLibraryInsights" || name === "GetLibrary") data = { mangas: { nodes: options.incomplete ? [book] : books, totalCount: 2, pageInfo: { hasNextPage: !!options.incomplete, endCursor: options.incomplete ? "repeated" : null } } };
@@ -34,7 +36,7 @@ test("statistics use the entire library and keep server and device counts separa
 });
 test("calendar estimates are selectable, filterable and exclude completed publications", async ({ page }) => {
   await page.setViewportSize({width:1440,height:900});
-  const data = await fixture(page); await page.goto("/upcoming"); const day = page.getByRole("button", { name: /Thursday, October 15, 2026, 1 estimated releases/ });
+  const data = await fixture(page); await page.goto("/upcoming"); const day = page.getByRole("button", { name: /Thursday, October 15, 2026, Estimated releases · 1/ });
   await day.click(); await expect(day).toHaveAttribute("aria-pressed", "true"); await expect(page.getByRole("link", { name: /Weekly Lantern Estimated/ })).toBeVisible(); expect(data.samples).toEqual([10001]);
   for(const width of [1440,1024]){
     await page.setViewportSize({width,height:width===1440?900:768});
@@ -46,7 +48,7 @@ test("calendar estimates are selectable, filterable and exclude completed public
     expect(await release.locator(".yomi-row-copy").evaluate(n=>n.clientWidth)).toBeGreaterThan(160);
     expect(await release.locator("p").evaluate(n=>n.scrollWidth-n.clientWidth)).toBeLessThanOrEqual(1);
   }
-  await page.getByText("Filter collections", { exact: true }).click(); await page.getByRole("button", { name: "Reading: any", exact: true }).click(); await page.getByRole("button", { name: "Reading: include", exact: true }).click();
+  await page.getByText("Filter collections", { exact: true }).click(); await page.getByRole("button", { name: "Reading: Any", exact: true }).click(); await page.getByRole("button", { name: "Reading: Include", exact: true }).click();
   await expect(page.getByText(/0 of 0 eligible books checked/)).toBeVisible(); await expect(page.getByRole("link", { name: /Weekly Lantern Estimated/ })).toHaveCount(0);
 });
 test("an incomplete library never becomes a false statistics total", async ({ page }) => {
@@ -141,7 +143,7 @@ test("week navigation, day selection and Today preserve the calendar on Back",as
   const dates=page.getByRole("group",{name:"Calendar dates"});
   await expect(dates.getByRole("button")).toHaveCount(7);
   await page.getByRole("button",{name:"Next week"}).click();
-  await dates.getByRole("button",{name:/Thursday, October 15, 2026, 1 estimated/}).click();
+  await dates.getByRole("button",{name:/Thursday, October 15, 2026, Estimated releases · 1/}).click();
   await page.getByRole("link",{name:/Weekly Lantern Estimated/}).click();
   await page.goBack();
   await expect(dates.getByRole("button")).toHaveCount(7);
@@ -185,3 +187,100 @@ test("an empty library has no invented completion score or genre", async ({ page
   await expect(page.locator(".reading-genres")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Refresh library insights" })).toBeEnabled();
 });
+
+for (const desktop of [false, true]) {
+  test("localized calendar and statistics follow the app language · " + (desktop ? "desktop" : "web"), async ({ page }, info) => {
+    if (desktop) await desktopPreview(page, 1024, 768, "dark", "de");
+    else await page.setViewportSize({ width: 1280, height: 800 });
+    const data = await fixture(page, { language: "de", light: !desktop });
+    await page.goto("/upcoming");
+    const calendar = page.getByRole("group", { name: "Kalendertage" });
+    const day = calendar.getByRole("button", { name: /Donnerstag, 15. Oktober 2026, Erwartete Veröffentlichungen · 1/ });
+    await expect(day).toBeVisible();
+    await day.press("Enter");
+    await expect(page.getByRole("link", { name: /Weekly Lantern Voraussichtlich/ })).toContainText("7 Tage");
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: info.outputPath("calendar.png") });
+    await day.press("PageDown");
+    await expect(calendar.getByRole("button", { name: /15. November/ })).toBeFocused();
+    await page.keyboard.press("PageUp");
+    await expect(day).toBeFocused();
+    await page.locator(".room-calendar").evaluate(node => node.dir = "rtl");
+    await day.press("ArrowLeft");
+    await expect(calendar.getByRole("button", { name: /16. Oktober/ })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(day).toBeFocused();
+    expect(data.samples).toEqual([10001]);
+    await page.locator('a[href="/statistics"]').last().click();
+    await expect(page.getByRole("heading", { name: "Lesefortschritt", exact: true })).toBeVisible();
+    await expect(page.locator(".reading-ring")).toHaveAccessibleName(/67\s*% der Kapitel gelesen/);
+    await expect(page.locator(".reading-counts")).toHaveCount(2);
+    await page.screenshot({ path: info.outputPath("stats.png") });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const moveFocus of [false, true]) {
+  test("a failed calendar sample is not counted and Retry respects focus · move " + moveFocus, async ({ page }) => {
+    const data = await fixture(page);
+    let requests = 0;
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/graphql", async route => {
+      if (route.request().postDataJSON().operationName !== "GetReleaseSample") return route.fallback();
+      if (++requests === 1) return route.fulfill({ json: { errors: [{ message: "Temporary failure" }] } });
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/upcoming");
+    const status = page.locator('.release-list [role="status"]');
+    await expect(status).toContainText("0 of 1 eligible books checked");
+    await expect(status).toContainText("Couldn’t check · 1");
+    const day = page.getByRole("button", { name: /Thursday, October 15/ });
+    await day.press("Enter");
+    const retry = page.locator(".release-list").getByRole("button", { name: "Retry" });
+    await retry.press("Enter");
+    await expect(retry).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Enter");
+    if (moveFocus) await day.focus();
+    release();
+    await expect(status).toContainText("1 of 1 eligible books checked");
+    await expect(moveFocus ? day : status).toBeFocused();
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: /Weekly Lantern Estimated/ })).toBeVisible();
+    expect(requests).toBe(2);
+    expect(data.samples).toEqual([10001]);
+  });
+}
+
+for (const language of Object.keys(translations)) {
+  test("tablet calendar and statistics fit in " + language, async ({ page }, info) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const copy = (await import("../../src/locales/insights/insights-" + language)).default;
+    await fixture(page, { language, light: true });
+    await page.goto("/upcoming");
+    const days = page.getByRole("group", { name: copy.dates });
+    const date = new Intl.DateTimeFormat(language, { dateStyle: "full", timeZone: "UTC" }).format(Date.UTC(2026, 9, 15));
+    const daily = days.getByRole("button", { name: date + ", " + copy.day.replace("{count}", "1"), exact: true });
+    await daily.press("Enter");
+    await expect(page.locator(".release-list [role=status]")).toHaveText(copy.checked.replace("{count}", "1").replace("{total}", "1"));
+    await expect(page.locator(".release-list strong")).toHaveText(date);
+    const assertFit = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      expect(await page.locator(".yomi-calendar-weekday, .reading-stats h2, .reading-balance dt, .reading-columns dt, .release-list p").evaluateAll(
+        nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent)
+      )).toEqual([]);
+    };
+    await assertFit();
+    await page.getByRole("button", { name: copy.week, exact: true }).click();
+    await expect(days.getByRole("button")).toHaveCount(7);
+    await expect(page.getByRole("button", { name: copy.month, exact: true })).toBeVisible();
+    await assertFit();
+    await page.locator('.room-insights a[href="/statistics"]').click();
+    await expect(page.getByRole("heading", { name: copy.progress, exact: true })).toBeVisible();
+    await page.getByText(copy.how, { exact: true }).press("Enter");
+    await expect(page.getByText(copy.explain, { exact: true })).toBeVisible();
+    await assertFit();
+    if (["ru", "ja"].includes(language)) await page.screenshot({ path: info.outputPath("counts-" + language + ".png") });
+  });
+}

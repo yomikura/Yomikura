@@ -104,7 +104,8 @@ const limits = {
   updatesRouteBytes: 36 * 1024,
   // Statistics charts use the existing library response and artwork. Keep the
   // lazy stylesheet bounded separately from route JS and the startup shell.
-  insightsPageBytes: 21 * 1024,
+  // Includes the English fallback and keyboard handling for localized dates.
+  insightsPageBytes: 23 * 1024,
   insightsCssBytes: 6 * 1024,
   localImportBytes: 14 * 1024,
   chapterNoticeBytes: 10 * 1024,
@@ -183,7 +184,12 @@ try {
   const readingTranslations = javascript.filter(({ file }) => /^reading-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const trackerLoginBytes = javascript.filter(({ file }) => /^(TrackerAccountSignIn-[\w-]+|tracker-return)\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readingTranslationsBytes = readingTranslations.reduce((sum, item) => sum + item.bytes, 0);
-  // Additional settings dictionaries load only for the selected non-English locale.
+  // Additional dictionaries load only for the selected non-English locale.
+  const failures = [];
+  const insights = javascript.filter(({ file }) => /^insights-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestInsights = Math.max(...insights.map(item => item.bytes));
+  if (insights.length !== 9 || largestInsights > 6 * 1024) failures.push("Expected nine lazy Insights translations within 6 KiB each.");
+  console.log('Largest Insights translation:', largestInsights, 'bytes');
   const preferences = javascript.filter(({file})=>/^preferences-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestPreference = Math.max(...preferences.map(item=>item.bytes));
   if(preferences.length!==9 || largestPreference>16*1024) failures.push("Expected nine lazy settings translations within 16 KiB each.");
@@ -201,12 +207,11 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = preferences.reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...preferences, ...insights].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];
 
-  const failures = [];
   if (chapterTools.length !== 4 || chapterBytes > 15 * 1024) failures.push("Book and download tools must be separate and stay under 15 KiB");
   console.log("Book and download tools: " + chapterBytes + " bytes");
   if (searchRoutes.length !== 5 || searchBytes > 65 * 1024) failures.push("Discover search routes must be separate and stay under 65 KiB");

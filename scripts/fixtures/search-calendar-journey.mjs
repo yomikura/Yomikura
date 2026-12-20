@@ -128,7 +128,7 @@ export async function verifyUpcomingCalendar(fixture) {
       const wednesday = date('Wednesday, April 1, 2026');
       const filter = page.getByText('Filter collections', { exact: true });
       await filter.click();
-      await page.getByRole('button', { name: 'Weekly releases: any', exact: true }).click();
+      await page.getByRole('button', { name: 'Weekly releases: Any', exact: true }).click();
       await filter.click();
       await expect(page.getByRole('list', { name: 'Active collection filters' })).toContainText('Include Weekly releases');
       await expect(tuesday).toHaveAttribute('aria-current', 'date');
@@ -145,14 +145,14 @@ export async function verifyUpcomingCalendar(fixture) {
       if (expected === 'March 31') {
         await page.keyboard.press('ArrowLeft');
         await expect(tuesday).toBeFocused();
-        await expect(tuesday).toHaveAccessibleName(/1 estimated releases/);
+        await expect(tuesday).toHaveAccessibleName(/Estimated releases · 1\b/);
       } else {
-        await expect(wednesday).toHaveAccessibleName(/1 estimated releases/);
+        await expect(wednesday).toHaveAccessibleName(/Estimated releases · 1\b/);
       }
       await page.keyboard.press('Enter');
       await expect(opened()).toBeVisible();
       await filter.click();
-      await page.getByRole('button', { name: 'Weekly releases: include', exact: true }).click();
+      await page.getByRole('button', { name: 'Weekly releases: Include', exact: true }).click();
       await filter.click();
       await expect(page.getByRole('list', { name: 'Active collection filters' })).toContainText('Exclude Weekly releases');
       await expect(opened()).toHaveCount(0);

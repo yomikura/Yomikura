@@ -19,7 +19,8 @@
 .web-room .yomi-settings-insights:has(.reading-balance:first-child) > header {
   position:absolute;
   z-index:1;
-  inset:12px 12px auto auto;
+  inset-block-start:12px;
+  inset-inline-end:12px;
 }
 .web-room .yomi-settings-insights:has(.reading-stats) > header button { background:var(--ink-950); color:var(--text-strong); }
 .web-room .yomi-settings-insights:has(.reading-stats) > header button:hover { background:var(--ink-850); }
@@ -29,7 +30,8 @@
   gap:clamp(16px,4cqi,36px);
   position:relative;
   isolation:isolate;
-  padding:26px 50px 26px 26px;
+  padding:26px;
+  padding-inline-end:50px;
   border:1px solid var(--line);
   border-radius:18px;
   background:var(--ink-900);
@@ -110,7 +112,7 @@
 .reading-stats summary { width:fit-content; cursor:pointer; color:var(--room-accent); padding:6px 0; }
 .reading-stats summary:focus-visible { outline-offset:4px; }
 @container stats (max-width:650px) {
-  .reading-balance { padding:18px 46px 18px 16px; }
+  .reading-balance { padding:18px 16px; padding-inline-end:46px; }
   .reading-balance::before { display:none; }
   .reading-balance dl { max-width:none; gap:14px; }
   .reading-charts { grid-template-columns:minmax(0,1fr); }
@@ -134,3 +136,6 @@
   .reading-bar { forced-color-adjust:none; background:GrayText; }
   .reading-columns i,.reading-bar i { forced-color-adjust:none; background:Highlight!important; }
 }
+
+.room-insights:dir(rtl) :is(.room-calendar button, .release-list a) > svg { transform:scaleX(-1); }
+.reading-stats :is(h2, dt), .room-insights .release-list { overflow-wrap:anywhere; }
