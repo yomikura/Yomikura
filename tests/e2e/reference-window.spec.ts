@@ -391,7 +391,25 @@ test("moving the chapter saves only displayed pages and preserves a return to pa
 });
 test("a moved window yields before the main reader resumes the same chapter",async({page})=>{
   await setup(page,true);
+  // Deliver a real query invalidation between the history replacement
+  // and the outgoing reader's unmount. It must not take the chapter back.
+  await page.evaluate(()=>{
+    const replace=history.replaceState.bind(history);
+    history.replaceState=(...args)=>{
+      replace(...args);
+      if(location.pathname==="/manga/10001"){
+        history.replaceState=replace;
+        queueMicrotask(()=>{
+          document.body.dataset.invalidated=String(!!document.querySelector("[data-reader-session]"));
+          dispatchEvent(new CustomEvent("yomikura-progress-changed",{detail:{
+            backendKey:JSON.stringify(["demo","http://127.0.0.1:4567"]),kind:"changed",
+          }}));
+        });
+      }
+    };
+  });
   const child=await launch(page,moveName);
+  await expect(page.locator("body")).toHaveAttribute("data-invalidated","true");
   await child.keyboard.press("ArrowLeft");
   await expect(child.locator("#hint")).toHaveText("Position saved on this device");
   await page.bringToFront();

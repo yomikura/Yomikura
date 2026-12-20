@@ -118,3 +118,44 @@ test("keyboard help also opens from Library at zoomed width and respects forced 
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/library$/);
 });
+
+for(const desktop of [false,true])test("automatic hiding follows reading input and protects focused controls · Desktop "+desktop,async({page})=>{
+  if(desktop)await desktopPreview(page,1024,768,"dark");
+  else await page.setViewportSize({width:1280,height:800});
+  await page.addInitScript(()=>{
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+      mockMode:true,readerMode:"WEBTOON",reducedMotion:true,
+      experience:{reader:{hideControlsOnScroll:"high"}},
+    }}));
+  });
+  await page.goto("/reader/20001");
+  await expect(page.locator('[id^="reader-page-"] img').first()).toBeVisible();
+  const chrome=page.locator(".yomi-reader-chrome");
+  const surface=page.getByRole("region",{name:"Reading surface",exact:true});
+  const tools=page.getByRole("button",{name:"Page actions",exact:true});
+  const scroll=async()=>{
+    const y=await page.evaluate(()=>window.scrollY);
+    await page.mouse.move(480,340);
+    await page.mouse.wheel(0,180);
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(y+24);
+  };
+  // Layout, resume and keyboard focus shifts must not count as a reader gesture.
+  await page.evaluate(async()=>{
+    window.scrollBy(0,80);
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  });
+  await expect(tools).toBeVisible();
+  await tools.press("Enter");
+  const action=page.getByRole("menuitem").first();
+  await expect(action).toBeFocused();
+  await scroll();
+  await expect(action).toBeFocused();
+  await action.press("Escape");
+  await expect(tools).toBeFocused();
+  await surface.focus();
+  await scroll();
+  await expect(chrome).toHaveAttribute("aria-hidden","true");
+  await surface.press("Escape");
+  await expect(tools).toBeVisible();
+  await expect(page).toHaveURL(/reader\/20001$/);
+});

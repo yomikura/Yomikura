@@ -254,7 +254,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const { data: chapterData, isLoading: chapterLoading, isError: chapterError, error: chapterErrorObject } = useQuery({
     queryKey: ["chapter", chapterId, progressTarget.key, sessionToken],
     queryFn: async ({ signal }) => {
-      await movedChapters.get(Number(chapterId))?.();
+      // Sync can invalidate this query while Book Details is mounting.
+      // Only an entering reader may reclaim a transferred chapter.
+      if (!streamRef.current.length && ownsEntry()) await movedChapters.get(Number(chapterId))?.();
       signal.throwIfAborted();
       return { chapter: await loadReaderChapterDetails(progressTarget, Number(chapterId), signal, checkEntry) };
     },

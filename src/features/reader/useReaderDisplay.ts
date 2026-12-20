@@ -42,10 +42,29 @@ export function useReaderDisplay(preferences: ReaderExperience, setControlsVisib
   }, [preferences.keepAwake]);
   useEffect(() => {
     if (preferences.hideControlsOnScroll === "off") return;
-    let previous = window.scrollY, travelled = 0;
+    let start: number | undefined;
     const threshold = preferences.hideControlsOnScroll === "high" ? 24 : preferences.hideControlsOnScroll === "medium" ? 70 : 150;
-    const scroll = () => { const current = window.scrollY; travelled += Math.abs(current - previous); previous = current; if (travelled >= threshold) { setControlsVisible(false); travelled = 0; } };
-    window.addEventListener("scroll", scroll, { passive: true }); return () => window.removeEventListener("scroll", scroll);
+    // Restoring a position, decoding a tall page and moving keyboard focus
+    // can all scroll the document without a reading gesture.
+    const controller = new AbortController();
+    const options = { signal:controller.signal, passive:true, capture:true };
+    const stop = () => { start = undefined; };
+    const controls = ".yomi-reader-chrome,[role=dialog],button,input";
+    const arm = (event: WheelEvent | TouchEvent) => {
+      if (event.ctrlKey || ("touches" in event && event.touches.length !== 1) ||
+          !(event.target instanceof Element) || event.target.closest(controls) ||
+          document.activeElement?.closest(controls)) return stop();
+      start ??= window.scrollY;
+    };
+    for (const event of ["wheel","touchmove"] as const) window.addEventListener(event,arm,options);
+    for (const event of ["scrollend","focusin","pointerdown","keydown","blur"]) window.addEventListener(event,stop,options);
+    window.addEventListener("scroll", () => {
+      if (start !== undefined && Math.abs(window.scrollY-start) >= threshold) {
+        stop();
+        setControlsVisible(false);
+      }
+    }, options);
+    return () => controller.abort();
   }, [preferences.hideControlsOnScroll, setControlsVisible]);
   return { fullscreen, fullscreenFailed, toggleFullscreen, wakeState };
 }
