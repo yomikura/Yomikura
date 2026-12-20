@@ -1053,10 +1053,13 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     const keep = new Set<string>();
     if (prefetchDirectly && activeChapter && serverBaseUrl) {
       const start = (idxB ?? currentPage) + 1;
-      for (let i=start; i<Math.min(pages.length, start+preloadCount); i++) {
+      // Resolving the visible page checks device storage asynchronously.
+      // Keep any warm request for it alive during that lookup. Only start
+      // new speculative requests once the selected artwork is readable.
+      for (let i=idxA; i<Math.min(pages.length, start+preloadCount); i++) {
         const url = pageUrl(activeChapter,i);
         keep.add(url);
-        if (warmPages.current.has(url)) continue;
+        if (i<start || !visiblePageReady || warmPages.current.has(url)) continue;
         const image = new Image();
         image.fetchPriority = "low";
         image.decoding = "async";
@@ -1067,7 +1070,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     for (const [url,image] of warmPages.current) {
       if (!keep.has(url)) { image.removeAttribute("src"); warmPages.current.delete(url); }
     }
-  }, [idxB,currentPage,pages.length,activeChapter,pageUrl,serverBaseUrl,preloadCount,prefetchDirectly,authRevision,progressTarget]);
+  }, [visiblePageReady,idxA,idxB,currentPage,pages.length,activeChapter,pageUrl,serverBaseUrl,preloadCount,prefetchDirectly,authRevision,progressTarget]);
 
   // Webtoon infinite-scroll binge (append chapters or navigate)
   const cancelBoundary = useRef<() => void>();

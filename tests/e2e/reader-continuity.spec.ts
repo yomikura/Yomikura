@@ -18,7 +18,7 @@ async function chooseMode(page: Page, mode: string) {
 }
 const picture = (chapter: number, index: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${height}"><rect width="600" height="${height}" fill="${chapter === 12 ? "#264653" : "#563d55"}"/><text x="35" y="100" font-size="30" fill="white">Chapter ${chapter} / Page ${index + 1}</text></svg>`;
 
-async function fixture(page: Page, options: { vertical?: boolean; flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; infinite?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
+async function fixture(page: Page, options: { resumeGate?:Promise<void>; vertical?: boolean; flow?: "LTR" | "RTL"; pause?: boolean; saved?: number; single?: boolean; infinite?: boolean; failNext?: boolean; nextGate?: Promise<void>; offline?: boolean; delayed?: boolean; cachedCount?: number; paged?: boolean; fitWidth?: boolean; chapterSource?: boolean; chapterCount?: number; tallPages?: boolean } = {}) {
   const records = new Map([
     [12, { name: "First chapter", number: 1, heights: options.single ? [options.tallPages?3200:400] : options.tallPages ? [400, 3200, 2400, 3000] : [400, 900, 700, 500], page: options.saved ?? 0, read: false, bookmarked: false }],
     [13, { name: "Second chapter", number: 2, heights: [500, 1000], page: 0, read: false, bookmarked: false }],
@@ -85,6 +85,7 @@ async function fixture(page: Page, options: { vertical?: boolean; flow?: "LTR" |
     const match = /chapter\/(\d+)\/page\/(\d+)/.exec(route.request().url())!;
     const record = [...records].find(([, value]) => value.number === Number(match[1]))!;
     const index = Number(match[2]);
+    if(options.resumeGate && record[0]===12 && index===options.saved)await options.resumeGate;
     if (options.delayed && record[0] === 12 && index === 1) await new Promise((resolve) => setTimeout(resolve, 850));
     await route.fulfill({ contentType: "image/svg+xml", body: picture(record[0], index, record[1].heights[index]) });
   });
@@ -1442,4 +1443,25 @@ test("a chapter list taken before acknowledgement cannot undo a bookmark",async(
     await expect(page.getByRole("button",{name:/Add label.*First chapter/})).toBeVisible();
     await expect(mark).toHaveAttribute("aria-pressed","true");
   }finally{releaseWrite();releaseRead()}
+});
+
+test("a paged resume requests the saved image before speculative pages", async ({page})=>{
+  const requests:number[]=[];
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  // The fixture routes page bytes. Observe and hold just the saved page
+  // before the reader loads, independently of the network response order.
+  page.on("request",request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.includes("/chapter/1/page/"))requests.push(Number(path.split("/").pop()));
+  });
+  const reader=await fixture(page,{paged:true,saved:2,resumeGate:gate});
+  try{
+    await expect.poll(()=>requests.includes(2)).toBe(true);
+    expect(requests).toEqual([2]);
+    expect(reader.writes).toHaveLength(0);
+  }finally{release()}
+  await expect(pagedImage(page,3)).toHaveCSS("opacity","1");
+  await expect.poll(()=>requests.includes(3)).toBe(true);
+  expect(reader.records.get(12)).toMatchObject({page:2,read:false});
 });
