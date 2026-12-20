@@ -123,7 +123,7 @@ export default function ExtensionsPage() {
         title: "Catalog refreshed",
         detail: syncedCount
           ? `${syncedCount.toLocaleString()} extensions were synced from Suwayomi.`
-          : "No extensions are available from your configured stores yet.",
+          : undefined,
       });
       invalidateExtensionData();
     },
@@ -300,7 +300,7 @@ export default function ExtensionsPage() {
                   onClick={() => updateAllExtensions(outdatedExtensions)}
                   disabled={updatingAll || activeExtensionPkgs.size > 0 || refreshingCatalog || !canCheck}
                   className="yomi-button yomi-button-secondary disabled:cursor-not-allowed disabled:opacity-60"
-                  aria-label={`Update all (${outdatedExtensions.length})`} data-tooltip={updatingAll?undefined:"Update all outdated extensions without losing library data"}
+                  aria-label={`Update all (${outdatedExtensions.length})`}
                 >
                   <RefreshCw aria-hidden="true" className="h-4 w-4" />
                   <span className="hidden sm:inline">
@@ -410,7 +410,7 @@ export default function ExtensionsPage() {
           <BatchStatus message="wait_extension_batch" done={checked} total={batch.length}/>
         </div>}
         {!updatingAll && outdatedExtensions.length > 0 && <section aria-label="Updates pending" className="yomi-commandbar mb-5 flex flex-wrap items-center justify-between gap-3 p-4"><div><h2 className="font-semibold text-slate-100">Updates pending</h2><p className="mt-1 text-sm text-slate-400">{outdatedExtensions.length} installed source {outdatedExtensions.length === 1 ? "has an update" : "extensions have updates"}. You choose when to install them.</p></div><p className="text-xs text-slate-400">Checks run automatically while Yomikura is open.</p></section>}
-        {data?.refreshError && !statusMessage && <p role="status" className="yomi-alert mb-4 text-sm text-slate-300">The latest source updates couldn’t be checked. Your existing extension list is still available. Use Refresh catalog to try again.</p>}
+        {canCheck && extensions.length>0 && data?.refreshError && !statusMessage && <p role="status" className="yomi-alert mb-4 text-sm text-slate-300">{t("ext_check_failed")}</p>}
         {statusMessage && (
           <div
             role={statusMessage.kind === "error" ? "alert" : "status"}
@@ -437,7 +437,9 @@ export default function ExtensionsPage() {
           </div>
         )}
 
-        {isLoading ? (
+        {!canCheck && !data ? (
+          <p role="status" className="yomi-route-empty">{t("library_check_connection")}</p>
+        ) : isLoading ? (
           <Waiting message="wait_extensions" shape="rows"/>
         ) : isError ? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center text-slate-400">
@@ -447,16 +449,15 @@ export default function ExtensionsPage() {
         ) : extensions.length === 0 ? (
           <div className="flex min-h-[40vh] flex-col items-center justify-center text-center text-slate-400 space-y-4">
             <Box className="h-12 w-12 opacity-50" />
-            <div>
-              <p className="text-lg text-slate-300">No extensions found</p>
-              <p className="text-sm mt-1">You need to add an extension repository first.</p>
-            </div>
-            <Link 
-              to="/extensions/repos"
-              className="rounded-lg bg-yomi-jade px-6 py-2 font-semibold text-ink-950 hover:bg-yomi-jade/90"
-            >
-              Add Repository
-            </Link>
+            {data?.refreshError || !canCheck ? (
+              !statusMessage && <p role="status">{t(canCheck?"ext_check_failed":"library_check_connection")}</p>
+            ) : <>
+              <p className="text-lg text-slate-300">{t("ext_empty")}</p>
+              {data?.hasStore===false && <>
+                <p>{t("ext_no_store")}</p>
+                <Link to="/extensions/repos" className="yomi-button yomi-button-secondary">{t("extension_stores")}</Link>
+              </>}
+            </>}
           </div>
         ) : view==="updates" && !outdatedExtensions.length && statusMessage?.kind!=="error" &&
             !!data?.checkedAt && !data.refreshError && !refreshingCatalog && !isFetching && !updatingAll &&

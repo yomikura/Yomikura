@@ -195,19 +195,21 @@ html.high-contrast .border-white\/10 {
   border-color: rgba(255, 255, 255, 0.35) !important;
 }
 
+/* A nonzero duration creates transitions even on otherwise static nodes.
+   A reused loading shell must not carry its padding into the first frame. */
 html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not(.reduce-motion) * {
+  html:not(.reduce-motion) *, html:not(.reduce-motion) *::before, html:not(.reduce-motion) *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 }
 

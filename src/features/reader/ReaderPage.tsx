@@ -1387,7 +1387,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
           problem={pageProblem}
           sourceId={chapter?.manga.sourceId}
           title={(language === "en" && pageProblem?.title) || t(pageProblem?.kind === "app-network" ? "library_unreachable" : "reader_load_failed")}
-          detail={(language === "en" && pageProblem?.detail) || t(pageProblem?.kind === "app-network" ? "library_check_connection" : "chapter_metadata_unavailable")}
+          detail={pageProblem ? undefined : t("chapter_metadata_unavailable")}
           searchedTitle={chapter?.manga?.title}
           onRetry={retryReaderLoad}
           retryLabel={t("reader_retry")}

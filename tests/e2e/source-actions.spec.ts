@@ -44,7 +44,7 @@ test("book refresh confirms new metadata and never resets read state or bookmark
   await expect(page.getByLabel("Bookmarked", { exact: true })).toHaveCount(1);
   source.failConfirmation();
   await refresh.click();
-  await expect(page.getByText("The source couldn’t refresh this book. Your saved progress is kept.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Couldn’t confirm the update. Check this book again later.", { exact: true })).toBeVisible();
 });
 
 test("the source website control opens a separate browser tab with its safe original link", async ({ page, context }) => {

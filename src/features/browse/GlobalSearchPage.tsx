@@ -86,7 +86,7 @@ async function searchSourcesWithLimit({
         if (!signal.aborted) onResult({ source, mangas: result.fetchSourceManga?.mangas ?? [] });
       } catch (error) {
         if (!signal.aborted) onResult({
-          source, mangas: [], error: timeout.aborted ? "Source search timed out." : getErrorMessage(error),
+          source, mangas: [], error: timeout.aborted ? "Source search timed out." : classifySourceProblem(error).title,
         });
       }
     }
@@ -297,7 +297,7 @@ export default function GlobalSearchPage() {
   const resultOutcomes = processedOutcomes.filter((outcome) => outcome.mangas.length > 0);
   const failedOutcomes = processedOutcomes.filter((outcome) => outcome.error);
   const emptyOutcomes = processedOutcomes.filter((outcome) => !outcome.error && outcome.mangas.length === 0);
-  const failedReasons = failedOutcomes.slice(0, 5).map((outcome) => `${outcome.source.name}: ${classifySourceProblem(outcome.error).title}`);
+  const failedReasons = failedOutcomes.slice(0, 5).map((outcome) => `${outcome.source.name}: ${outcome.error}`);
   const reportSearch = Boolean(activeQuery && canSearch && scopedSources.length > 0);
   const searchStatus = !reportSearch ? "" : searchingSources
     ? t("search_progress", { count: outcomes.length, total: scopedSources.length })
@@ -534,9 +534,9 @@ export default function GlobalSearchPage() {
         {activeQuery && canSearch && sources?.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-slate-500 text-center">
             <Globe className="h-12 w-12 text-slate-600 mb-4 opacity-50" />
-            <p className="font-semibold">{sourceList.data?.sources.nodes.length ? "No visible sources" : "No Sources Installed"}</p>
+            <p className="font-semibold">{t("no_sources")}</p>
             <p className="text-sm text-slate-600 mt-1 max-w-xs">
-              {sourceList.data?.sources.nodes.length ? <Link to="/browse/sources" className="yomi-text-link">Review visibility in Discover</Link> : <Link to="/extensions" className="yomi-text-link">Open Extensions to install sources</Link>}
+              {sourceList.data?.sources.nodes.length ? <Link to="/browse/sources" className="yomi-text-link">{t("discover")}</Link> : <Link to="/extensions" className="yomi-text-link">{t("open_extensions")}</Link>}
             </p>
           </div>
         )}

@@ -117,7 +117,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
     <header className="yomi-workspace-head"><div><h1>{t("discover")}</h1></div><div className="flex flex-wrap items-center justify-end gap-2">
       {installed.length > 0 && <button className="yomi-button yomi-button-secondary" aria-haspopup="dialog"
         onClick={() => setOrganizing(true)}>Source visibility{visibility.length ? " · " + sources.length + "/" + installed.length : ""}</button>}
-      <Link to="/browse/extensions" className="yomi-button yomi-button-secondary"><Puzzle aria-hidden="true" />{t("shelf_sources")}</Link>
+      {!!installed.length && <Link to="/browse/extensions" className="yomi-button yomi-button-secondary"><Puzzle aria-hidden="true" />{t("shelf_sources")}</Link>}
       <Link to="/browse/extension-repos" className="yomi-icon-button" aria-label={t("manage_stores")}><RadioTower aria-hidden="true" /></Link>
       <SettingsLink to="/settings/browse" className="yomi-icon-button" aria-label={t("browsing_preferences")}><Settings aria-hidden="true" /></SettingsLink>
     </div></header>
@@ -166,7 +166,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
     {!sources.length && installed.length > 0 && <div className="yomi-route-empty">
       <h2>All sources are hidden</h2><button className="yomi-button yomi-button-secondary" onClick={() => setOrganizing(true)}>Review visibility</button>
     </div>}
-    {installed.length === 0 && <div className="yomi-route-empty"><Compass aria-hidden="true" /><h2>{t("no_sources")}</h2><p>{t(experience.applyContentFilterToInstalled ? "discover_preferences_hint" : "shelf_extension")}</p><Link className="yomi-button yomi-button-primary" to="/browse/extensions">{t("open_extensions")}</Link></div>}
+    {installed.length === 0 && <div className="yomi-route-empty"><Compass aria-hidden="true" /><h2>{t("no_sources")}</h2><p>{t(experience.applyContentFilterToInstalled ? "discover_preferences_hint" : "shelf_extension")}</p><Link className="yomi-button yomi-button-primary" to="/browse/extensions">{t("shelf_sources")}</Link></div>}
   </div>;
 }
 

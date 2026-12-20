@@ -55,6 +55,11 @@ for(const desktop of [false,true])test("check just this chapter list · "+(deskt
   state.gate=new Promise(resolve=>{release=resolve});
   const position=()=>page.locator(".yomi-chapter-rows").evaluate(node=>node.getBoundingClientRect().top);
   const top=await position();
+  if(desktop){
+    const surface=page.locator(".yomi-manga-detail");
+    await expect(surface).toHaveCSS("transition-duration","0s");
+    expect(await surface.evaluate(node=>getComputedStyle(node).paddingTop)).toBe("0px");
+  }
   await check(page).press("Enter");
   await expect(page.getByRole("status").filter({hasText:"Checking chapters…"})).toBeVisible();
   await expect(full(page)).toBeDisabled();
@@ -86,7 +91,7 @@ for(const scenario of ["rejected","stale","replaced","incomplete","wrong book"])
   state.failed=scenario==="rejected";
   if(scenario==="replaced")state.marker="22222222-2222-4222-8222-222222222222";
   await check(page).click();
-  await expect(page.getByText("The source couldn’t refresh this book. Your saved progress is kept.",{exact:true})).toBeVisible();
+  await expect(page.getByText("Couldn’t confirm the update. Check this book again later.",{exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"16 Chapters",exact:true})).toBeVisible();
   await expect(page.getByLabel("Bookmarked",{exact:true})).toHaveCount(1);
   expect(state.checks).toHaveLength(scenario==="replaced"?0:1);
@@ -171,4 +176,24 @@ test("a late automatic read cannot replace the verified list or its offline snap
   await expect(page.locator("body")).toHaveAttribute("data-cancelled","true");
   await expect(page.getByRole("heading",{name:"17 Chapters",exact:true})).toBeVisible();
   await expectSnapshot(page,17);
+});
+
+test("app reduced motion never interpolates loading padding into Book Details",async({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await openBook(page);
+  const detail=page.locator(".yomi-manga-detail");
+  const result=await detail.evaluate(node=>{
+    // Reproduce a reused route container without relying on browser scheduling.
+    const root=document.documentElement;
+    root.classList.add("reduce-motion");
+    const shell=document.createElement("div");
+    root.append(shell);
+    try{
+      shell.className="yomi-workspace";
+      const from=getComputedStyle(shell).paddingTop;
+      shell.className=node.className;
+      return [from,getComputedStyle(shell).paddingTop,shell.getAnimations().length];
+    }finally{shell.remove();root.classList.remove("reduce-motion")}
+  });
+  expect(result).toEqual(["36px","0px",0]);
 });

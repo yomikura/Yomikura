@@ -27,6 +27,7 @@ import { isTauri, useSettingsStore, managedProfileId } from "../stores/useSettin
 import { createGraphqlClient } from "../api/graphql/client";
 import { matchesProfile, profileAddress, profileList, importProfiles } from "../components/settings/serverProfiles";
 import { validateServerBaseUrl } from "../config/server";
+import { showBrowserAddressHint } from "../components/settings/browserAddressHint";
 import { getErrorMessage } from "../api/suwayomi/errors";
 import { useDownloadStore } from "../stores/useDownloadStore";
 import { AboutSettingsPanel } from "../components/settings/AboutSettingsPanel";
@@ -121,7 +122,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
   const [isAddingNew, setIsAddingNew] = useState(false);
 
 
-  const [localUrl, setLocalUrl] = useState(serverBaseUrl);
+
   const activeTab = SETTINGS_TABS.includes(section as SettingsSection) ? section as SettingsSection : "appearance";
   const [backupMessage, setBackupMessage] = useState<BackupMessage | null>(null);
   const [restoreDraft, setRestoreDraft] = useState<RestoreDraft | null>(null);
@@ -177,9 +178,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     void loadCachedChapters();
   }, [loadCachedChapters]);
 
-  const isMixedContent = useMemo(() => {
-    return window.location.protocol === "https:" && localUrl.trim().startsWith("http://");
-  }, [localUrl]);
+
 
   const queryClient = useQueryClient();
 
@@ -195,10 +194,6 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     ? createGraphqlClient(graphqlEndpoint, { libraryId: libraryId ?? null }, mockMode ? "demo" : "live")
     : undefined, [graphqlEndpoint, mockMode, libraryId]);
 
-  // Sync local state if store changes outside
-  useEffect(() => {
-    setLocalUrl(serverBaseUrl);
-  }, [serverBaseUrl]);
 
   const activeProfile = useMemo(() => {
     return profiles.find(p => p.id === activeProfileId) || profiles[0];
@@ -632,7 +627,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                           id="profile-url"
                           type="url"
                           required
-                          placeholder="http://localhost:4567"
+                          placeholder={t("setup_address_placeholder")}
                           value={profileUrlInput}
                           readOnly={!!editingProfileId && editingProfileId === managedLibraryProfileId}
                           onChange={(e) => setProfileUrlInput(e.target.value)}
@@ -712,21 +707,8 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                       }} />Retry a failed connection check once</label>
                   </div>}
 
-                  {isMixedContent && (
-                    <div className="mt-2 flex items-start gap-3 rounded-md border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-amber-400">
-                      <ServerCrash className="mt-0.5 h-4.5 w-4.5 shrink-0 text-amber-400" />
-                      <div>
-                        <p className="font-semibold text-amber-300">Mixed Content Warning</p>
-                        <p className="mt-1 leading-relaxed opacity-90">
-                          You are accessing Yomikura securely via <strong>HTTPS</strong>, but your server URL is configured with <strong>HTTP</strong>. 
-                          Web browsers block insecure API requests from secure pages. To resolve this:
-                        </p>
-                        <ul className="list-disc pl-5 mt-2 space-y-1 opacity-90">
-                          <li>Configure HTTPS on your Suwayomi server and enter a secure <code>https://</code> URL.</li>
-                          <li>Or access Yomikura via an insecure local <code>http://</code> address (e.g. <code>http://localhost:5173</code>).</li>
-                        </ul>
-                      </div>
-                    </div>
+                  {connectionStatus === "error" && !mockMode && !isTauri() && showBrowserAddressHint(window.location.protocol,serverBaseUrl) && (
+                    <p role="status" className="mt-2 text-sm text-slate-300">{t("connection_https_hint")}</p>
                   )}
 
                   {connectionStatus === "error" && errorMessage && (

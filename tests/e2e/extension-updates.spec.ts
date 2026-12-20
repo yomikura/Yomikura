@@ -149,3 +149,24 @@ for (const width of [1024,1440]) test("extension details and commands stay separ
   await expect(page.getByRole("button",{name:"Update "+long,exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath("extensions-"+width+".png")});
 });
+
+for(const mode of ["no store","empty catalog","failed check"]){
+  test("extension guidance requires evidence · "+mode,async({page},info)=>{
+    const state=await extensionFixture(page);
+    state.extensions.length=0;
+    if(mode==="no store")await page.route("**/api/graphql",route=>
+      route.request().postDataJSON().operationName==="GetExtensionStores"
+        ?route.fulfill({json:{data:{extensionStores:{nodes:[],totalCount:0}}}}):route.fallback());
+    state.failCheck=mode==="failed check";
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto("/extensions");
+    if(mode==="failed check")await expect(page.getByRole("status").filter({hasText:"Couldn’t check the catalog"})).toBeVisible();
+    await expect(page.getByText("No extensions to show",{exact:true})).toHaveCount(mode==="failed check"?0:1);
+    await expect(page.getByText(/add a store you trust/i)).toHaveCount(mode==="no store"?1:0);
+    await expect(page.getByText(/Couldn’t check the catalog/)).toHaveCount(mode==="failed check"?1:0);
+    await expect(page.getByText(/existing extension list is still available|You need to add/)).toHaveCount(0);
+    expect(state.actions).toEqual([]);
+    expect(state.checks).toBe(mode==="no store"?0:1);
+    await page.screenshot({path:info.outputPath("catalog-"+mode.replace(" ","-")+".png")});
+  });
+}

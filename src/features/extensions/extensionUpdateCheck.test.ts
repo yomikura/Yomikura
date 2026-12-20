@@ -23,6 +23,7 @@ describe("automatic extension update discovery", () => {
     expect(sdk.FetchExtensionCatalog).toHaveBeenCalledOnce();
     expect(result.extensions.nodes[0].hasUpdate).toBe(true);
     expect(result.checkedAt).toBe(now);
+    expect(result.hasStore).toBe(true);
     expect(sdk.ToggleExtensionInstall).not.toHaveBeenCalled();
   });
 
@@ -31,6 +32,8 @@ describe("automatic extension update discovery", () => {
     await checkExtensionUpdates(sdk, backend, options);
     await checkExtensionUpdates(sdk, backend, { ...options, now: now + 60_000 });
     expect(sdk.FetchExtensionCatalog).toHaveBeenCalledOnce();
+    const cached=await checkExtensionUpdates(sdk,backend,{...options,now:now+90_000});
+    expect(cached.hasStore).toBeUndefined();
     await checkExtensionUpdates(sdk, backend, { ...options, force: true, now: now + 120_000 });
     expect(sdk.FetchExtensionCatalog).toHaveBeenCalledTimes(2);
   });
@@ -47,6 +50,7 @@ describe("automatic extension update discovery", () => {
     sdk.GetExtensionStores.mockResolvedValue({ extensionStores: { nodes: [] } });
     const result = await checkExtensionUpdates(sdk, backend, options);
     expect(result.extensions.nodes).toHaveLength(1);
+    expect(result.hasStore).toBe(false);
     expect(result.checkedAt).toBe(0);
     expect(sdk.FetchExtensionCatalog).not.toHaveBeenCalled();
   });
@@ -68,6 +72,15 @@ describe("automatic extension update discovery", () => {
     await expect(checkExtensionUpdates(sdk, backend, { ...options, isCurrent: () => selected })).rejects.toThrow("selected library changed");
     expect(sdk.FetchExtensionCatalog).not.toHaveBeenCalled();
     expect(values.size).toBe(0);
+  });
+
+  it("does not infer a missing store from a malformed store response",async()=>{
+    const {sdk,options}=fixture();
+    sdk.GetExtensionStores.mockResolvedValue({});
+    const result=await checkExtensionUpdates(sdk,backend,options);
+    expect(result.hasStore).toBeUndefined();
+    expect(result.refreshError).toBeTruthy();
+    expect(sdk.FetchExtensionCatalog).not.toHaveBeenCalled();
   });
 
   it("does not record a check if reading its resulting catalogue failed", async () => {

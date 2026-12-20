@@ -1,19 +1,19 @@
-import { AlertTriangle, CheckCircle2, Loader2, Puzzle } from "lucide-react";
-import { useSettingsStore } from "../stores/useSettingsStore";
+import { useTranslation } from "../hooks/useTranslation";
+import { AlertTriangle, Loader2, Puzzle } from "lucide-react";
 import { useExtensionUpdates } from "../features/extensions/useExtensionUpdates";
 
 export function ExtensionHealthPanel() {
-  const { connectionStatus } = useSettingsStore();
-  const { data, isLoading, isError } = useExtensionUpdates();
+  const { t } = useTranslation();
+  const { data, isLoading, isError, canCheck } = useExtensionUpdates();
 
   const extensions = data?.extensions?.nodes ?? [];
   const broken = extensions.filter((e) => e?.isInstalled && e?.isObsolete);
   const outdated = extensions.filter((e) => e?.isInstalled && e?.hasUpdate);
-  const healthy = extensions.filter((e) => e?.isInstalled && !e?.isObsolete && !e?.hasUpdate);
+  const unchanged = extensions.filter((e) => e?.isInstalled && !e?.isObsolete && !e?.hasUpdate);
 
-  if (connectionStatus !== "connected") {
+  if (!canCheck) {
     return (
-      <p className="text-xs text-slate-400">Connect to Suwayomi to view extension health.</p>
+      <p className="text-xs text-slate-400">{t("library_check_connection")}</p>
     );
   }
 
@@ -21,21 +21,20 @@ export function ExtensionHealthPanel() {
     return (
       <div className="flex items-center gap-2 text-xs text-slate-400">
         <Loader2 className="h-4 w-4 animate-spin" />
-        Scanning extensions…
+        {t("wait_extensions")}
       </div>
     );
   }
 
-  if (isError) {
-    return <p className="text-xs text-red-400">Failed to load extension status.</p>;
-  }
+  if (isError || !data || data.refreshError) return <p role="status" className="text-xs text-slate-400">{t("ext_check_failed")}</p>;
+  if (!extensions.some(e=>e?.isInstalled)) return <p className="text-xs text-slate-400">{t("ext_none_installed")}</p>;
 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 text-center text-xs">
         <div className="rounded-lg border border-white/5 bg-ink-950/40 p-3">
-          <p className="text-lg font-bold text-yomi-jade">{healthy.length}</p>
-          <p className="text-slate-400">Healthy</p>
+          <p className="text-lg font-bold text-yomi-jade">{unchanged.length}</p>
+          <p className="text-slate-400">{t("ext_no_update")}</p>
         </div>
         <div className="rounded-lg border border-white/5 bg-ink-950/40 p-3">
           <p className="text-lg font-bold text-amber-300">{outdated.length}</p>
@@ -68,12 +67,6 @@ export function ExtensionHealthPanel() {
         </ul>
       )}
 
-      {extensions.length === 0 && (
-        <p className="flex items-center gap-1.5 text-xs text-slate-400">
-          <CheckCircle2 className="h-4 w-4 text-yomi-jade" />
-          No extensions installed yet.
-        </p>
-      )}
     </div>
   );
 }

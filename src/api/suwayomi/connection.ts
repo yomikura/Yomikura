@@ -95,10 +95,10 @@ export async function testServerConnection(baseUrl: string, expectedLibraryId?: 
     if (error.response) throw new SuwayomiConnectionError("The server could not verify this library (HTTP " + error.response.status + "). Check the address and access mode.");
 
     if (message.includes("TimeoutError") || error.name === "TimeoutError") {
-      throw new SuwayomiConnectionError("Connection timed out. Server is unreachable.");
+      throw new SuwayomiConnectionError("The library didn’t respond in time. Try again.");
     }
     if (message.includes("Failed to fetch") || message.includes("NetworkError") || message.includes("ECONNREFUSED")) {
-      throw new SuwayomiConnectionError("Network error or CORS issue. Please check the URL and ensure the server is running.");
+      throw new SuwayomiConnectionError("Couldn’t reach the library. Check its address and your connection, then try again.");
     }
 
 

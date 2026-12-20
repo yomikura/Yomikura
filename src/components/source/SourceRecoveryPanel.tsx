@@ -1,14 +1,14 @@
 import { AlertTriangle, BookOpen, Compass, RotateCcw, Settings } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
-import { getSourceRecoveryHints, SourceProblem } from "../../api/suwayomi/errors";
+import type { SourceProblem } from "../../api/suwayomi/errors";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { TranslationKey } from "../../locales/translations";
 
 const SourceSignIn = lazy(() => import("./SourceSignIn"));
 
 const guidance: Record<SourceProblem["kind"], TranslationKey> = {
-  dns: "recovery_dns", cloudflare: "recovery_protection", "access-denied": "recovery_protection",
+  "library-access": "recovery_library_access", dns: "recovery_dns", cloudflare: "recovery_protection", "access-denied": "recovery_protection",
   "source-down": "recovery_source_down", unknown: "recovery_source_down",
   "source-missing": "recovery_missing", "rate-limit": "recovery_wait", timeout: "recovery_wait",
   "not-found": "recovery_not_found", certificate: "recovery_certificate",
@@ -41,9 +41,7 @@ export function SourceRecoveryPanel({
   const { t, language } = useTranslation();
   const heading = title || (language === "en" && problem?.title) || t(problem?.kind === "app-network" ? "library_unreachable" : "source_recover");
   const body = detail || (language === "en" && problem?.detail) || t(guidance[problem?.kind ?? "unknown"]);
-  const hints = language === "en" ? getSourceRecoveryHints(problem)
-    : problem?.kind === "app-network" ? [t("library_check_connection"), t("read_saved_chapters")]
-    : [detail && problem ? t(guidance[problem.kind]) : t("recovery_other_source"), t("recovery_check_server")];
+  const libraryProblem = problem?.kind === "app-network" || problem?.kind === "library-access";
   const missingSource = problem?.kind === "source-missing";
 
   return (
@@ -66,18 +64,6 @@ export function SourceRecoveryPanel({
         </p>
       )}
 
-      <div className="mt-5 w-full rounded-md border border-white/10 bg-ink-950/60 p-4 text-left">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("source_next")}</p>
-        <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-300">
-          {hints.map((hint) => (
-            <li key={hint} className="flex gap-2">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-yomi-jade" />
-              <span>{hint}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
       {sourceId && problem?.kind === "access-denied" ? (
         <Suspense fallback={null}><SourceSignIn sourceId={sourceId} /></Suspense>
       ) : null}
@@ -93,19 +79,19 @@ export function SourceRecoveryPanel({
           </button>
         )}
         <Link
-          to={problem?.kind === "app-network" ? "/downloads" : "/browse"}
+          to={libraryProblem ? "/downloads" : "/browse"}
           className="yomi-button yomi-button-secondary justify-center"
         >
-          {problem?.kind === "app-network" ? <BookOpen className="h-4 w-4" /> : <Compass className="h-4 w-4" />}
-          {t(problem?.kind === "app-network" ? "read_saved_chapters" : "alternate_sources")}
+          {libraryProblem ? <BookOpen className="h-4 w-4" /> : <Compass className="h-4 w-4" />}
+          {t(libraryProblem ? "read_saved_chapters" : "alternate_sources")}
         </Link>
-        <Link
+        {(missingSource || libraryProblem) && <Link
           to={missingSource ? "/extensions" : "/settings/connection"}
           className="yomi-button yomi-button-secondary justify-center"
         >
           <Settings className="h-4 w-4" />
           {t(missingSource ? "open_extensions" : "connection_settings")}
-        </Link>
+        </Link>}
       </div>
     </section>
   );

@@ -507,6 +507,7 @@ test("phone backup guidance explains the destination before any validation uploa
   await expect(review).toBeInViewport({ratio:1});
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.screenshot({path:info.outputPath("review.png")});
+  await expect(picker.locator("summary")).toHaveText("Mihon and Tachiyomi backups");
   await picker.locator("summary").press("Enter");
   await expect(picker.getByText(/won’t apply phone settings or transfer downloaded pages/)).toBeVisible();
   await expect(picker.getByText(/Some sources may need an extension/)).toBeVisible();

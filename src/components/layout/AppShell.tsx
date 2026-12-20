@@ -936,7 +936,7 @@ export function WelcomeOnboarding({
                 <div className="room-address">
                   <Globe aria-hidden="true" />
                   <input id="welcome-library-address" type="url" required autoComplete="off" spellCheck={false}
-                    placeholder="http://127.0.0.1:4567" aria-invalid={testStatus === "error" || undefined}
+                    placeholder={t("setup_address_placeholder")} aria-invalid={testStatus === "error" || undefined}
                     aria-describedby="welcome-address-status" value={inputUrl} disabled={busy}
                     onChange={(event) => { addressEdited.current = true; setInputUrl(event.target.value); resetConnectionFeedback(); }} />
                   {!detected && <button type="submit" disabled={busy || !inputUrl.trim() || (!!checkedAddress && testStatus !== "error")}>

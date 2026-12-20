@@ -50,7 +50,9 @@ test("calendar estimates are selectable, filterable and exclude completed public
   await expect(page.getByText(/0 of 0 eligible books checked/)).toBeVisible(); await expect(page.getByRole("link", { name: /Weekly Lantern Estimated/ })).toHaveCount(0);
 });
 test("an incomplete library never becomes a false statistics total", async ({ page }) => {
-  await fixture(page, { incomplete: true }); await page.goto("/statistics"); await expect(page.getByRole("alert")).toContainText("complete library couldn’t be loaded"); await expect(page.locator("dl")).toHaveCount(0);
+  await fixture(page, { incomplete: true }); await page.goto("/statistics"); await expect(page.getByRole("alert")).toContainText("complete library couldn’t be loaded");
+  await expect(page.getByRole("alert")).not.toContainText("progress are safe");
+  await expect(page.getByRole("alert").getByRole("button",{name:"Retry"})).toBeVisible(); await expect(page.locator("dl")).toHaveCount(0);
 });
 test("updates show partial progress and truthful server availability", async ({ page }) => {
   await fixture(page); await page.goto("/updates");

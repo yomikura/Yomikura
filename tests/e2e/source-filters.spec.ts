@@ -232,3 +232,33 @@ test("sources with no filters retain normal search and catalog behavior", async 
   await expect(page.getByText("This source has no catalog filters.", { exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: "Result POPULAR all page 1", exact: true })).toBeVisible(); expect(last(state.calls).filters).toBeUndefined();
 });
+
+for (const [scenario,status,message,title] of [
+  ["unresolved host",200,"UnknownHostException: example.invalid","The address couldn’t be found"],
+  ["library access",403,"Forbidden","Library access was denied"],
+  ["unrelated chapter ID",200,"Failure with chapter 1403500","Source request failed"],
+] as const) {
+  test("recovery stays specific to "+scenario,async({page},info)=>{
+    await fixture(page);
+    await page.setViewportSize({width:1024,height:768});
+    let fail=true,authRequests=0;
+    await page.route("**/api/graphql",route=>{
+      const {operationName}=route.request().postDataJSON();
+      if(operationName==="GetSourceSignIn")authRequests++;
+      if(operationName==="FetchSourceManga" && fail)
+        return route.fulfill({status,json:{errors:[{message}]}});
+      return route.fallback();
+    });
+    await page.goto("/browse/100");
+    const panel=page.getByRole("alert").filter({hasText:title});
+    await expect(panel).toBeVisible({timeout:15000});
+    await expect(panel).not.toContainText(/MangaDex|Windows|DNS|FlareSolverr|Byparr|sandbox|example.invalid|1403500/i);
+    await expect(panel.getByRole("link",{name:"Connection settings"})).toHaveCount(status===403?1:0);
+    expect(authRequests).toBe(0);
+    await page.screenshot({path:info.outputPath("recovery-"+status+"-"+scenario.split(" ")[0]+".png")});
+    fail=false;
+    await panel.getByRole("button",{name:"Retry",exact:true}).press("Enter");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("link",{name:/Result .* page 1/}).first()).toBeVisible();
+  });
+}

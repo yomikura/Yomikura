@@ -4,7 +4,7 @@ export type SourceProblem = {
   title: string;
   detail: string;
   owner: "source" | "network" | "server" | "app";
-  kind: "dns" | "cloudflare" | "source-down" | "source-missing" | "access-denied" | "rate-limit" | "not-found" | "certificate" | "timeout" | "browser-runtime" | "app-network" | "unknown";
+  kind: "dns" | "cloudflare" | "source-down" | "source-missing" | "access-denied" | "rate-limit" | "not-found" | "certificate" | "timeout" | "browser-runtime" | "app-network" | "library-access" | "unknown";
 };
 
 function getDiagnosticMessage(error: unknown): string {
@@ -27,6 +27,23 @@ function getDiagnosticMessage(error: unknown): string {
 export function classifySourceProblem(error: unknown): SourceProblem {
   const message = getDiagnosticMessage(error);
   const lower = message.toLowerCase();
+  // A transport rejection comes from the library request. It does not
+  // establish that an individual reading source needs authentication.
+  if (error instanceof GraphqlError && error.response.status >= 400) {
+    if ([401,403].includes(error.response.status)) return {
+      title: "Library access was denied",
+      detail: "Check your sign-in and library permissions in Connection settings.",
+      owner: "server", kind: "library-access",
+    };
+    return {
+      title: "The library request failed",
+      detail: "Check the connection to your library and try again.",
+      owner: "server", kind: "app-network",
+    };
+  }
+  // Source IDs and chapter URLs can contain the same digits as HTTP codes.
+  const status = /(?:\bhttp(?:\/[\d.]+)?(?: error)?|\b(?:status|response)(?: code)?|\bcode)\s*[:=]?\s*(\d{3})\b|^(\d{3})(?:\s|$)/.exec(lower);
+  const code = Number(status?.[1] ?? status?.[2]);
 
   if (/\b(?:source not installed|missing source):? \d+\b/.test(lower)) {
     return {
@@ -37,10 +54,10 @@ export function classifySourceProblem(error: unknown): SourceProblem {
     };
   }
 
-  if (lower.includes("certificate") || lower.includes("pkix") || lower.includes("ssl") || lower.includes("tls") || lower.includes("handshake")) {
+  if (/\b(?:certificate|pkix|ssl|tls|sslhandshakeexception)\b/.test(lower)) {
     return {
-      title: "The source certificate could not be verified",
-      detail: "Suwayomi could not establish a trusted connection to this source. Check your system date, then try another source before changing certificate settings.",
+      title: "The secure connection failed",
+      detail: "A secure connection couldn’t be established. Try again later.",
       owner: "source",
       kind: "certificate",
     };
@@ -48,14 +65,14 @@ export function classifySourceProblem(error: unknown): SourceProblem {
 
   if (lower.includes("timeout") || lower.includes("timed out") || lower.includes("etimedout") || lower.includes("deadline exceeded")) {
     return {
-      title: "The source took too long to respond",
-      detail: "The source may be slow, rate-limiting requests, or temporarily unavailable. Wait briefly, then retry once.",
+      title: "The request timed out",
+      detail: "The request took too long. Wait a moment before trying again.",
       owner: "network",
       kind: "timeout",
     };
   }
 
-  if (lower.includes("429") || lower.includes("too many requests") || lower.includes("rate limit")) {
+  if (code === 429 || lower.includes("too many requests") || lower.includes("rate limit")) {
     return {
       title: "The source is rate-limiting requests",
       detail: "Wait a little before retrying, or use another source for now.",
@@ -64,7 +81,7 @@ export function classifySourceProblem(error: unknown): SourceProblem {
     };
   }
 
-  if (lower.includes("404") || lower.includes("not found") || lower.includes("no longer exists")) {
+  if (code === 404 || lower.includes("not found") || lower.includes("no longer exists")) {
     return {
       title: "This source page was not found",
       detail: "The source may have changed its URL or removed this title.",
@@ -75,17 +92,17 @@ export function classifySourceProblem(error: unknown): SourceProblem {
 
   if (lower.includes("non null type") && lower.includes("chapter")) {
     return {
-      title: "This chapter is no longer available",
-      detail: "The server could not find this chapter. Return to the title, refresh its chapter list, then choose the chapter again.",
+      title: "The chapter couldn’t be loaded",
+      detail: "Open Book details and refresh the chapter list.",
       owner: "server",
       kind: "not-found",
     };
   }
 
-  if (lower.includes("no such host") || lower.includes("dns") || lower.includes("unknownhost")) {
+  if (lower.includes("no such host") || /\bdns\b/.test(lower) || lower.includes("unknownhost")) {
     return {
-      title: "DNS or network failure",
-      detail: "Your machine or Suwayomi server could not resolve the source host.",
+      title: "The address couldn’t be found",
+      detail: "The address didn’t resolve. Try again later.",
       owner: "network",
       kind: "dns",
     };
@@ -94,16 +111,16 @@ export function classifySourceProblem(error: unknown): SourceProblem {
   if (lower.includes("cloudflare") || lower.includes("captcha") || lower.includes("ddos-guard")) {
     return {
       title: "Source protection blocked the request",
-      detail: "This usually has to be solved in the upstream extension or server configuration.",
+      detail: "The site requested a browser check. Try again later or check for extension updates.",
       owner: "source",
       kind: "cloudflare",
     };
   }
 
-  if (lower.includes("401") || lower.includes("403") || lower.includes("451") || lower.includes("forbidden") || lower.includes("unauthorized")) {
+  if ([401,403,451].includes(code) || lower.includes("forbidden") || lower.includes("unauthorized")) {
     return {
       title: "The source denied this request",
-      detail: "The source may require a browser, authentication, or a different network path.",
+      detail: "Check whether this source requires sign-in.",
       owner: "source",
       kind: "access-denied",
     };
@@ -111,26 +128,26 @@ export function classifySourceProblem(error: unknown): SourceProblem {
 
   if (lower.includes("glprofile") || lower.includes("gluegen") || lower.includes("kcef")) {
     return {
-      title: "Embedded browser runtime issue",
-      detail: "This source needs Suwayomi's embedded browser path, which is failing on this machine.",
+      title: "The built-in browser couldn’t open",
+      detail: "The library had trouble opening the built-in browser. Check for a source update or try again later.",
       owner: "server",
       kind: "browser-runtime",
     };
   }
 
-  if (lower.includes("500") || lower.includes("502") || lower.includes("503") || lower.includes("504")) {
+  if (code >= 500 && code < 600) {
     return {
-      title: "Source website is failing",
-      detail: "Retry later or try another source for the same manga.",
+      title: "The request failed",
+      detail: "The server couldn’t complete the request. Try again later.",
       owner: "source",
       kind: "source-down",
     };
   }
 
-  if (lower.includes("failed to fetch") || lower.includes("networkerror") || lower.includes("cors")) {
+  if (lower.includes("failed to fetch") || lower.includes("networkerror") || /\bcors\b/.test(lower)) {
     return {
       title: "Your library couldn’t be reached",
-      detail: "Your saved chapters and progress are still on this device. Reconnect your library, then try again.",
+      detail: "Check your library connection and try again. You can check Downloads for saved chapters.",
       owner: "app",
       kind: "app-network",
     };
@@ -138,7 +155,7 @@ export function classifySourceProblem(error: unknown): SourceProblem {
 
   return {
     title: "Source request failed",
-    detail: "Suwayomi could not complete this request. Retry once, then try another installed source if it continues.",
+    detail: "The request couldn’t be completed. Try again later.",
     owner: "server",
     kind: "unknown",
   };
@@ -147,74 +164,14 @@ export function classifySourceProblem(error: unknown): SourceProblem {
 // UI code must never print upstream GraphQL, Java, or network stack traces.
 // Keep the diagnostic extractor private and expose only recovery-oriented copy.
 export function getErrorMessage(error: unknown): string {
-  return classifySourceProblem(error).detail;
-}
-
-export function getSourceRecoveryHints(problem?: SourceProblem | null): string[] {
-  if (!problem) {
-    return [
-      "Try the same title from another installed source.",
-      "If several sources fail, check whether Suwayomi is still running.",
-    ];
-  }
-
+  const problem = classifySourceProblem(error);
+  // This helper also serves collection edits, notes and other writes.
+  // A failed response alone cannot establish the outcome of a write.
   switch (problem.kind) {
-    case "source-missing":
-      return ["Open Extensions to check for the matching source.", "If it’s unavailable, look for the same title in another installed source."];
-    case "dns":
-      return [
-        "Try another installed source for this title.",
-        "If this is MangaDex, change Windows DNS to 1.1.1.1 or 8.8.8.8, flush DNS, then restart Suwayomi.",
-      ];
-    case "cloudflare":
-      return [
-        "Try another installed source first; many Cloudflare-protected sites are unstable from server clients.",
-        "For this source specifically, enable a FlareSolverr or Byparr service in Suwayomi.",
-      ];
-    case "access-denied":
-      return [
-        "Try another installed source first; this source is refusing the current request.",
-        "If it fails everywhere, check the extension's authentication, browser-runtime, or network configuration in Suwayomi.",
-      ];
-    case "certificate":
-      return [
-        "Try another installed source first; the source certificate may be broken or blocked by the server runtime.",
-        "If every source fails, check the system date and Suwayomi logs before changing certificate settings.",
-      ];
-    case "timeout":
-      return [
-        "Retry once after a few seconds, then try another source for the same title.",
-        "If this repeats across sources, check the server connection and network firewall.",
-      ];
-    case "rate-limit":
-      return [
-        "Wait briefly before retrying so the source can recover.",
-        "Use another installed source instead of repeatedly refreshing the blocked source.",
-      ];
-    case "not-found":
-      return [
-        "Search the title again or try another installed source.",
-        "The source may have changed its URL or removed the chapter.",
-      ];
-    case "browser-runtime":
-      return [
-        "Try another source; sources that need the embedded browser can fail because of local native runtime issues.",
-        "If you need this source, run Suwayomi outside sandboxed tooling and check graphics/browser-runtime dependencies.",
-      ];
-    case "source-down":
-      return [
-        "Retry once, then try another source for the same title.",
-        "This usually means the source website is temporarily broken or blocking requests.",
-      ];
-    case "app-network":
-      return [
-        "Reconnect your library in Connection settings.",
-        "Read a saved chapter while your library is unavailable.",
-      ];
-    default:
-      return [
-        "Retry once, then try another installed source for the same title.",
-        "If many unrelated sources fail, check Suwayomi logs and extension health.",
-      ];
+    case "library-access": return problem.detail;
+    case "app-network": return "Check your library connection and review the current state before trying again.";
+    case "rate-limit": return "Too many requests. Wait a moment before trying again.";
+    case "timeout": return "The request timed out. Check the result before trying again.";
+    default: return "The request couldn’t be confirmed. Check the result before trying again.";
   }
 }

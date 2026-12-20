@@ -26,6 +26,9 @@ export async function checkExtensionUpdates(
   options: { force?: boolean; signal?: AbortSignal; storage?: CheckStorage; now?: number; isCurrent: () => boolean },
 ) {
   const now = options.now ?? Date.now(), checks = readChecks(options.storage), key = extensionCheckKey(backend);
+  // A cached check time describes freshness only. It cannot establish
+  // whether the reader has configured a store in this session.
+  let hasStore: boolean | undefined;
   let checkedAt = checks[key] ?? 0, refreshError: string | undefined;
   const assertCurrent = () => {
     options.signal?.throwIfAborted();
@@ -37,7 +40,10 @@ export async function checkExtensionUpdates(
       // Check only stores the reader already configured. Never add a publisher.
       const stores = await sdk.GetExtensionStores(undefined, undefined, options.signal);
       assertCurrent();
-      if ((stores.extensionStores?.nodes?.length ?? 0) > 0) {
+      const entries=stores.extensionStores?.nodes;
+      if(!Array.isArray(entries))throw new Error("The store list could not be verified.");
+      hasStore=entries.length>0;
+      if (hasStore) {
         const result = await sdk.FetchExtensionCatalog({ input: {} }, undefined, options.signal);
         assertCurrent();
         if (!result.fetchExtensions) throw new Error("The library did not confirm its source update check.");
@@ -53,5 +59,5 @@ export async function checkExtensionUpdates(
   if (checkedAt !== (checks[key] ?? 0)) {
     try { options.storage?.setItem(CHECKS_KEY, JSON.stringify({ ...readChecks(options.storage), [key]: checkedAt })); } catch { /* Storage restrictions never block source browsing. */ }
   }
-  return { ...catalogue, checkedAt, refreshError };
+  return { ...catalogue, checkedAt, refreshError, hasStore };
 }
