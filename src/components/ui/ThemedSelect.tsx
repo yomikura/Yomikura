@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { Children, Fragment, isValidElement, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
@@ -29,6 +30,7 @@ interface ThemedSelectProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>
 export function ThemedSelect({ value, defaultValue, onValueChange, onCloseAutoFocus, children, className = "", placeholder = "Choose an option", name, required, disabled, dir, form, id, onPointerDown, onKeyDown, ...buttonProps }: ThemedSelectProps) {
   const generatedId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const [portalContainer, setPortalContainer] = useState<HTMLElement>();
   const [input, setInput] = useState<"pointer" | "keyboard">("keyboard");
   const choices = choicesFrom(children);
@@ -48,19 +50,34 @@ export function ThemedSelect({ value, defaultValue, onValueChange, onCloseAutoFo
   const label = selected?.label ?? placeholder;
   const triggerId = id ?? `select-${generatedId}`;
 
-  return <Select.Root value={encode(current)} onValueChange={(next) => {
+  return <Select.Root open={open} value={encode(current)} onValueChange={(next) => {
     const decoded = next === empty ? "" : next;
     setUncontrolled(decoded);
     if (decoded !== current) onValueChange?.(decoded);
   }} onOpenChange={(open) => {
+    setOpen(open);
     if (open) setPortalContainer(trigger.current?.closest<HTMLElement>('[aria-modal="true"]') ?? undefined);
   }} disabled={disabled || !choices.length} required={required} name={name} form={form} dir={dir}>
     <Select.Trigger {...buttonProps} id={triggerId} ref={trigger} data-value={current} className={`yomi-field yomi-select-trigger ${className}`} onPointerDown={(event) => { setInput("pointer"); onPointerDown?.(event); }} onKeyDown={(event) => { setInput("keyboard"); onKeyDown?.(event); }}>
       <Select.Value>{label}</Select.Value><Select.Icon className="yomi-select-chevron"><ChevronDown aria-hidden="true" /></Select.Icon>
     </Select.Trigger>
     <Select.Portal container={portalContainer}>
-      <Select.Content onCloseAutoFocus={onCloseAutoFocus} className="yomi-select-popup" data-input={input} position="popper" sideOffset={6} collisionPadding={12} aria-label={buttonProps["aria-label"]} aria-labelledby={buttonProps["aria-label"] ? undefined : triggerId}
-        onEscapeKeyDown={(event) => event.stopPropagation()}
+      <Select.Content onCloseAutoFocus={event => {
+          onCloseAutoFocus?.(event);
+          const button = trigger.current;
+          // A rapid Tab or another dialog may have moved focus already.
+          if (button && button.ownerDocument.activeElement !== button.ownerDocument.body) event.preventDefault();
+        }} className="yomi-select-popup" data-input={input} position="popper" sideOffset={6} collisionPadding={12} aria-label={buttonProps["aria-label"]} aria-labelledby={buttonProps["aria-label"] ? undefined : triggerId}
+        onEscapeKeyDown={event => {
+          event.stopPropagation();
+          event.preventDefault();
+          if (event.isComposing) return;
+          // Radix normally restores focus on a timer. Finish dismissing this
+          // layer before a second Escape can land outside the parent dialog.
+          flushSync(() => setOpen(false));
+          const button = trigger.current;
+          if (button?.ownerDocument.activeElement === document.body) button.focus({ preventScroll: true });
+        }}
         onKeyDown={(event) => event.stopPropagation()}>
         <Select.ScrollUpButton className="yomi-select-scroll"><ChevronUp aria-hidden="true" /></Select.ScrollUpButton>
         <Select.Viewport className="yomi-select-options">

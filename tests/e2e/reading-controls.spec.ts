@@ -194,3 +194,73 @@ for (const mode of ["dark", "light"]) {
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(360);
   });
 }
+
+test("immediate second Escape from a settings list closes Settings and keeps the shelf", async ({page}) => {
+  await page.goto("/library");
+  const settings = page.getByRole("link", {name:"Settings", exact:true});
+  await settings.click();
+  const modal = page.getByRole("dialog", {name:"Settings", exact:true});
+  const trigger = modal.getByRole("combobox", {name:"Language", exact:true});
+  await trigger.press("Enter");
+  const popup = modal.getByRole("listbox", {name:"Language",exact:true});
+  await expect(popup).toBeVisible();
+  // Observe the focus target in the first microtask after the list leaves.
+  // Waiting for another Playwright operation can mask a deferred focus return.
+  await popup.evaluate(node => {
+    const removed = new MutationObserver(() => {
+      if (node.isConnected) return;
+      removed.disconnect();
+      queueMicrotask(() => {
+        const active = document.activeElement!;
+        document.documentElement.dataset.dismissTarget = active.getAttribute("role") ?? active.tagName;
+        active.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true, cancelable:true}));
+      });
+    });
+    removed.observe(document.body, {childList:true,subtree:true});
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("html")).toHaveAttribute("data-dismiss-target","combobox");
+  await expect(modal).toHaveCount(0);
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(settings).toBeFocused();
+});
+
+test("Escape used by an input method leaves the list and its dialog open", async ({page}) => {
+  await page.goto("/library");
+  await page.getByRole("link", { name:"Settings", exact:true }).click();
+  const modal = page.getByRole("dialog", { name:"Settings", exact:true });
+  const trigger = modal.getByRole("combobox", { name:"Language", exact:true });
+  await trigger.press("Enter");
+  const popup = modal.getByRole("listbox", { name:"Language", exact:true });
+  await expect(popup).toBeVisible();
+  await popup.evaluate(node => node.dispatchEvent(new KeyboardEvent("keydown", {
+    key:"Escape", bubbles:true, cancelable:true, isComposing:true,
+  })));
+  await expect(popup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(modal).toBeVisible();
+});
+
+test("delayed menu cleanup respects an immediate focus move inside Settings", async ({page}) => {
+  await page.goto("/library");
+  await page.getByRole("link", { name:"Settings", exact:true }).click();
+  const modal = page.getByRole("dialog", { name:"Settings", exact:true });
+  const trigger = modal.getByRole("combobox", { name:"Language", exact:true });
+  const search = modal.getByRole("combobox", { name:"Search settings", exact:true });
+  // The list hides sibling controls from accessibility queries until closed.
+  await trigger.focus();
+  await search.evaluate(input => {
+    const button = document.activeElement!;
+    button.addEventListener("focus", () => queueMicrotask(() => (input as HTMLElement).focus()), { once:true });
+  });
+  await page.keyboard.press("Enter");
+  const list = modal.getByRole("listbox", { name:"Language",exact:true });
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  await search.evaluate(() => new Promise(resolve => setTimeout(resolve, 0)));
+  await expect(search).toBeFocused();
+  await page.keyboard.type("font");
+  await expect(search).toHaveValue("font");
+});
