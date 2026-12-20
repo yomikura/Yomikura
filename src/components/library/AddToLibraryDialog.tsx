@@ -1,3 +1,5 @@
+import { useTranslation } from "../../hooks/useTranslation";
+import { useCollectionCopy } from "../../locales/collections/useCollectionCopy";
 import "./duplicateEditions.css";
 import { collectionKey, sourceScope, suggestedCategories } from "../../features/browse/sourcePolicy";
 import { isMetadataSnapshot } from "../../api/suwayomi/libraryMetadata";
@@ -21,6 +23,8 @@ import { addLibraryEntry, assertLibraryEntryBackend, duplicateFingerprint, libra
 export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
   mangaId: number; mangaTitle: string; onClose: () => void; onSaved?: (added: number, removed?: number) => void;
 }) {
+  const { t } = useTranslation();
+  const { copy, message } = useCollectionCopy();
   const { mockMode, connectionStatus, activeProfileId, experience } = useSettingsStore();
   const backend = useProgressBackend()!;
   const sdk = useMemo(() => createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
@@ -41,7 +45,7 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
         sdk.GetMangaDetails({ id: mangaId }, undefined, signal), loadLibraryInventory(backend, signal), fetchAllSources(sdk, signal),
       ]);
       assertLibraryEntryBackend(backend);
-      if (isMetadataSnapshot(details) || details.manga.id !== mangaId || details.manga.title !== mangaTitle) throw new Error("This comic changed. Reopen its details before adding it.");
+      if (isMetadataSnapshot(details) || details.manga.id !== mangaId || details.manga.title !== mangaTitle) throw new Error(copy.titleChanged);
       return { manga: details.manga, inventory, sources: sources.sources.nodes };
     },
   });
@@ -51,7 +55,7 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
     retry: false,
     queryFn: async ({ signal }) => {
       const result = await sdk.GetCategories(undefined, undefined, signal);
-      if (isMetadataSnapshot(result)) throw new Error("Reconnect to confirm your collections.");
+      if (isMetadataSnapshot(result)) throw new Error(copy.checkCollections);
       return result;
     },
   });
@@ -72,12 +76,12 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
     signal.throwIfAborted();
     const latest = await choices.refetch({ throwOnError: true });
     if (isMetadataSnapshot(latest.data) || selected.some(id => !latest.data?.categories.nodes.some(c => c.id === id && c.name === categories.find(old => old.id === id)?.name)))
-      throw new Error("Collections changed. Review your choices and try again.");
+      throw new Error(copy.stale);
     assertLibraryEntryBackend(backend);
     const matches = possibleLibraryDuplicates(fresh, { id: mangaId, title: mangaTitle });
     if (matches.length && approvedDuplicates !== duplicateFingerprint(matches)) {
       client.setQueryData(reviewKey, (previous: typeof query.data) => previous && { ...previous, inventory: fresh });
-      throw new Error("A similar comic is in your library. Review it before adding another copy.");
+      throw new Error(copy.similar);
     }
     return addLibraryEntry(backend, { id: mangaId, title: mangaTitle }, selected, {
       profile: activeProfileId, sourceId: String(query.data?.manga.sourceId), signal,
@@ -87,11 +91,19 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
     void client.invalidateQueries({ queryKey: ["library-duplicates"] }); void client.invalidateQueries({ queryKey: libraryInventoryKey(backend) });
     void client.invalidateQueries({ queryKey: ["library-entry-review"] });
     onSaved?.(mangaId);
-    notify("Added to your library.", "success"); onClose();
+    notify(copy.added, "success"); onClose();
   }, onError: (value) => setError(value instanceof Error ? value.message : getErrorMessage(value)) });
   const close = () => { if (!saving.isPending) onClose(); };
   const modal = useModalFocus(!migration && !editing, close);
-  const sourceName = (id: unknown) => query.data?.sources.find((source) => String(source.id) === String(id))?.name ?? "Source unavailable";
+  const focusChoice = useRef(false);
+  useLayoutEffect(() => {
+    if (showDuplicates || !focusChoice.current) return;
+    focusChoice.current = false;
+    const root = modal.ref.current;
+    const field = root?.querySelector<HTMLElement>(".collection-picker legend");
+    (root?.querySelector<HTMLElement>(".collection-picker input:enabled") ?? field)?.focus();
+  }, [showDuplicates, modal.ref]);
+  const sourceName = (id: unknown) => query.data?.sources.find((source) => String(source.id) === String(id))?.name ?? copy.unavailable;
 
   if (editing) return <CategoryDialog isOpen categories={categories} onClose={() => setEditing(false)} />;
   if (migration) return <SourceMigrationModal isOpen mangaId={migration.original.id} mangaTitle={migration.original.title} sourceName={sourceName(migration.original.sourceId)} originSource={migration.original.sourceId==null?undefined:String(migration.original.sourceId)} initialTarget={{ id: mangaId, title: mangaTitle,sourceId:query.data?.manga.sourceId==null?undefined:String(query.data.manga.sourceId) }} initialMode={migration.mode} onEditions={()=>setMigration(undefined)} onClose={(result) => {
@@ -99,33 +111,33 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
     onClose();
   }} />;
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"><div {...modal} role="dialog" aria-modal="true" aria-labelledby={titleId} data-editions={showDuplicates || undefined} className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel text-slate-200">
-    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 pb-4"><div><h2 id={titleId} className="text-xl font-semibold text-white">{showDuplicates ? "Possible duplicates" : "Add to library"}</h2><p className="mt-2 text-sm text-slate-400">{mangaTitle}</p></div><button type="button" className="yomi-icon-button" onClick={close} disabled={saving.isPending} aria-label="Close add to library"><X /></button></header>
+    <header className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 pb-4"><div className="min-w-0 break-words"><h2 id={titleId} className="text-xl font-semibold text-white">{showDuplicates ? copy.duplicates : copy.title}</h2><p className="mt-2 text-sm text-slate-400" dir="auto">{mangaTitle}</p></div><button type="button" className="yomi-icon-button" onClick={close} disabled={saving.isPending} aria-label={copy.close}><X /></button></header>
     <div className="min-h-0 space-y-4 overflow-auto py-5">
-      {!connected && <p role="status">Reconnect to add this comic. Your reading history stays on this device.</p>}
-      {connected && (query.isPending || choices.isPending) && <p role="status" className="flex items-center gap-2"><Loader2 className="animate-spin" />Checking your library…</p>}
-      {(query.isError || choices.isError) && <div role="alert"><p>We couldn’t check your library. No comic was added.</p><button type="button" onClick={() => { void query.refetch(); void choices.refetch(); }} className="yomi-button yomi-button-secondary mt-3">Try again</button></div>}
+      {!connected && <p role="status">{copy.reconnect}</p>}
+      {connected && (query.isPending || choices.isPending) && <p role="status" className="flex items-center gap-2"><Loader2 className="animate-spin" />{copy.checking}</p>}
+      {(query.isError || choices.isError) && <div role="alert"><p>{copy.failed}</p><button type="button" onClick={() => { void query.refetch(); void choices.refetch(); }} className="yomi-button yomi-button-secondary mt-3">{t("welcome_retry")}</button></div>}
       {connected && choices.data && query.data && (showDuplicates ? <>
-        <p className="text-sm text-slate-300">Choose an edition from your library to compare with <strong>{sourceName(query.data.manga.sourceId)}</strong>. You can review the match before making changes.</p>
+        <p className="text-sm text-slate-300">{message("compare", { source: "\u2068" + sourceName(query.data.manga.sourceId) + "\u2069" })}</p>
         <div className="duplicate-editions">
-        {duplicates.map((entry) => <article key={entry.id} aria-label={entry.title+" · "+sourceName(entry.sourceId)}><div className="flex gap-4"><LibraryCover cache={false} loading="lazy" className="h-28 w-[4.7rem] shrink-0 rounded-lg object-cover" src={entry.thumbnailUrl ? resolveBackendUrl(backend.serverBaseUrl, entry.thumbnailUrl) : "identity/missing-cover.webp"} alt="" /><div className="min-w-0"><h3 className="font-semibold text-white"><bdi>{entry.title}</bdi></h3><p className="mt-1 text-sm text-slate-400">{sourceName(entry.sourceId)}</p><p className="mt-1 text-xs text-slate-400">{entry.chapters?.totalCount ?? "Unknown"} chapters</p><Link to={`/manga/${entry.id}`} onClick={onClose} className="yomi-text-link mt-3 inline-flex items-center gap-2 text-sm"><BookOpen className="h-4 w-4" />Show entry</Link></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => setMigration({ original: entry, mode: "copy" })} className="yomi-button yomi-button-secondary"><Copy />Copy</button><button type="button" onClick={() => setMigration({ original: entry, mode: "replace" })} className="yomi-button yomi-button-secondary"><ArrowRightLeft />Migrate</button></div></article>)}
+        {duplicates.map((entry) => <article key={entry.id} aria-label={entry.title+" · "+sourceName(entry.sourceId)}><div className="flex gap-4"><LibraryCover cache={false} loading="lazy" className="h-28 w-[4.7rem] shrink-0 rounded-lg object-cover" src={entry.thumbnailUrl ? resolveBackendUrl(backend.serverBaseUrl, entry.thumbnailUrl) : "identity/missing-cover.webp"} alt="" /><div className="min-w-0"><h3 className="font-semibold text-white"><bdi>{entry.title}</bdi></h3><p className="mt-1 text-sm text-slate-400" dir="auto">{sourceName(entry.sourceId)}</p><p className="mt-1 text-xs text-slate-400">{entry.chapters?.totalCount == null ? copy.countUnknown : t(entry.chapters.totalCount === 1 ? "chapter_list_one" : "chapter_list_many", { count: entry.chapters.totalCount })}</p><Link to={`/manga/${entry.id}`} onClick={onClose} className="yomi-text-link mt-3 inline-flex items-center gap-2 text-sm"><BookOpen className="h-4 w-4" />{copy.entry}</Link></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => setMigration({ original: entry, mode: "copy" })} className="yomi-button yomi-button-secondary"><Copy />{copy.copy}</button><button type="button" onClick={() => setMigration({ original: entry, mode: "replace" })} className="yomi-button yomi-button-secondary"><ArrowRightLeft />{copy.migrate}</button></div></article>)}
         </div>
-        <p className="text-xs text-slate-400">Copy keeps both library entries. Migrate replaces the original only after the selected transfer is verified. Review chapters and categories before either action.</p>
+        <p className="text-xs text-slate-400">{copy.choiceHint}</p>
       </> : <fieldset className="collection-picker">
-        <legend>Choose categories</legend>
-        <p>{selected.length ? "Select one or more collections." : "Without a category, this comic stays in your default collection."}</p>
-        {suggestion && !existing.length && <p>{initial === null ? "The source default changed. Review the collections below." : "Suggested by your source preference."}</p>}
+        <legend tabIndex={-1}>{copy.choose}</legend>
+        <p>{selected.length ? copy.multi : copy.fallback}</p>
+        {suggestion && !existing.length && <p>{initial === null ? copy.changed : copy.suggested}</p>}
         {categories.map(category => <label key={category.id}>
           <input type="checkbox" checked={selected.includes(category.id)} disabled={saving.isPending || choices.isFetching}
             onChange={event => setDraft(event.target.checked ? [...selected, category.id] : selected.filter(id => id !== category.id))} />
-          <span>{category.name}{category.default && <small> · Default</small>}</span>
+          <span><bdi>{category.name}</bdi>{category.default && <small> · {copy.defaultName}</small>}</span>
         </label>)}
       </fieldset>)}
       {error && <p role="alert" className="text-sm text-slate-200">{error}</p>}
     </div>
     <footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-white/10 pt-4">
-      {connected && query.data && !showDuplicates && <button type="button" aria-label="Manage categories"
-        disabled={saving.isPending || !choices.isSuccess} className="yomi-text-link mr-auto"
-        onClick={() => { setDraft(selected); setEditing(true); }}>Edit<span className="hidden sm:inline"> categories</span></button>}
-      <button type="button" onClick={close} disabled={saving.isPending} className="yomi-button yomi-button-secondary">Cancel</button>{connected && choices.isSuccess && !choices.isFetching && query.data && !query.isError && (showDuplicates ? <button type="button" onClick={() => { setApprovedDuplicates(duplicateFingerprint(duplicates)); setError(""); }} className="yomi-button yomi-button-primary"><Plus />Add anyway</button> : <button type="button" onClick={() => saving.mutate()} disabled={saving.isPending} className="yomi-button yomi-button-primary">{saving.isPending ? <Loader2 className="animate-spin" /> : <Heart />}Save to library</button>)}</footer>
+      {connected && query.data && !showDuplicates && <button type="button"
+        disabled={saving.isPending || !choices.isSuccess} className="yomi-text-link me-auto"
+        onClick={() => { setDraft(selected); setEditing(true); }}>{copy.manage}</button>}
+      <button type="button" onClick={close} disabled={saving.isPending} className="yomi-button yomi-button-secondary">{t("cancel")}</button>{connected && choices.isSuccess && !choices.isFetching && query.data && !query.isError && (showDuplicates ? <button type="button" onClick={() => { focusChoice.current = true; setApprovedDuplicates(duplicateFingerprint(duplicates)); setError(""); }} className="yomi-button yomi-button-primary"><Plus />{copy.anyway}</button> : <button type="button" onClick={() => saving.mutate()} disabled={saving.isPending} className="yomi-button yomi-button-primary">{saving.isPending ? <Loader2 className="animate-spin" /> : <Heart />}{copy.save}</button>)}</footer>
   </div></div>;
 }

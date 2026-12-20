@@ -1,8 +1,11 @@
+import { desktopPreview } from "./fixtures/desktopPreview";
+import { translations } from "../../src/locales/translations";
+import type english from "../../src/locales/collections/collections-en";
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 
 const backend = "http://127.0.0.1:45678";
-async function fixture(page: Page, duplicate = true, appearance: { themeMode?: "light" | "dark"; colorPalette?: string; withDefault?: boolean } = {}) {
+async function fixture(page: Page, duplicate = true, appearance: { language?: string; themeMode?: "light" | "dark"; colorPalette?: string; withDefault?: boolean } = {}) {
   const chapter = (id: number, mangaId: number, number: number) => ({ id, mangaId, name: `Chapter ${number}`, chapterNumber: number, sourceOrder: number, pageCount: 10, lastPageRead: 0, isRead: number === 1, isBookmarked: false, isDownloaded: false });
   const titles = new Map([
     [1, { id: 1, title: duplicate ? "The Shepherd Wizard" : "Another story", inLibrary: true, sourceId: "original", categories: [5], chapters: [chapter(101, 1, 1), chapter(102, 1, 2)] }],
@@ -10,6 +13,7 @@ async function fixture(page: Page, duplicate = true, appearance: { themeMode?: "
   ]);
   const collections = [{ id: 0, name: "Default", order: 0 }, { id: 5, name: "Weekend reading", order: 1 }, { id: 7, name: "Favorites", order: 2, default: !!appearance.withDefault }];
   const mutations: string[] = [];
+  const categoryWrites: string[] = [];
   await page.addInitScript(({ backend, appearance }) => localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", autoDownloadCount: 0, ...appearance } })), { backend, appearance });
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend) return route.abort("connectionrefused");
@@ -17,6 +21,7 @@ async function fixture(page: Page, duplicate = true, appearance: { themeMode?: "
     const name = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1] || "ConnectionTest";
     const id = variables.id ?? variables.input?.id ?? variables.input?.mangaId;
     const record = titles.get(Number(id));
+    if (["CreateCategory", "DeleteCategory", "UpdateCategory", "UpdateCategoryOrder"].includes(name)) categoryWrites.push(name);
     let data: unknown;
     if (name === "GetHistory") {
       const manga = titles.get(2)!;
@@ -39,7 +44,7 @@ async function fixture(page: Page, duplicate = true, appearance: { themeMode?: "
     else { const method = (mockSdk as unknown as Record<string, (args: unknown) => Promise<unknown>>)[name]; data = method ? await method(variables) : { __typename: "Query" }; }
     await route.fulfill({ json: { data } });
   });
-  return { titles, mutations };
+  return { titles, mutations, categoryWrites };
 }
 
 test("compact light history includes a non-library comic once and exposes its heart and category assignment", async ({ page }, info) => {
@@ -138,5 +143,77 @@ test("default collection is suggested without silently adding the book", async (
   await page.getByRole("button", {name:"Add to Library",exact:true}).click();
   await expect(page.getByRole("checkbox", { name:/Favorites/ })).toBeChecked();
   await page.getByRole("button", {name:"Cancel",exact:true}).click();
+  expect(data.mutations).toEqual([]);
+});
+
+for (const language of Object.keys(translations)) for (const desktop of [false,true]) {
+  test("add and manage collections without losing choices · " + language + (desktop ? " desktop" : " web"), async ({page}, info) => {
+    const copy: typeof english = (await import("../../src/locales/collections/collections-" + language)).default;
+    if (desktop) await desktopPreview(page, 1024, 768, "dark", language);
+    else await page.setViewportSize({width:1280,height:800});
+    const state = await fixture(page,true,{ language, themeMode: desktop ? "dark" : "light", colorPalette:desktop ? "ember" : "forest" });
+    await page.goto("/manga/2");
+    const add = page.getByRole("button", { name: language === "en" ? "Add to Library" : copy.title, exact:true });
+    await add.click();
+    const duplicates = page.getByRole("dialog", {name:copy.duplicates, exact:true});
+    await expect(duplicates.getByRole("article")).toHaveCount(1);
+    expect(await duplicates.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(duplicates.getByRole("link",{name:copy.entry,exact:true})).toHaveAttribute("href","/manga/1");
+    if (["de","ru","ja"].includes(language)) await page.screenshot({ path: info.outputPath("duplicates-"+language+".png") });
+    await duplicates.getByRole("button",{name:copy.anyway,exact:true}).press("Enter");
+    const panel = page.getByRole("dialog", {name:copy.title,exact:true});
+    const collection = panel.getByRole("checkbox",{name:"Weekend reading",exact:true});
+    await expect(collection).toBeFocused();
+    await collection.press("Space");
+    await panel.getByRole("button", {name:copy.manage,exact:true}).press("Enter");
+    const manager = page.getByRole("dialog", {name:copy.manager,exact:true});
+    const create = manager.getByRole("textbox", {name:copy.newName,exact:true});
+    await create.fill("جديد");
+    await create.evaluate(node => node.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true, isComposing: true,
+    })));
+    await expect(create).toHaveValue("جديد");
+    const rename = manager.getByRole("button",{name:copy.rename.replace("{name}", "Weekend reading"),exact:true});
+    await rename.press("Enter");
+    const edit = manager.getByRole("textbox",{name:copy.rename.replace("{name}", "Weekend reading"),exact:true});
+    await edit.fill("مساء · 海辺");
+    await expect(edit).toHaveCSS("direction","rtl");
+    await edit.press("Escape");
+    await expect(rename).toBeFocused();
+    await expect(create).toHaveValue("جديد");
+    await manager.getByRole("button",{name:copy.delete.replace("{name}","Favorites"),exact:true}).press("Enter");
+    const prompt = page.getByRole("alertdialog");
+    await expect(prompt).toContainText(copy.deleteDetail);
+    await page.keyboard.press("Escape");
+    await expect(prompt).toHaveCount(0);
+    await expect(manager).toBeVisible();
+    await manager.getByRole("button", {name:copy.closeManager,exact:true}).click();
+    await expect(collection).toBeChecked();
+    await expect(panel.getByRole("button", {name:copy.save,exact:true})).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    expect(state.categoryWrites).toEqual([]);
+    expect(state.mutations).toEqual([]);
+    expect(state.titles.get(1)!.inLibrary).toBe(true);
+    expect(state.titles.get(2)!.inLibrary).toBe(false);
+  });
+}
+
+test("one alternate edition stays one choice when linked to several trackers", async ({ page }) => {
+  const data = await fixture(page);
+  await page.route("**/api/graphql", async route => {
+    const {operationName} = route.request().postDataJSON();
+    if (operationName !== "GetLibrary") return route.fallback();
+    const book = data.titles.get(1)!;
+    const original = { ...book, categories: {nodes:[]}, chapters:{totalCount:2}, thumbnailUrl:"/placeholder-cover.svg",
+      trackRecords: {totalCount:2, nodes:[{trackerId:1,remoteId:"22"},{trackerId:2,remoteId:"33"}]} };
+    await route.fulfill({json:{data:{mangas:{totalCount:1,nodes:[original],pageInfo:{hasNextPage:false}}}}});
+  });
+  await page.goto("/manga/2");
+  await page.getByRole("button",{name:"Add to Library",exact:true}).click();
+  const review = page.getByRole("dialog",{name:"Possible duplicates",exact:true});
+  await expect(review.getByRole("article")).toHaveCount(1);
+  await expect(review.getByRole("button",{name:"Copy",exact:true})).toHaveCount(1);
+  await review.getByRole("button",{name:"Cancel",exact:true}).click();
   expect(data.mutations).toEqual([]);
 });

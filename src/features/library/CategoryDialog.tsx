@@ -1,3 +1,5 @@
+import { useTranslation } from "../../hooks/useTranslation";
+import { useCollectionCopy } from "../../locales/collections/useCollectionCopy";
 import { useState, useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Plus, Trash2, Edit2, Loader2, Save, ArrowUp, ArrowDown } from "lucide-react";
@@ -26,6 +28,8 @@ export function CategoryDialog({ isOpen, onClose, categories }: CategoryDialogPr
 }
 
 function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialogProps & { backend: ProgressBackend }) {
+  const { t } = useTranslation();
+  const { copy, message } = useCollectionCopy();
   const modal = useModalFocus(isOpen, () => { if (!pending) onClose(); });
   const { confirm } = useFeedback();
   const queryClient = useQueryClient();
@@ -37,12 +41,16 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
   const sdk = useMemo(() => {
     return createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live");
   }, [backend]);
-  const assertSelected = () => { if (!isSelectedLibrary(backend)) throw new Error("Your active library changed. Open its collection manager again."); };
+  const failure = (err: unknown, fallback: string) => {
+    if (err instanceof Error && (err.message === copy.libraryChanged || err.message === fallback)) return err.message;
+    return fallback + " " + getErrorMessage(err);
+  };
+  const assertSelected = () => { if (!isSelectedLibrary(backend)) throw new Error(copy.libraryChanged); };
   const { mutate: moveCategory, isPending: moving } = useMutation({ mutationFn: async ({ id, position }: { id: number; position: number }) => {
     assertSelected();
     const saved = (await sdk.UpdateCategoryOrder({ input: { id, position } }, undefined, AbortSignal.timeout(15000))).updateCategoryOrder?.categories;
-    if (!saved || saved.find((item) => item.id === id)?.order !== position) throw new Error("Your library did not confirm the collection order.");
-  }, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["categories"] }); void queryClient.invalidateQueries({ queryKey: ["library-policy", backend.key] }); }, onError: () => setErrorMsg("The order wasn’t confirmed. Reload the collection list and try again.") });
+    if (!saved || saved.find((item) => item.id === id)?.order !== position) throw new Error(copy.orderError);
+  }, onSuccess: () => { setErrorMsg(""); void queryClient.invalidateQueries({ queryKey: ["categories"] }); void queryClient.invalidateQueries({ queryKey: ["library-policy", backend.key] }); }, onError: () => setErrorMsg(copy.orderError) });
 
   // Mutation: Create Category
   const { mutate: createCat, isPending: creating } = useMutation({
@@ -51,7 +59,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
       const saved = await sdk.CreateCategory({
         input: { name },
       }, undefined, AbortSignal.timeout(15000));
-      if (!saved.createCategory?.category || saved.createCategory.category.name !== name) throw new Error("The new collection wasn’t confirmed.");
+      if (!saved.createCategory?.category || saved.createCategory.category.name !== name) throw new Error(copy.createError);
       return saved;
     },
     onSuccess: () => {
@@ -62,7 +70,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
       void queryClient.invalidateQueries({queryKey:["updates"]});
     },
     onError: (err) => {
-      setErrorMsg(`Create failed: ${getErrorMessage(err)}`);
+      setErrorMsg(failure(err, copy.createError));
     },
   });
 
@@ -72,7 +80,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
       assertSelected();
       const clientMutationId = crypto.randomUUID();
       const saved = await sdk.DeleteCategory({ input: { categoryId: id, clientMutationId } }, undefined, AbortSignal.timeout(15000));
-      if (saved.deleteCategory?.clientMutationId !== clientMutationId) throw new Error("The removal wasn’t confirmed.");
+      if (saved.deleteCategory?.clientMutationId !== clientMutationId) throw new Error(copy.deleteError);
     },
     onSuccess: () => {
       setErrorMsg("");
@@ -81,7 +89,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
       void queryClient.invalidateQueries({queryKey:["updates"]});
     },
     onError: (err) => {
-      setErrorMsg(`Delete failed: ${getErrorMessage(err)}`);
+      setErrorMsg(failure(err, copy.deleteError));
     },
   });
 
@@ -95,7 +103,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
           patch: { name },
         },
       }, undefined, AbortSignal.timeout(15000));
-      if (saved.updateCategory?.category?.id !== id || saved.updateCategory.category.name !== name) throw new Error("The new name wasn’t confirmed.");
+      if (saved.updateCategory?.category?.id !== id || saved.updateCategory.category.name !== name) throw new Error(copy.renameError);
     },
     onSuccess: () => {
       setEditingId(null);
@@ -106,13 +114,13 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
       void queryClient.invalidateQueries({queryKey:["updates"]});
     },
     onError: (err) => {
-      setErrorMsg(`Rename failed: ${getErrorMessage(err)}`);
+      setErrorMsg(failure(err, copy.renameError));
     },
   });
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCatName.trim()) return;
+    if (pending || !newCatName.trim()) return;
     createCat(newCatName.trim());
   };
 
@@ -134,10 +142,10 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
       <div {...modal} className="collection-manager w-full max-w-md rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" role="dialog" aria-modal="true" aria-labelledby="category-dialog-title">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/5 pb-4">
-          <h2 id="category-dialog-title" className="text-lg font-semibold text-white">Manage Categories</h2>
+          <h2 id="category-dialog-title" className="text-lg font-semibold text-white">{copy.manager}</h2>
           <button
             disabled={pending} onClick={onClose}
-            aria-label="Close category manager"
+            aria-label={copy.closeManager}
             className="rounded-full p-1.5 hover:bg-white/10 text-slate-400 hover:text-white transition"
           >
             <X className="h-5 w-5" />
@@ -148,7 +156,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
         {errorMsg && <p role="alert" className="mt-3 text-sm text-red-400">{errorMsg}</p>}
 
         {/* Categories List */}
-        <div className="mt-4 max-h-60 overflow-y-auto space-y-2 pr-1">
+        <div className="mt-4 max-h-60 overflow-y-auto space-y-2 pe-1">
           {categories.map((cat, index) => (
             <div
               key={cat.id}
@@ -157,25 +165,40 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
               {editingId === cat.id ? (
                 <input
                   type="text"
+                  dir="auto"
+                  onKeyDown={event => {
+                    if (event.key !== "Escape" && event.key !== "Enter") return;
+                    event.stopPropagation();
+                    if (event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    if (pending || event.repeat) return;
+                    if (event.key === "Enter") handleSaveRename(cat.id);
+                    else {
+                      const action = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>("[data-category-edit]");
+                      setEditingId(null);
+                      setEditingName("");
+                      action?.focus();
+                    }
+                  }}
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
                   className="min-w-0 flex-1 rounded bg-ink-900 px-2 py-1 text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-yomi-jade/50 border border-white/5"
                   autoFocus
-                  aria-label={`Rename category ${cat.name}`}
+                  aria-label={message("rename", { name: cat.name })}
                 />
               ) : (
-                <span className="text-sm font-medium text-slate-200 truncate">{cat.name}</span>
+                <span dir="auto" className="text-sm font-medium text-slate-200 truncate">{cat.name}</span>
               )}
 
               <div className="flex items-center gap-1 shrink-0">
-                <button type="button" aria-label={`Move ${cat.name} up`} disabled={pending || index === 0} onClick={() => moveCategory({ id: Number(cat.id), position: index })} className="yomi-icon-button disabled:opacity-30"><ArrowUp /></button>
-                <button type="button" aria-label={`Move ${cat.name} down`} disabled={pending || index === categories.length - 1} onClick={() => moveCategory({ id: Number(cat.id), position: index + 2 })} className="yomi-icon-button disabled:opacity-30"><ArrowDown /></button>
+                <button type="button" aria-label={message("up", { name: cat.name })} disabled={pending || index === 0} onClick={() => moveCategory({ id: Number(cat.id), position: index })} className="yomi-icon-button disabled:opacity-30"><ArrowUp /></button>
+                <button type="button" aria-label={message("down", { name: cat.name })} disabled={pending || index === categories.length - 1} onClick={() => moveCategory({ id: Number(cat.id), position: index + 2 })} className="yomi-icon-button disabled:opacity-30"><ArrowDown /></button>
                 {editingId === cat.id ? (
                   <button
-                    onClick={() => handleSaveRename(cat.id)}
+                    data-category-edit="" onClick={() => handleSaveRename(cat.id)}
                     disabled={pending}
                     className="p-1.5 text-yomi-jade hover:bg-yomi-jade/10 rounded transition"
-                    aria-label={"Save name for " + cat.name} data-tooltip="Save Rename"
+                    aria-label={message("saveName", { name: cat.name })} data-tooltip=""
                   >
                     {updating ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -185,20 +208,21 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
                   </button>
                 ) : (
                   <button
-                    disabled={pending} onClick={() => handleStartEdit(cat)}
+                    data-category-edit="" disabled={pending} onClick={() => handleStartEdit(cat)}
                     className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-white/5 rounded transition"
-                    aria-label={"Rename category " + cat.name} data-tooltip="Rename"
+                    aria-label={message("rename", { name: cat.name })} data-tooltip=""
                   >
                     <Edit2 className="h-4 w-4" />
                   </button>
                 )}
                 <button
                   onClick={async () => {
-                    if (await confirm({ title: `Delete “${cat.name}”?`, detail: "The category will be removed. Manga inside it stay in your library.", confirmLabel: "Delete category", danger: true })) deleteCat(parseInt(String(cat.id)));
+                    if (await confirm({ title: message("confirm", { name: cat.name }), detail: copy.deleteDetail,
+                      cancelLabel: t("cancel"), confirmLabel: copy.deleteAction, danger: true })) deleteCat(parseInt(String(cat.id)));
                   }}
-                  disabled={pending} aria-label={`Delete category ${cat.name}`}
+                  disabled={pending} aria-label={message("delete", { name: cat.name })}
                   className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded transition"
-                  data-tooltip="Delete"
+                  data-tooltip=""
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -207,7 +231,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
           ))}
 
           {categories.length === 0 && (
-            <p className="text-center text-sm text-slate-500 py-6">No custom categories created yet.</p>
+            <p className="text-center text-sm text-slate-500 py-6">{copy.empty}</p>
           )}
         </div>
 
@@ -215,8 +239,12 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
         <form onSubmit={handleCreate} className="mt-6 flex gap-2 border-t border-white/5 pt-4">
           <input
             type="text"
-            placeholder="New category name..."
-            aria-label="New category name"
+            dir="auto"
+            placeholder={copy.newName + "…"}
+            aria-label={copy.newName}
+            onKeyDown={event => {
+              if (event.key === "Escape" && event.nativeEvent.isComposing) event.stopPropagation();
+            }}
             value={newCatName}
             onChange={(e) => setNewCatName(e.target.value)}
             className="yomi-field min-w-0"
@@ -229,7 +257,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
             className="yomi-button yomi-button-primary"
           >
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            Add
+            {t("chap_add")}
           </button>
         </form>
       </div>
