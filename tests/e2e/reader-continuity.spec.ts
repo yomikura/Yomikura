@@ -1465,3 +1465,24 @@ test("a paged resume requests the saved image before speculative pages", async (
   await expect.poll(()=>requests.includes(3)).toBe(true);
   expect(reader.records.get(12)).toMatchObject({page:2,read:false});
 });
+
+test("ten successive chapters save each position and reopen at the last page",async({page})=>{
+  test.setTimeout(90000);
+  const state=await fixture(page,{paged:true,saved:2,chapterCount:10,infinite:false});
+  const records=[...state.records];
+  for(const [id,chapter] of records){
+    await expect(page).toHaveURL(new RegExp("/reader/"+id+"$"));
+    await expect(page.locator(".yomi-reader-title strong")).toHaveText(chapter.name);
+    const first=id===12?3:1;
+    for(let n=first;n<=chapter.heights.length;n++){
+      if(n!==first)await readingSurface(page).press("ArrowRight");
+      await expect(pagedImage(page,n)).toHaveCSS("opacity","1");
+    }
+    if(id!==21)await readingSurface(page).press("ArrowRight");
+  }
+  await expect.poll(()=>records.every(([,c])=>c.read && c.page===c.heights.length-1),{timeout:20000}).toBe(true);
+  expect(state.pageFetches).toEqual(records.map(([id])=>id));
+  await page.reload();
+  await expect(page.locator(".yomi-reader-title strong")).toHaveText("Chapter 10");
+  await expect(pagedImage(page,3)).toHaveCSS("opacity","1");
+});

@@ -252,6 +252,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const [checkEntry] = useState(() => deskGuard(location.state?.deskTicket));
   // Fetch chapter details
   const { data: chapterData, isLoading: chapterLoading, isError: chapterError, error: chapterErrorObject } = useQuery({
+    // These three queries are unique to the reader session. A later visit
+    // cannot reuse them. Release inactive data, especially long chapter lists.
+    gcTime: 0,
     queryKey: ["chapter", chapterId, progressTarget.key, sessionToken],
     queryFn: async ({ signal }) => {
       // Sync can invalidate this query while Book Details is mounting.
@@ -374,6 +377,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   ]);
 
   const { data: pagesData, isLoading: pagesLoading, isError: pagesError, error: pagesErrorObject } = useQuery({
+    gcTime: 0,
     queryKey: ["reader-pages", chapterId, progressTarget.key, sessionToken, incognitoAtEntry],
     queryFn: async ({ signal }) => {
       const loaded = await loadReaderChapterPages(progressTarget, Number(chapterId), chapter!, signal,incognitoAtEntry);
@@ -419,6 +423,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const sequencePolicy = useRef<ChapterPolicy>();
   if (chapter && !sequencePolicy.current) sequencePolicy.current = bookPolicy(chapterPolicies, progressTarget, chapter.mangaId);
   const readingSequence = useQuery({
+    gcTime: 0,
     queryKey: ["reading-sequence", progressTarget.key, sessionToken],
     queryFn: async ({ signal }) => {
       const observedBookmarks=bookmarkRevision.current;
