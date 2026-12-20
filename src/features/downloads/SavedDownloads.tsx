@@ -163,7 +163,7 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
           {group.map(chapter => <div className="saved-chapter" key={chapter.cacheKey}>
             <div>
               <strong dir="auto">{chapter.name}</strong>
-              <small>{chapter.pinned ? t("dq_pinned")+" · " : ""}{t("dq_pages",{count:chapter.pageCount})} · {chapter.totalSizeBytes ? storageSize(chapter.totalSizeBytes,language) : t("dq_unknown")}</small>
+              <small>{chapter.pinned ? t("dq_pinned")+" · " : ""}{t("reader_chapter_page_count",{count:chapter.pageCount})} · {chapter.totalSizeBytes ? storageSize(chapter.totalSizeBytes,language) : t("dq_unknown")}</small>
             </div>
             <button type="button" className="yomi-icon-button" aria-pressed={!!chapter.pinned}
               aria-label={t("dq_keep",{name:chapter.name})} data-tooltip={t("dq_protect")}

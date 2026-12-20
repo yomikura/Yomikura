@@ -13,7 +13,7 @@ const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600
   + '<rect x="350" width="50" height="180" fill="#3a2e61"/></svg>';
 
 async function fixture(page: Page, count = 1, firstChapterSaved = false,
-  { readableCover = true, pureBlack = false }: { readableCover?: boolean; pureBlack?: boolean } = {}) {
+  { readableCover = true, pureBlack = false, language="en" }: { readableCover?: boolean; pureBlack?: boolean; language?:string } = {}) {
   const categories = [{ id: 2, name: "Reading", order: 1 }, { id: 3, name: "Up next", order: 2 }];
   let selectedCategories = [2];
   const metadata = new Map<string, string>();
@@ -22,14 +22,14 @@ async function fixture(page: Page, count = 1, firstChapterSaved = false,
     isRead: false, lastPageRead: index ? 0 : 1, pageCount: 4, isBookmarked: false,
     isDownloaded: firstChapterSaved && index === 0, uploadDate: "2026-11-03", scanlator: "Fixture",
   }));
-  await page.addInitScript(({ backend, pureBlack }) => {
+  await page.addInitScript(({ backend, pureBlack, language }) => {
     localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: "11111111-1111-4111-8111-111111111111" } }));
     localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: {
-      mockMode: false, serverBaseUrl: backend, connectionStatus: "connected", autoDownloadCount: 0,
+      language,mockMode: false, serverBaseUrl: backend, connectionStatus: "connected", autoDownloadCount: 0,
       themeMode: pureBlack ? "dark" : "light", colorPalette: "moonstone", coverDynamicTheme: true,
       experience: { pureBlack },
     } }));
-  }, { backend, pureBlack });
+  }, { backend, pureBlack, language });
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend) return route.abort("connectionrefused");
     const { query, variables = {}, operationName } = route.request().postDataJSON();
@@ -426,4 +426,26 @@ test("Book Details reaches every range of a 10037 chapter series", async ({page}
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText("Chapter 4999");
   await expect(rows.last()).toContainText("Chapter 5001");
+});
+
+test("chapter range keeps keyboard focus at both ends of a localized list",async({page})=>{
+  await page.setViewportSize({width:1024,height:768});
+  await fixture(page,10037,false,{language:"de"});
+  const select=page.getByRole("combobox",{name:"Kapitelbereich"});
+  const next=page.getByRole("button",{name:"Nächster Bereich"});
+  const prev=page.getByRole("button",{name:"Vorheriger Bereich"});
+  await expect(select).toHaveText("1–200 von 10.037");
+  await next.press("Enter");
+  await expect(select).toHaveText("201–400 von 10.037");
+  await prev.press("Enter");
+  await expect(prev).toBeDisabled();
+  await expect(select).toBeFocused();
+  await chooseOption(select,"49");
+  await next.press("Space");
+  await expect(next).toBeDisabled();
+  await expect(select).toBeFocused();
+  await expect(select).toHaveText("10.001–10.037 von 10.037");
+  await expect(page.locator(".yomi-chapter-row")).toHaveCount(37);
+  expect(await select.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await expect(page).toHaveURL(/manga\/42$/);
 });
