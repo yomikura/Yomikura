@@ -116,7 +116,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 75 * 1024, // only the selected locale, including storage, queues and first-run recovery
+  readingTranslationPerLanguageBytes: 78 * 1024, // selected language only, including first-book, import and phone transfer guidance
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -146,6 +146,7 @@ try {
   const javascript = sizes.filter((item) => item.file.endsWith(".js"));
   const javascriptBytes = javascript.reduce((sum, item) => sum + item.bytes, 0);
   const deviceRecoveryBytes = javascript.filter(({ file }) => /^DeviceRecoveryPanel-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const restoreStyles = sizes.find(({file}) => /^RestoreBackupDialog-[\w-]+\.css$/.test(path.basename(file)))?.bytes ?? 0;
   const restoreToolsBytes = javascript.filter(({ file }) => /^(RestoreBackupDialog|backupUpload)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const pageArchiveBytes = javascript.filter(({ file }) => /^pageArchive-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const coverActionsBytes = javascript.filter(({ file }) => /^CoverActions-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -293,7 +294,7 @@ try {
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const extensionStyles = sizes.find(({file})=>/^ExtensionsPage-[\w-]+\.css$/.test(path.basename(file)))?.bytes;
   if(!extensionStyles || extensionStyles>2048)failures.push("Extension feedback styles must stay lazy and fit 2 KiB.");
-  const sharedBytes = totalBytes - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");
@@ -302,7 +303,8 @@ try {
   if (identityBytes > limits.identityBytes) failures.push(`identity artwork is ${identityBytes} bytes`);
   if (javascriptBytes - optionalBytes > limits.javascriptBytes) failures.push(`JavaScript output excluding lazy tools is ${javascriptBytes - optionalBytes} bytes`);
   if (deviceRecoveryBytes > limits.deviceRecoveryBytes) failures.push(`device recovery is ${deviceRecoveryBytes} bytes`);
-  if (restoreToolsBytes > limits.restoreToolsBytes) failures.push(`restore tools are ${restoreToolsBytes} bytes`);
+  if (!restoreStyles || restoreToolsBytes + restoreStyles > limits.restoreToolsBytes)
+    failures.push(`Restore tools must stay lazy and fit 8 KiB including styles (${restoreToolsBytes} JS + ${restoreStyles} CSS)`);
   if (pageArchiveBytes > limits.pageArchiveBytes) failures.push(`CBZ export is ${pageArchiveBytes} bytes`);
   if (coverActionsBytes > limits.coverActionsBytes) failures.push(`Cover actions are ${coverActionsBytes} bytes`);
   if (libraryIdentityBytes > limits.libraryIdentityBytes) failures.push(`Library identity tools are ${libraryIdentityBytes} bytes`);
@@ -349,7 +351,7 @@ try {
   console.log(`Identity artwork: ${identityBytes} bytes`);
   console.log(`Runtime license notices: ${licenseNoticeBytes} bytes (separate bounded text allowance)`);
   console.log(`Device recovery: ${deviceRecoveryBytes} bytes (separately loaded from Backups)`);
-  console.log(`Restore tools: ${restoreToolsBytes} bytes (loaded when reviewing a backup)`);
+  console.log(`Restore tools: ${restoreToolsBytes} JS + ${restoreStyles} CSS bytes (loaded when reviewing a backup)`);
   console.log(`CBZ export: ${pageArchiveBytes} bytes (loaded when exporting a chapter)`);
   console.log(`Cover actions: ${coverActionsBytes} bytes (loaded on book details)`);
   console.log(`Library identity tools: ${libraryIdentityBytes} bytes (loaded in Connection settings)`);

@@ -490,3 +490,44 @@ test("Escape dismisses only the restore choices and returns to the file control 
   expect(state.exports).toBe(0);
   expect(state.validations).toBe(0);
 });
+
+test("phone backup guidance explains the destination before any validation upload",async({context,page},info)=>{
+  const state=await connectFixture(context);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/settings/backup");
+  await expect(page.getByText(/tachibk file from Mihon/)).toBeVisible();
+  const file=page.locator('input[accept=".tachibk"]');
+  await file.setInputFiles({name:"phone-example.tachibk",mimeType:"application/gzip",buffer:archive});
+  const picker=page.getByRole("dialog",{name:"Choose what to restore"});
+  const review=picker.getByRole("button",{name:"Review restore"});
+  await expect(review).toHaveAccessibleDescription(new RegExp("entire file to "+backend));
+  await expect(picker.getByText(/entire file to/)).toBeInViewport();
+  await expect(picker.getByRole("heading")).toBeInViewport({ratio:1});
+  await expect(picker.getByText(/phone-example/)).toBeInViewport({ratio:1});
+  await expect(review).toBeInViewport({ratio:1});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.screenshot({path:info.outputPath("review.png")});
+  await picker.locator("summary").press("Enter");
+  await expect(picker.getByText(/won’t apply phone settings or transfer downloaded pages/)).toBeVisible();
+  await expect(picker.getByText(/Some sources may need an extension/)).toBeVisible();
+  await expect(picker.locator("details")).not.toContainText(/filter/i);
+  await page.screenshot({path:info.outputPath("phone.png")});
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  expect([state.validations,state.restores,state.exports]).toEqual([0,0,0]);
+});
+
+test("phone review sends one validation and final Cancel never starts a restore", async({context,page})=>{
+  const state=await connectFixture(context);
+  await page.goto("/settings/backup");
+  await page.locator('input[accept=".tachibk"]').setInputFiles({name:"example.tachibk",mimeType:"application/gzip",buffer:archive});
+  const picker=page.getByRole("dialog",{name:"Choose what to restore"});
+  await expect(picker).toBeVisible();
+  expect(state.validations).toBe(0);
+  await reviewRestore(page);
+  const confirmation=page.getByRole("alertdialog");
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(confirmation).toHaveCount(0);
+  expect([state.validations,state.restores,state.exports]).toEqual([1,0,0]);
+});

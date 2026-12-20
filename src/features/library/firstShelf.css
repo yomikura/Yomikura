@@ -65,13 +65,13 @@
 .shelf-route {
   display: flex; align-items: center; gap: 18px; min-height: 110px; padding: 22px 21px;
   background: var(--ink-900); border: 1px solid var(--line-strong); border-radius: 16px;
-  text-align: left; color: var(--text-strong); line-height: 1.35;
+  text-align: start; overflow-wrap:anywhere; color: var(--text-strong); line-height: 1.35;
 }
 .shelf-symbol { width: 56px; height: 60px; flex: none; color: var(--shelf-ember); }
 .shelf-route:last-child .shelf-symbol { color: var(--text-muted); }
 .shelf-route b { font-size: 17px; font-weight: 610; letter-spacing: -.025em; }
 .shelf-route small { display: block; margin-top: 6px; font-weight: 420; color: var(--text-muted); font-size: 13px; }
-.shelf-route .lucide { margin-left: auto; width: 18px; height: 18px; flex: none; color: var(--text-muted); }
+.shelf-route .lucide { margin-inline-start: auto; width: 18px; height: 18px; flex: none; color: var(--text-muted); }
 .shelf-route:hover { border-color: var(--shelf-ember); background: color-mix(in srgb,var(--shelf-ember) 6%,var(--ink-900)); }
 .shelf-route:hover .lucide { color: var(--shelf-ember); }
 .shelf-demo { margin-top: clamp(15px,2.7svh,31px); width: min(100%,460px); gap: 6px; color: var(--text-muted); font-size: 14px; }

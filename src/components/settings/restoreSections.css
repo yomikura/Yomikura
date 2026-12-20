@@ -1,0 +1,17 @@
+/* Only the choices scroll, keeping the upload destination beside Review. */
+dialog.restore-sections {
+  margin:auto; width:min(94vw,640px); max-height:94dvh; color:var(--text);
+  overflow:auto; overflow-wrap:anywhere;
+}
+.restore-sections::backdrop { background:#0009 }
+.restore-sections form { display:grid; gap:12px; max-height:calc(94dvh - 46px); grid-template-rows:auto minmax(112px,1fr) auto auto }
+.restore-sections .restore-options { overflow:auto; overscroll-behavior:contain; padding:5px 10px 5px 5px; border-block:1px solid var(--line) }
+.restore-sections .yomi-preference-toggle {padding-block:8px}
+.restore-sections .yomi-dialog-actions {margin:0; flex-wrap:wrap}
+.restore-sections form>p,.restore-sections details {font-size:14px;line-height:1.5}
+.restore-sections summary {cursor:pointer; font-weight:600; color:rgb(var(--yomi-signature)); padding-block:8px}
+.restore-sections details p {margin-bottom:8px}
+@media(max-height:540px) {
+  .restore-sections form {max-height:none;grid-template-rows:auto}
+  .restore-sections .restore-options {overflow:visible}
+}

@@ -1,23 +1,26 @@
+import "./restoreSections.css";
 import { useLayoutEffect, useId, useRef, useState } from "react";
 import type { RestoreFlags, RestoreSelection } from "../../api/suwayomi/backupUpload";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { TranslationKey } from "../../locales/translations";
 
-const sections: { key: keyof RestoreFlags; label: TranslationKey; detail: TranslationKey; requiresBooks?: true }[] = [
-  { key: "includeManga", label: "restore_books", detail: "restore_books_detail" },
-  { key: "includeCategories", label: "restore_categories", detail: "restore_collections_detail" },
-  { key: "includeChapters", label: "restore_chapters", detail: "book_chapters_detail", requiresBooks: true },
-  { key: "includeHistory", label: "restore_history_label", detail: "restore_history_detail", requiresBooks: true },
-  { key: "includeTracking", label: "restore_tracker_links", detail: "restore_trackers_detail", requiresBooks: true },
-  { key: "includeClientData", label: "restore_client_data", detail: "restore_client_detail" },
-  { key: "includeServerSettings", label: "restore_server_settings", detail: "restore_server_detail" },
+const sections: [keyof RestoreFlags,TranslationKey,TranslationKey,boolean?][] = [
+  ["includeManga","restore_books","restore_books_detail"],
+  ["includeCategories","restore_categories","restore_collections_detail"],
+  ["includeChapters","restore_chapters","book_chapters_detail",true],
+  ["includeHistory","restore_history_label","restore_history_detail",true],
+  ["includeTracking","restore_tracker_links","restore_trackers_detail",true],
+  ["includeClientData","restore_client_data","restore_client_detail"],
+  ["includeServerSettings","restore_server_settings","restore_server_detail"],
 ];
 
-export default function RestoreBackupDialog({ fileName, onSelect }: { fileName: string; onSelect: (selection: RestoreSelection | null) => void }) {
+export default function RestoreBackupDialog({ fileName, server, onSelect }: { fileName: string; server: string; onSelect: (selection: RestoreSelection | null) => void }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const description = useId();
+  const upload = useId();
+  const destination=new URL(server);
   const [choices, setChoices] = useState<RestoreFlags>({
     includeManga: true, includeCategories: true, includeChapters: true, includeHistory: true,
     includeTracking: true, includeClientData: true, includeServerSettings: false,
@@ -28,7 +31,7 @@ export default function RestoreBackupDialog({ fileName, onSelect }: { fileName: 
     includeHistory: choices.includeManga && choices.includeHistory,
     includeTracking: choices.includeManga && choices.includeTracking,
   };
-  const selected = sections.filter((section) => flags[section.key]).map((section) => t(section.label));
+  const selected = sections.filter(([key])=>flags[key]).map(([,label])=>t(label));
 
   // Let the browser restore focus before React removes the dialog node.
   useLayoutEffect(() => {
@@ -38,10 +41,10 @@ export default function RestoreBackupDialog({ fileName, onSelect }: { fileName: 
   }, []);
 
   return <dialog ref={dialog} aria-modal="true" onKeyDown={event=>event.stopPropagation()}
-    aria-labelledby={title} aria-describedby={description}
-    className="yomi-dialog m-auto max-h-[90dvh] overflow-y-auto text-[var(--text)] backdrop:bg-black/60"
+    aria-labelledby={title} aria-describedby={description+" "+upload}
+    className="yomi-dialog restore-sections"
     onCancel={(event) => { event.preventDefault(); onSelect(null); }}>
-    <form className="space-y-4" onSubmit={(event) => {
+    <form onSubmit={(event) => {
       event.preventDefault();
       if (selected.length) onSelect({ flags, sections: selected });
     }}>
@@ -49,17 +52,27 @@ export default function RestoreBackupDialog({ fileName, onSelect }: { fileName: 
         <h2 id={title}>{t("choose_restore_sections")}</h2>
         <p id={description} className="break-all">{t("restore_select_from", { file: fileName })}</p>
       </div>
-      <fieldset className="grid gap-2" aria-label={t("backup_sections")}>
-        {sections.map((section) => <label key={section.key} className="yomi-preference-toggle">
-          <span><strong>{t(section.label)}</strong><small>{t(section.detail)}{section.requiresBooks && ` ${t("restore_requires_books")}`}</small></span>
-          <input type="checkbox" aria-label={t(section.label)} checked={flags[section.key]}
-            disabled={section.requiresBooks && !flags.includeManga}
-            onChange={(event) => setChoices({ ...choices, [section.key]: event.target.checked })} />
+      <div className="restore-options">
+      <details>
+        <summary>{t("restore_phone")}</summary>
+        <p>{t("restore_phone_data")}</p>
+        <p>{t("restore_phone_help")}</p>
+      </details>
+      <fieldset aria-label={t("backup_sections")}>
+        {sections.map(([key,label,detail,requiresBooks]) => <label key={key} className="yomi-preference-toggle">
+          <span><strong>{t(label)}</strong><small>{t(detail)}{requiresBooks && ` ${t("restore_requires_books")}`}</small></span>
+          <input type="checkbox" aria-label={t(label)} checked={flags[key]}
+            disabled={requiresBooks && !flags.includeManga}
+            onChange={(event) => setChoices({ ...choices, [key]: event.target.checked })} />
         </label>)}
       </fieldset>
+      </div>
+      <p id={upload}>
+        {t("restore_upload_notice",{server:destination.origin+destination.pathname.replace(/\/$/,"")})}
+      </p>
       <div className="yomi-dialog-actions">
         <button type="button" autoFocus className="yomi-button yomi-button-secondary" onClick={() => onSelect(null)}>{t("cancel")}</button>
-        <button type="submit" className="yomi-button yomi-button-primary" disabled={!selected.length}>{t("review_restore")}</button>
+        <button type="submit" aria-describedby={upload} className="yomi-button yomi-button-primary" disabled={!selected.length}>{t("review_restore")}</button>
       </div>
     </form>
   </dialog>;

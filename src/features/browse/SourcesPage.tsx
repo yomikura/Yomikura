@@ -117,7 +117,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
     <header className="yomi-workspace-head"><div><h1>{t("discover")}</h1></div><div className="flex flex-wrap items-center justify-end gap-2">
       {installed.length > 0 && <button className="yomi-button yomi-button-secondary" aria-haspopup="dialog"
         onClick={() => setOrganizing(true)}>Source visibility{visibility.length ? " · " + sources.length + "/" + installed.length : ""}</button>}
-      <Link to="/browse/extensions" className="yomi-button yomi-button-secondary"><Puzzle aria-hidden="true" />Add sources</Link>
+      <Link to="/browse/extensions" className="yomi-button yomi-button-secondary"><Puzzle aria-hidden="true" />{t("shelf_sources")}</Link>
       <Link to="/browse/extension-repos" className="yomi-icon-button" aria-label={t("manage_stores")}><RadioTower aria-hidden="true" /></Link>
       <SettingsLink to="/settings/browse" className="yomi-icon-button" aria-label={t("browsing_preferences")}><Settings aria-hidden="true" /></SettingsLink>
     </div></header>
@@ -146,7 +146,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
       </div>
       {unavailable && <p role="status">Choose another source to search.</p>}
     </form>}
-    {sources.some(source => source.lang === "localsourcelang") && <div className="yomi-discover-guide"><BookOpen aria-hidden="true" /><div><h2>{t("discover_local_title")}</h2><p>{t("discover_local_hint")}</p></div><SettingsLink className="yomi-button yomi-button-secondary" to="/settings/advanced">{t("import_options")}</SettingsLink></div>}
+    {sources.some(source => source.lang === "localsourcelang") && <div className="yomi-discover-guide"><BookOpen aria-hidden="true" /><div><h2>{t("discover_local_title")}</h2><p>{t(sources.length===1?"shelf_extension":"discover_local_hint")}</p></div><SettingsLink className="yomi-button yomi-button-secondary" to="/settings/advanced">{t("import_options")}</SettingsLink></div>}
     {sources.length > 1 && <div className="discover-filter">
       <input className="yomi-field" type="search" placeholder="Filter sources by name or code" aria-label="Filter sources" value={filter} onChange={event => setBrowse({filter:event.target.value})} />
       {!matches.length && <p role="status">No matching sources.</p>}
@@ -166,7 +166,7 @@ function Sources({ backend }: { backend: ProgressBackend }) {
     {!sources.length && installed.length > 0 && <div className="yomi-route-empty">
       <h2>All sources are hidden</h2><button className="yomi-button yomi-button-secondary" onClick={() => setOrganizing(true)}>Review visibility</button>
     </div>}
-    {installed.length === 0 && <div className="yomi-route-empty"><Compass aria-hidden="true" /><h2>{t("no_sources")}</h2><p>{t(experience.applyContentFilterToInstalled ? "discover_preferences_hint" : "add_reading_source")}</p><Link className="yomi-button yomi-button-primary" to="/browse/extensions">{t("open_extensions")}</Link></div>}
+    {installed.length === 0 && <div className="yomi-route-empty"><Compass aria-hidden="true" /><h2>{t("no_sources")}</h2><p>{t(experience.applyContentFilterToInstalled ? "discover_preferences_hint" : "shelf_extension")}</p><Link className="yomi-button yomi-button-primary" to="/browse/extensions">{t("open_extensions")}</Link></div>}
   </div>;
 }
 

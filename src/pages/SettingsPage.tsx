@@ -840,7 +840,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
 
           {activeTab === "about" && <AboutSettingsPanel />}
           {restoreDraft && <Suspense fallback={<p role="status">{t("opening_restore_options")}</p>}>
-            <RestoreBackupDialog fileName={restoreDraft.file.name} onSelect={selectRestoreSections} />
+            <RestoreBackupDialog server={restoreDraft.server} fileName={restoreDraft.file.name} onSelect={selectRestoreSections} />
           </Suspense>}
         </div>
 

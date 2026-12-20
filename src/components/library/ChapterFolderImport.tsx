@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { assertLibrarySession } from "../../api/suwayomi/librarySession";
@@ -22,14 +22,14 @@ function imageChapter(files: File[]) {
   return { folder, pages: pages.sort((a, b) => naturalOrder.compare(a.name, b.name)) };
 }
 
-export function ChapterFolderImport({ backend, reportedPath }: { backend: ProgressBackend; reportedPath: string }) {
+export function ChapterFolderImport({ backend, reportedPath, current }: { backend: ProgressBackend; reportedPath: string; current:()=>boolean }) {
   const [selection, setSelection] = useState<ReturnType<typeof imageChapter>>();
   const [title, setTitle] = useState("");
   const [chapter, setChapter] = useState("");
   const [phase, setPhase] = useState<"ready" | "packing" | "copying">("ready");
   const [status, setStatus] = useState<{ message: string; error?: boolean }>();
   const transfer = useRef<AbortController>();
-  useEffect(() => () => transfer.current?.abort(), []);
+  useLayoutEffect(() => () => transfer.current?.abort(), []);
 
   const pickFolder = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.currentTarget.files ?? [])];
@@ -48,7 +48,7 @@ export function ChapterFolderImport({ backend, reportedPath }: { backend: Progre
 
   const importFolder = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selection || !title.trim() || !chapter.trim() || transfer.current) return;
+    if (!selection || !title.trim() || !chapter.trim() || transfer.current || !current()) return;
     const controller = new AbortController();
     transfer.current = controller;
     const { signal } = controller;
@@ -62,7 +62,7 @@ export function ChapterFolderImport({ backend, reportedPath }: { backend: Progre
       const bytes = new Uint8Array(await archive.arrayBuffer());
       await assertLibrarySession(backend.serverBaseUrl, backend.libraryId);
       signal.throwIfAborted();
-      if (!isSelectedLibrary(backend)) throw new Error("The connected library changed. Choose the folder again.");
+      if (!current() || !isSelectedLibrary(backend)) throw new Error("The connected library changed. Choose the folder again.");
       const metadata = JSON.stringify({ serverBaseUrl: backend.serverBaseUrl, reportedPath, title: title.trim(), chapter: chapter.trim() })
         .replace(/[\u007f-\uffff]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
       setPhase("copying");

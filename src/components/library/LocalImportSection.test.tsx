@@ -23,7 +23,7 @@ vi.mock("../../stores/useSettingsStore", () => {
 
 afterEach(() => vi.resetAllMocks());
 
-it.each(["closed", "changed", "unchanged"])("checks the import owner before copying when %s", async (outcome) => {
+it.each(["closed", "changed", "refreshed", "unchanged"])("checks the import owner before copying when %s", async (outcome) => {
   fixture.invoke.mockResolvedValueOnce({ path: "test/local", supportsEpub: false })
     .mockResolvedValueOnce({ imported: ["sample.cbz"], error: null });
   fixture.selected.mockReturnValue(outcome !== "changed");
@@ -40,9 +40,13 @@ it.each(["closed", "changed", "unchanged"])("checks the import owner before copy
   await act(async () => { input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   expect(read).toHaveBeenCalledOnce();
   if (outcome === "closed") await view.unmount();
+  if (outcome === "refreshed") {
+    fixture.invoke.mockReset().mockResolvedValue({ path: "test/local", supportsEpub: false });
+    await act(async()=>{await client.refetchQueries({queryKey:["managed-import-target"]})});
+  }
   await act(async () => { release(); await pending; });
   if (outcome !== "closed") {
-    await waitForRender(() => expect(view.container.textContent).toContain(outcome === "changed" ? "library changed" : "copied and verified"));
+    await waitForRender(() => expect(view.container.textContent).toContain(outcome === "unchanged" ? "copied and verified" : "library changed"));
     expect(fixture.verify).toHaveBeenCalledWith(fixture.backend.serverBaseUrl, fixture.backend.libraryId);
     await view.unmount();
   }
