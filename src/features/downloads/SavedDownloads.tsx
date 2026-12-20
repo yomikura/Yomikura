@@ -74,26 +74,27 @@ function CancelledPages({owner}: {owner: RetentionScope}) {
       </label>
       <p>{t("retention_shorten")}</p>
     </div>}
-    {retry !== undefined && <p role="alert">Storage change unconfirmed. <button className="yomi-text-link" disabled={pending} onClick={()=>void change(retry.enabled,retry.patch)}>Retry</button></p>}
+    {retry !== undefined && <p role="alert">{t("dq_unconfirmed")} <button className="yomi-text-link" disabled={pending} onClick={()=>void change(retry.enabled,retry.patch)}>{t("retry")}</button></p>}
   </div>;
 }
 
 export function StoragePanel({ savedBytes, onReview }: { savedBytes: number; onReview: () => void }) {
+  const {t,language}=useTranslation();
   const { cachedChapters, storageUsage, storageQuota } = useDownloadStore();
   const owner = useProgressBackend();
   const complete = cachedChapters.every(chapter => chapter.totalSizeBytes > 0);
   return <div className="saved-space">
     <StorageLocations chapters={cachedChapters} />
     <aside className="storage-map">
-      <header><h2>Device storage</h2><HardDrive aria-hidden="true" /></header>
+      <header><h2>{t("dq_storage")}</h2><HardDrive aria-hidden="true" /></header>
       {storageQuota > 0 ? <>
-        <p><strong>{storageSize(storageUsage)}</strong> of ~{storageSize(storageQuota)}</p>
-        {storageUsage >= storageQuota*.9 && <p role="status">Less than 10% of estimated site storage remains. Review saved copies before downloading more.</p>}
-        <progress value={storageUsage} max={storageQuota} aria-label="Estimated site storage used" />
-      </> : <p role="status">Storage estimate unavailable</p>}
-      <p className="storage-total">Offline chapters in this library <strong>{!savedBytes && !complete ? "Unknown" : (complete ? "" : "At least ") + storageSize(savedBytes)}</strong></p>
-      <p className="storage-hint">The estimated {isTauri() ? "WebView2" : "browser"} quota includes other site data. Free disk space may differ.</p>
-      {cachedChapters.length > 0 && <button type="button" className="yomi-button yomi-button-secondary" onClick={onReview}>Review copies</button>}
+        <p><strong>{storageSize(storageUsage,language)}</strong> {t("dq_quota",{size:storageSize(storageQuota,language)})}</p>
+        {storageUsage >= storageQuota*.9 && <p role="status">{t("dq_low")}</p>}
+        <progress value={storageUsage} max={storageQuota} aria-label={t("dq_estimate")} />
+      </> : <p role="status">{t("dq_no_estimate")}</p>}
+      <p className="storage-total">{t("dq_offline")} <strong>{!savedBytes && !complete ? t("dq_unknown") : complete ? storageSize(savedBytes,language) : t("dq_minimum",{size:storageSize(savedBytes,language)})}</strong></p>
+      <p className="storage-hint">{t("dq_hint",{host:isTauri()?"WebView2":t("dq_browser")})}</p>
+      {cachedChapters.length > 0 && <button type="button" className="yomi-button yomi-button-secondary" onClick={onReview}>{t("dq_review")}</button>}
     </aside>
       {owner && (owner.isDemo || owner.libraryId) && <CancelledPages owner={owner} key={retentionKey(owner)} />}
   </div>;
@@ -111,7 +112,7 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
   onRetry: (id: number) => Promise<void>;
   onDelete: (chapter: CachedChapter) => Promise<void>;
 }) {
-  const { t } = useTranslation();
+  const { t,language } = useTranslation();
   const active = Object.entries(activeDownloads);
 
   const { serverBaseUrl, mockMode, activeProfileId } = useSettingsStore();
@@ -131,15 +132,15 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
   if (activeOnly && !active.length) return null;
   return <section className="space-y-3 saved-copies">
     <div className="flex items-center justify-between gap-3" data-empty={!activeOnly && !chapters.length && !active.length || undefined}>
-      <h2>{activeOnly ? "Offline saves" : t("saved_chapters")}</h2>
+      <h2>{t(activeOnly?"dq_jobs":"saved_chapters")}</h2>
       {!activeOnly && <small>{t("offline_count", { count: chapters.length })}</small>}
     </div>
     {active.map(([id, progress]) => {
-      const label = [progress.mangaTitle, progress.chapterName].filter(Boolean).join(" · ") || "Chapter download";
-      return <div key={id} className="yomi-commandbar"><div className="yomi-commandbar-copy"><TransferGlyph job={progress} /><div><strong>{progress.pausing ? "Pausing…" : progress.userPaused ? "Paused on this device" : progress.waitingForNetwork ? "Waiting for an unmetered connection" : progress.status === "queued" ? "Queued" : progress.status === "error" ? progress.repair ? "Repair needs attention" : "Download needs attention" : progress.repair ? "Repairing" : "Saving"} · {label}</strong><span>{progress.total ? `${progress.progress} of ${progress.total} pages` : "Preparing pages"}{progress.attempts ? ` · attempt ${progress.attempts}` : ""}{progress.error ? ` · ${progress.error}` : ""}</span>{progress.total > 0 && <progress value={progress.progress} max={progress.total} aria-label={label} />}</div></div><div className="flex items-center gap-2">{progress.status!=="error" && <button type="button" className="yomi-button yomi-button-secondary"
-        disabled={progress.pausing} aria-label={(progress.userPaused?"Resume save · ":"Pause save · ")+label}
-        onClick={()=>void onHold(Number(id),!!progress.userPaused)}>{progress.userPaused?"Resume":"Pause"}</button>}
-      {progress.status === "error" && <button className="yomi-button yomi-button-secondary" onClick={() => void onRetry(Number(id))}>Retry</button>}<button className="yomi-icon-button danger" aria-label={`Cancel download · ${label}`} onClick={() => onCancel(Number(id))}><X /></button></div></div>;
+      const label = [progress.mangaTitle, progress.chapterName].filter(Boolean).join(" · ") || t("chapter_download_action");
+      return <div key={id} className="yomi-commandbar"><div className="yomi-commandbar-copy"><TransferGlyph job={progress} /><div><strong>{t(progress.pausing?"dq_pausing":progress.userPaused?"dq_stopped":progress.waitingForNetwork?"dq_metered":progress.status==="queued"?"ext_queued":progress.status==="error"?progress.repair?"dq_broken":"dq_error":progress.repair?"dq_repairing":"dq_saving")} · <bdi>{label}</bdi></strong><span>{progress.total ? t("dq_progress",{done:progress.progress,total:progress.total}) : t("wait_pages")}{progress.attempts ? " · "+t("dq_attempt",{count:progress.attempts}) : ""}{progress.error ? " · "+(progress.error.startsWith("Device storage is full.")?t("dq_full"):/^(Incomplete image|The image was interrupted)\./.test(progress.error)?t("dq_interrupted"):progress.error) : ""}</span>{progress.total > 0 && <progress value={progress.progress} max={progress.total} aria-label={label} />}</div></div><div className="flex items-center gap-2">{progress.status!=="error" && <button type="button" className="yomi-button yomi-button-secondary"
+        disabled={progress.pausing} aria-label={t(progress.userPaused?"dq_resume_save":"dq_pause_save",{name:label})}
+        onClick={()=>void onHold(Number(id),!!progress.userPaused)}>{t(progress.userPaused?"resume_reading":"dq_pause")}</button>}
+      {progress.status === "error" && <button className="yomi-button yomi-button-secondary" onClick={() => void onRetry(Number(id))}>{t("retry")}</button>}<button className="yomi-icon-button danger" aria-label={t("dq_cancel",{name:label})} onClick={() => onCancel(Number(id))}><X /></button></div></div>;
     })}
 
     {!activeOnly && !chapters.length && !active.length && <div className="yomi-route-empty"><div>
@@ -158,20 +159,20 @@ export function SavedDownloads({ activeOnly, chapters, activeDownloads, repairAv
           <BookLink className="yomi-row-title" bookId={id}>{first.mangaTitle}</BookLink>
         </div>
         <details open={group.length === 1}>
-          <summary>{group.length} {group.length === 1 ? "chapter" : "chapters"} <ChevronDown aria-hidden="true" /></summary>
+          <summary>{t(group.length===1?"update_chapter":"update_chapters",{count:group.length})} <ChevronDown aria-hidden="true" /></summary>
           {group.map(chapter => <div className="saved-chapter" key={chapter.cacheKey}>
             <div>
-              <strong>{chapter.name}</strong>
-              <small>{chapter.pinned ? "Pinned · " : ""}{chapter.pageCount} pages · {chapter.totalSizeBytes ? storageSize(chapter.totalSizeBytes) : "Size unknown"}</small>
+              <strong dir="auto">{chapter.name}</strong>
+              <small>{chapter.pinned ? t("dq_pinned")+" · " : ""}{t("dq_pages",{count:chapter.pageCount})} · {chapter.totalSizeBytes ? storageSize(chapter.totalSizeBytes,language) : t("dq_unknown")}</small>
             </div>
             <button type="button" className="yomi-icon-button" aria-pressed={!!chapter.pinned}
-              aria-label={"Keep offline · "+chapter.name} data-tooltip="Protect from automatic cleanup"
+              aria-label={t("dq_keep",{name:chapter.name})} data-tooltip={t("dq_protect")}
               onClick={()=>void onPin(chapter)}><Pin aria-hidden="true" className={chapter.pinned?"fill-current text-yomi-jade":""}/></button>
-            <Link to={`/reader/${chapter.id}`}>Read</Link>
+            <Link to={`/reader/${chapter.id}`}>{t("dq_read")}</Link>
             <button type="button" className="yomi-icon-button" disabled={!repairAvailable || !!activeDownloads[chapter.id]}
-              aria-label={`Repair download of ${chapter.name}`} data-tooltip={repairAvailable ? "Repair download" : "Reconnect to repair the download"}
+              aria-label={t("dq_repair_named",{name:chapter.name})} data-tooltip={t(repairAvailable?"dq_repair":"dq_connect")}
               onClick={() => void onRepair(chapter)}><Wrench aria-hidden="true" /></button>
-            <button type="button" className="yomi-icon-button danger" aria-label={`Remove offline download ${chapter.name}`}
+            <button type="button" className="yomi-icon-button danger" aria-label={t("dq_remove",{name:chapter.name})}
               onClick={() => void onDelete(chapter)}><Trash2 aria-hidden="true" /></button>
           </div>)}
         </details>

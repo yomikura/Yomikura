@@ -40,13 +40,14 @@ const group = (items: Queue) => {
   return groups;
 };
 
+class RetryStopped extends Error {}
 const ManageCopies = lazy(() => import("./ManageCopies"));
 export default function DownloadsPage() {
-  const { t } = useTranslation();
+  const { t,language } = useTranslation();
   const { confirm, notify } = useFeedback();
   const { cachedChapters, activeDownloads, loadCachedChapters, cancelDownload, retryDownload, repairChapter, restoreDownloadJobs, recoveryError } = useDownloadStore();
   const savedBytes = cachedChapters.reduce((sum, chapter) => sum + (chapter.totalSizeBytes || 0), 0);
-  const sizeLabel = cachedChapters.every(c=>c.totalSizeBytes>0)?formatBytes(savedBytes):savedBytes?"At least "+formatBytes(savedBytes):"Size unknown";
+  const sizeLabel = cachedChapters.every(c=>c.totalSizeBytes>0)?formatBytes(savedBytes,language):savedBytes?t("dq_minimum",{size:formatBytes(savedBytes,language)}):t("dq_unknown");
   const { activeProfileId, serverBaseUrl, connectionStatus, mockMode } = useSettingsStore();
   const queryClient = useQueryClient();
   const marker = rememberedLibrary(serverBaseUrl)?.marker;
@@ -104,10 +105,10 @@ export default function DownloadsPage() {
             sent++;
           } catch {
             if(current())alertSignal("downloadError",backend,undefined,true);
-            throw Error("Queue retry stopped. "+sent+" of "+failed.length+" confirmed. Check Downloads before retrying.");
+            throw new RetryStopped(t("dq_retry_stopped",{sent,total:failed.length}));
           }
         }
-        if (current()) notify("Retry confirmed for "+sent+" server download"+(sent===1?"":"s")+".","success");
+        if (current()) notify(t("dq_confirmed",{count:sent}),"success");
         return;
       }
       if (action === "start") return void await sdk.StartDownloader({input:{}});
@@ -124,7 +125,7 @@ export default function DownloadsPage() {
       }
       await changeQueue(sdk, snapshot, action, item?.chapter.id ?? 0, current);
     },
-    onError: (error,{backend}) => {if(isCurrentProgressBackend(backend)) notify(error instanceof Error && /^(Queue|Pause|Cancellation|Series)/.test(error.message)?error.message:"Change unconfirmed. Check the refreshed queue before retrying.","error");},
+    onError: (error,{backend}) => {if(isCurrentProgressBackend(backend)) notify(error instanceof RetryStopped ? error.message : error instanceof Error && error.message.startsWith("Pause the queue") ? t("dq_pause_first") : t("dq_change"),"error");},
     onSettled: (_,__,{backend})=>queryClient.invalidateQueries({queryKey:["downloads",backend.key,backend.libraryId]}),
   });
   const locked = isLoading || change.isPending || !target.libraryId || target.isDemo || isUnconnected || isError;
@@ -138,15 +139,15 @@ export default function DownloadsPage() {
     if (!menu || locked || !isCurrentProgressBackend(menu.backend)) return;
     const {item,snapshot}=menu;
     if (action.startsWith("retry") && !await confirm({
-      title:"Retry server downloads?", detail:"Suwayomi can resume the entire server queue when retrying. Other waiting chapters may start too.",
-      confirmLabel:"Retry on server",
+      title:t("dq_retry_question"), detail:t("dq_retry_info"),
+      confirmLabel:t("dq_retry_yes"),
     })) return;
     const series = action==="cancelSeries";
     if (series || action==="remove" || action==="clear") {
-      const subject = !item ? "every download in the server queue" : series ?
-        "all queued chapters of “"+item.manga.title+"” from "+(item.manga.source?.name || "this source") :
+      const subject = !item ? t("dq_all") : series ?
+        t("dq_series",{book:item.manga.title,source:item.manga.source?.name || t("dq_source")}) :
         "“"+item.manga.title+" · "+item.chapter.name+"”";
-      if (!await confirm({title:!item?"Clear the server queue?":"Cancel downloads?",detail:"Cancel "+subject+"? This can interrupt active downloads. Device copies stay intact.",confirmLabel:!item?"Clear queue":"Cancel downloads",danger:true})) return;
+      if (!await confirm({title:!item?t("dq_clear_question"):t("dq_cancel_question"),detail:t("dq_cancel_info",{subject}),confirmLabel:!item?t("dq_clear"):t("dq_cancel_yes"),danger:true})) return;
     }
     change.mutate({...menu,action,snapshot});
   };
@@ -235,7 +236,7 @@ export default function DownloadsPage() {
     }}
     onRepair={(chapter) => repairChapter(chapter.id, chapter.mangaTitle, target).catch((error) => { notify(error instanceof Error ? error.message : "Repair could not start.", "error"); })}
     onCancel={(id) => cancelDownload(id, target)} onRetry={(id) => retryDownload(id, undefined, target).catch((error) => { notify(error instanceof Error ? error.message : "Download retry could not start.", "error"); })} onDelete={async (chapter) => {
-    if (await confirm({ title: "Remove saved chapter?", detail: (chapter.pinned ? "This copy is pinned. " : "") + `Delete the offline pages for “${chapter.mangaTitle} · ${chapter.name}”?`, confirmLabel: "Remove download", danger: true })) {
+    if (await confirm({ title: t("dq_delete_question"), detail: (chapter.pinned ? t("dq_protect_note")+" " : "") + t("chapter_remove_detail",{chapter:chapter.mangaTitle+" · "+chapter.name}), confirmLabel: t("chapter_remove_action"), danger: true })) {
       if (!isCurrentProgressBackend(target)) return;
       try {
         const {removeCopies} = await import("./manualRemoval");
@@ -245,66 +246,68 @@ export default function DownloadsPage() {
       } catch (error) { notify(error instanceof Error ? error.message : "Saved chapter could not be removed.", "error"); }
     }
   }} />
-    {recoveryError && <div role="alert" className="rounded-lg border border-amber-200/20 p-3 text-sm text-slate-300">{recoveryError}<button type="button" className="ml-3 text-yomi-jade underline" onClick={() => void restoreDownloadJobs()}>Retry saved jobs</button></div>}</SpiritVisit>;
+    {recoveryError && <div role="alert" className="rounded-lg border border-amber-200/20 p-3 text-sm text-slate-300">{recoveryError}<button type="button" className="ml-3 text-yomi-jade underline" onClick={() => void restoreDownloadJobs()}>{t("dq_retry")}</button></div>}</SpiritVisit>;
 
   const unavailable = isUnconnected || isError || !serverBaseUrl;
-  const status=unavailable?"Server queue unavailable":isLoading?t("loading_server_queue"):!queue.length?"Server queue is clear":downloaderState==="STARTED"?"Downloader is working":"Downloader is paused";
+  const status=t(unavailable?"dq_unavailable":isLoading?"loading_server_queue":!queue.length?"dq_empty":downloaderState==="STARTED"?"dq_busy":"dq_paused");
+  const [lead,accent,end]=t(tab===1?"dq_queue":cachedChapters.length?"dq_ready":"dq_save").split("*");
+  const savedSummary=t("dq_saved",{count:cachedChapters.length})+" · "+sizeLabel;
   const selected=menu?.item;
-  const actions=selected?[["top","Move to top"],["bottom","Move to bottom"],["seriesTop","Move series to top"],["seriesBottom","Move series to bottom"],["remove","Cancel chapter"],["cancelSeries","Cancel all for this series"]]:[["new","Newest upload first"],["old","Oldest upload first"],["asc","Chapter number · low to high"],["desc","Chapter number · high to low"],["clear","Clear queue"]];
+  const actions=selected?[["top",t("dq_top")],["bottom",t("dq_bottom")],["seriesTop",t("dq_seriesTop")],["seriesBottom",t("dq_seriesBottom")],["remove",t("dq_remove_job")],["cancelSeries",t("dq_cancelSeries")]]:[["new",t("dq_new")],["old",t("dq_old")],["asc",t("dq_asc")],["desc",t("dq_desc")],["clear",t("dq_clear")]];
   return <div className="yomi-workspace dq">
-    <div className="yomi-workspace-head"><h1 className="yomi-workspace-title">{t("downloads")}</h1><span className="yomi-status-chip">{cachedChapters.length} saved · {sizeLabel}</span></div>
-    {tab!==2 && (desktop || tab===1 || cachedChapters.length > 0) && <div className="dq-scene" data-busy={tab===1 && queue.length>0 || undefined}><span>{tab===1?"Suwayomi":desktop?"Offline library":"In this browser"}</span>
-      <h2>{tab===1?<>Download <em>queue.</em></>:<>{cachedChapters.length?"Ready":"Save"} <em>offline.</em></>}</h2>
-      <p role={tab===1 && isLoading ? "status" : undefined}>{tab===1?(unavailable||isLoading?status:queue.length+" chapters · "+groups.size+" sources"):desktop ? cachedChapters.length+" saved · "+formatBytes(savedBytes) : "Saved for this site. Clearing site data can remove these copies."}</p></div>}
-    <div className="dq-tabs">{[desktop?"Downloaded":"This device",desktop?"Activity":"On server","Storage"].map((name,i)=>{
+    <div className="yomi-workspace-head"><h1 className="yomi-workspace-title">{t("downloads")}</h1><span className="yomi-status-chip">{savedSummary}</span></div>
+    {tab!==2 && (desktop || tab===1 || cachedChapters.length > 0) && <div className="dq-scene" data-busy={tab===1 && queue.length>0 || undefined}><span>{tab===1?"Suwayomi":t(desktop?"dq_library":"dq_here")}</span>
+      <h2>{lead}<em>{accent}</em>{end}</h2>
+      <p role={tab===1 && isLoading ? "status" : undefined}>{tab===1?(unavailable||isLoading?status:t("dq_list",{count:queue.length,sources:groups.size})):desktop ? savedSummary : t("dq_web_note")}</p></div>}
+    <div className="dq-tabs">{[t(desktop?"downloaded":"dq_device"),t(desktop?"activity_hub":"on_server"),t("storage")].map((name,i)=>{
       const Icon=[BookOpen,desktop?Download:Server,HardDrive][i];
-      return <button key={name} aria-pressed={tab===i} onClick={()=>{manage(false);select(i);}}><Icon/>{name}{i!==2&&<small>{i===0?cachedChapters.length:unavailable||isLoading?"–":queue.length}</small>}</button>;
+      return <button key={i} aria-pressed={tab===i} onClick={()=>{manage(false);select(i);}}><Icon/>{name}{i!==2&&<small>{i===0?cachedChapters.length:unavailable||isLoading?"–":queue.length}</small>}</button>;
     })}</div>
     {tab===2?<StoragePanel savedBytes={savedBytes} onReview={()=>select(0)}/>:<>
       {((tab===0 && cachedChapters.length>0) || (tab===1 && !mockMode)) && <div className="my-3">
-        <button className="yomi-text-link" aria-expanded={managing} onClick={()=>manage(!managing)}>{tab===0 ? "Manage device copies" : "Manage server downloads"}</button>
+        <button className="yomi-text-link" aria-expanded={managing} onClick={()=>manage(!managing)}>{t(tab===0?"dq_manage":"dq_manage_server")}</button>
         {managing && <Suspense fallback={<Waiting message="wait_panel"/>}><ManageCopies key={JSON.stringify([target,activeProfileId,tab])} backend={target} server={tab===1}/></Suspense>}
       </div>}
       {tab===0&&<>{saved}<button className="dq-status" onClick={()=>{manage(false);select(1);}}>{status}</button></>}
-      {isError&&<div role="alert"><h2>{t("queue_unavailable")}</h2>{getErrorMessage(error)}<button className="yomi-button" onClick={()=>refetch()}><RefreshCw/> Retry</button></div>}
+      {isError&&<div role="alert"><h2>{t("queue_unavailable")}</h2>{getErrorMessage(error)}<button className="yomi-button" onClick={()=>refetch()}><RefreshCw/> {t("retry")}</button></div>}
       {tab===1&&<>
-        {unavailable||isLoading?<p>Saved chapters remain accessible under {desktop?"Downloaded":"This device"}.</p>:<>
-        <div className="dq-bar"><h2>By source</h2><small>{status}</small>
-          {!!queue.length&&<><button className="yomi-button yomi-button-secondary" disabled={locked} aria-label="Sort and manage queue" onClick={()=>open()}><ArrowUpDown/> Sort</button>
-          <button className="yomi-button yomi-button-primary" disabled={locked} onClick={()=>change.mutate({backend:target,snapshot:queue,action:downloaderState==="STARTED"?"stop":"start"})}>{downloaderState==="STARTED"?<><Pause/>Pause</>:<><Play/>Resume</>}</button></>}
+        {unavailable||isLoading?<p>{t("dq_access",{tab:t(desktop?"downloaded":"dq_device")})}</p>:<>
+        <div className="dq-bar"><h2>{t("dq_by")}</h2><small>{status}</small>
+          {!!queue.length&&<><button className="yomi-button yomi-button-secondary" disabled={locked} aria-label={t("dq_sort_label")} onClick={()=>open()}><ArrowUpDown/> {t("dq_sort")}</button>
+          <button className="yomi-button yomi-button-primary" disabled={locked} onClick={()=>change.mutate({backend:target,snapshot:queue,action:downloaderState==="STARTED"?"stop":"start"})}>{downloaderState==="STARTED"?<><Pause/>{t("dq_pause")}</>:<><Play/>{t("resume_reading")}</>}</button></>}
         </div>
-        {!queue.length&&<p>New Suwayomi downloads will appear here.</p>}
+        {!queue.length&&<p>{t("dq_incoming")}</p>}
         <div className="dq-groups">{keys.map(key=>{
           const list=groups.get(key)!;
-          const name=list[0].manga.source?.name||"Unknown source";
+          const name=list[0].manga.source?.name||t("dq_source");
           return <details open key={key} data-group={key} className="dq-group">
-            <summary><b>{name.slice(0,1)}</b><strong>{name}</strong><small>{list.length}</small><ChevronDown/></summary>
-            {keys.length>1&&<button className="dq-grab dq-source" {...grip(undefined,key)} aria-label={"Reorder source display · "+name}><GripVertical/></button>}
+            <summary><b aria-hidden="true">{Array.from(name)[0]}</b><strong dir="auto">{name}</strong><small>{list.length}</small><ChevronDown/></summary>
+            {keys.length>1&&<button className="dq-grab dq-source" {...grip(undefined,key)} aria-label={t("dq_source_move",{name})}><GripVertical/></button>}
             {list.map(item=>{
               const waiting=item.state==="QUEUED",pct=Math.round(Math.min(1,Math.max(0,item.progress))*100);
               const url=item.manga.thumbnailUrl?resolveBackendUrl(serverBaseUrl,item.manga.thumbnailUrl):"identity/missing-cover.webp";
               return <div key={item.chapter.id} className="dq-row" data-id={item.chapter.id} data-waiting={waiting||undefined}>
-                {waiting?<button className="dq-grab" disabled={locked} aria-label={"Reorder "+item.chapter.name} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:
+                {waiting?<button className="dq-grab" disabled={locked} aria-label={t("dq_move",{name:item.chapter.name})} {...grip(item)} onClick={e=>{if(!e.detail)open(item)}}><GripVertical/></button>:
                   <TransferGlyph phase={item.state==="ERROR"?"failed":downloaderState==="STOPPED"?"paused":"active"} fraction={item.progress}/>}
                 <LibraryCover cache={false} loading="lazy" src={url} alt="" className="dq-cover"/>
                 <div><BookLink bookId={item.manga.id}>{item.manga.title}</BookLink>
-                <small><span>{item.chapter.name}</span>{item.state==="DOWNLOADING"?pct+"%":item.state.toLowerCase()}{item.tries>0?" · tries "+item.tries:""}</small>
+                <small><span dir="auto">{item.chapter.name}</span>{item.state==="DOWNLOADING"?pct+"%":waiting?t("ext_queued"):item.state==="ERROR"?t("transfer_failed"):t("status_unknown")}{item.tries>0?" · "+t("dq_attempt",{count:item.tries}):""}</small>
                 {!waiting&&<progress aria-label={item.chapter.name} max={100} value={pct}/>}</div>
-                <button disabled={locked} aria-label={"Actions for "+item.chapter.name} onClick={()=>open(item)}><Ellipsis/></button>
+                <button disabled={locked} aria-label={t("chapter_actions_for",{chapter:item.chapter.name})} onClick={()=>open(item)}><Ellipsis/></button>
               </div>
             })}
           </details>
         })}</div>
-        {!!queue.length&&<p className="dq-hint">Drag waiting chapters within their source or use arrow keys. Pause before sorting or making multi-step moves. Moving a source changes display order only. Server downloads require Suwayomi to read.</p>}
+        {!!queue.length&&<p className="dq-hint">{t("dq_instructions")}</p>}
         </>}
         {desktop&&saved}
       </>}
     </>}
     <dialog className="dq-dialog" ref={dialog} aria-labelledby="dq-title" onClose={()=>setMenu(undefined)}>
-      <div className="dq-bar"><h2 id="dq-title">{selected?.manga.title||"Server queue"}</h2><button aria-label="Close" onClick={()=>dialog.current?.close()}><X/></button></div>
-      <p>{selected?selected.chapter.name+" · Moves affect waiting chapters in this source.":"Sort waiting chapters within each source."}</p>
-      {selected?.state==="ERROR" && <button disabled={locked} onClick={()=>void command("retry")}>Retry chapter</button>}
-      {!selected && queue.some(row=>row.state==="ERROR") && <button disabled={locked} onClick={()=>void command("retryFailed")}>Retry failed downloads</button>}
+      <div className="dq-bar"><h2 id="dq-title">{selected?.manga.title||t("server_queue")}</h2><button aria-label={t("close")} onClick={()=>dialog.current?.close()}><X/></button></div>
+      <p>{selected?selected.chapter.name+" · "+t("dq_scope"):t("dq_order")}</p>
+      {selected?.state==="ERROR" && <button disabled={locked} onClick={()=>void command("retry")}>{t("dq_again")}</button>}
+      {!selected && queue.some(row=>row.state==="ERROR") && <button disabled={locked} onClick={()=>void command("retryFailed")}>{t("dq_failed_jobs")}</button>}
       {actions.map(([a,label])=><button key={a} disabled={locked||((a==="top"||a==="bottom")&&selected?.state!=="QUEUED")} onClick={()=>void command(a)}>{label}</button>)}
     </dialog>
   </div>;

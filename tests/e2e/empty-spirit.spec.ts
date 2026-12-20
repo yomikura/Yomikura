@@ -67,3 +67,37 @@ for(const palette of ["ember","sakura","forest","moonstone"])for(const theme of 
     await expect(art).not.toHaveAttribute("data-pose",pose!);
   });
 }
+
+for(const [i,season] of ["snow","blossom","chime","maple"].entries()){
+  for(const mode of ["light","dark"] as const){
+    test("calendar bookplate · "+season+" · system "+mode,async({page},info)=>{
+      const palette=["ember","sakura","forest","moonstone"][i];
+      await page.clock.setFixedTime(new Date(2026,3*i,15,12));
+      await page.emulateMedia({colorScheme:mode,reducedMotion:"reduce"});
+      await setup(page,true,palette,"system");
+      // Keep the rare visitor reachable in the winter light preview.
+      if(season==="snow" && mode==="light")await page.addInitScript(()=>{Math.random=()=>0.02});
+      await page.goto("/downloads");
+      const frame=spirit(page);
+      await expect(frame.locator("[data-season]")).toHaveAttribute("data-season",season);
+      await expect(page.locator("html")).toHaveAttribute("data-palette",palette);
+      await expect.poll(()=>page.locator("html").evaluate(el=>el.classList.contains("light-theme"))).toBe(mode==="light");
+      const pose=await frame.getAttribute("data-pose");
+      expect(await frame.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+      if(season==="snow" && mode==="light"){
+        await expect(frame).toHaveAttribute("data-pose","firefly");
+        await expect(frame.locator(".glimmer")).toBeVisible();
+        await expect(frame.locator(".drift")).toBeHidden();
+      }
+      await page.screenshot({path:info.outputPath(season+"-"+mode+".png")});
+      await page.clock.setFixedTime(new Date(2026,3*i+3,15,12));
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await expect(frame).toHaveAttribute("data-pose",pose!);
+      await expect(frame.locator("[data-season]")).toHaveAttribute("data-season",season);
+      await nav(page,"library").click();
+      await expect(page.locator(".yomi-library-header")).toBeVisible();
+      await nav(page,"downloads").click();
+      await expect(frame.locator("[data-season]")).not.toHaveAttribute("data-season",season);
+    });
+  }
+}

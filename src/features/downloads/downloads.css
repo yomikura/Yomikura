@@ -5,7 +5,7 @@
 .dq-scene em{color:#ffbd97}
 .dq-scene p{font-size:14px}
 .dq-tabs,.dq-tabs button,.dq-bar,.dq-group summary,.dq-row{display:flex;align-items:center;gap:10px}
-.dq-tabs{border-bottom:1px solid var(--line);gap:28px;margin:8px 0 21px}
+.dq-tabs{flex-wrap:wrap;column-gap:clamp(8px,2vw,28px);border-bottom:1px solid var(--line);row-gap:0;margin:8px 0 21px}
 .dq-tabs button{min-height:56px;font-size:14px;font-weight:600;color:var(--text-muted);border-bottom:3px solid transparent}
 .dq-tabs button[aria-pressed=true]{border-color:currentColor;color:var(--ember)}
 .dq-tabs small,.dq-group summary small{background:var(--ink-800);border-radius:7px;padding:2px 7px}
@@ -46,7 +46,7 @@
 .dq-hint,.dq-status{margin:16px 0;padding:8px 0}
 .dq-dialog{margin:auto;width:min(94vw,440px);padding:22px;color:var(--text-strong);max-height:87dvh;overflow:auto}
 .dq-dialog::backdrop{background:#090604a3;backdrop-filter:blur(6px)}
-.dq-dialog>button{display:block;width:100%;text-align:left;padding:12px;border-radius:9px;font-size:14px}
+.dq-dialog>button{display:block;width:100%;text-align:start;padding:12px;border-radius:9px;font-size:14px}
 .dq-dialog p{margin-bottom:12px}
 .dq-dialog>button:last-child{color:var(--ember)}
 .dq .lifting{opacity:.55}.dq .drop-before{box-shadow:inset 0 3px var(--ember)}.dq .drop-after{box-shadow:inset 0 -3px var(--ember)}

@@ -1,3 +1,4 @@
+import { useTranslation } from "../hooks/useTranslation";
 import { useSettingsStore } from "../stores/useSettingsStore";
 import { paletteFor, type PaletteId } from "../theme/palettes";
 
@@ -16,6 +17,7 @@ export function ReadingSpirit({ mood = "reading", className = "" }: { mood?: "re
 
 /** One painted environment, blended into the sidebar rather than a cutout. */
 export function SidebarCompanion() {
+  const {t}=useTranslation();
   const palette = useSettingsStore((state) => state.colorPalette);
   const visible = useSettingsStore((state) => state.showReadingSpirit);
   const incognito = useSettingsStore((state) => state.experience.incognito);
@@ -29,7 +31,7 @@ export function SidebarCompanion() {
       <img className="yomi-sidebar-scene-dark" src={`identity/${night}.webp`} alt="" width={size} height={size} decoding="async" />
       <img className="yomi-sidebar-scene-light" src={`identity/${day}.webp`} alt="" width={size} height={size} decoding="async" />
     </div>
-    <figcaption>{incognito ? "Reading quietly." : "Between the pages."}</figcaption>
+    <figcaption>{t(incognito?"shell_quiet":"shell_between")}</figcaption>
   </figure>;
 }
 

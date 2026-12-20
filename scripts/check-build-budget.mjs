@@ -116,7 +116,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 61 * 1024, // localized permission controls and verified alert text
+  readingTranslationPerLanguageBytes: 69 * 1024, // selected locale only, including device storage, queue controls and confirmations
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -271,8 +271,8 @@ try {
   const spirit=sizes.filter(({file})=>/^SpiritIllustration-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const spiritJs=spirit.find(a=>a.file.endsWith(".js"))?.bytes;
   const spiritCss=spirit.find(a=>a.file.endsWith(".css"))?.bytes;
-  if(!spiritJs || !spiritCss || spiritJs>8*1024 || spiritCss>1536)
-    failures.push("Empty illustrations must stay lazy and fit 8 KiB JS and 1.5 KiB CSS.");
+  if(!spiritJs || !spiritCss || spiritJs>10*1024 || spiritCss>1536)
+    failures.push("Seasonal illustrations must stay lazy and fit 10 KiB JS and 1.5 KiB CSS.");
   console.log("Empty illustrations:",spiritJs,"JS,",spiritCss,"CSS");
   const labels=sizes.filter(({file})=>/^(LabelIndex|EditLabel|useLabels|labelStorage|labels)-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const labelJs=labels.filter(a=>a.file.endsWith(".js")).reduce((n,a)=>n+a.bytes,0);

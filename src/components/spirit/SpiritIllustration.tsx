@@ -9,6 +9,7 @@ export default function SpiritIllustration({scene,visit}:{scene:Scene;visit?:Vis
   const [pose,show]=useState(page.pose);
   const [arrive]=useState(!page.pose);
   const id=useId();
+  const month=useMemo(()=>new Date().getMonth(),[page]);
   useLayoutEffect(()=>show(choosePose(scene,page)),[page,scene]);
   if(!pose)return null;
   const nap=pose==="nap", peek=pose==="peek", reading=pose==="read" || pose==="trace";
@@ -36,8 +37,7 @@ export default function SpiritIllustration({scene,visit}:{scene:Scene;visit?:Vis
     <ellipse cx="100" cy="134" rx="79" ry="7" fill="var(--room-accent)" opacity=".14"/>
     <circle cx="104" cy="79" r="65" fill="var(--room-accent)" opacity=".08"/>
     {rain?<g stroke="var(--room-accent)" opacity=".6">{[34,52,71,136,158,172].map((x,i)=><path key={x} d={`M${x} ${18+i%3*17}l-5 12m0 12-4 10`}/>)}</g>:
-      <g fill="var(--room-accent)"><path d="M48 32q0 8 7 9-7 1-7 9 0-8-7-9 7-1 7-9M159 60q0 6 5 7-5 0-5 7-1-7-6-7 5-1 6-7"/>
-        <circle cx="61" cy="19" r="1.7"/><circle cx="166" cy="53" r="1.6"/></g>}
+      <Bookplate month={month}/>}
     {pose==="shelter" && <path d="M105 18L153 114Q160 124 165 114" stroke="#a97241" strokeWidth="4" fill="none"/>}
     <path d="M98 123Q53 147 30 122L15 124Q32 115 22 94L17 98Q14 67 54 56L48 66Q74 58 80 87Q51 73 60 96Q67 109 91 99" fill={coat} stroke="var(--glint)" strokeWidth="1.4"/>
     <path d="M23 84Q31 64 51 59L46 68Q65 62 77 82Q54 68 45 82L47 75Q31 77 23 84" fill="var(--fur-light)"/>
@@ -86,4 +86,45 @@ export default function SpiritIllustration({scene,visit}:{scene:Scene;visit?:Vis
     {pose==="huddle" && <path d="M134 119Q86 102 80 120Q66 108 42 120Q61 153 134 133L122 128Z" fill={coat} stroke="var(--glint)"/>}
     {pose==="firefly" && <g className="glimmer"><circle cx="156" cy="36" r="29" fill={light}/><path d="M156 23Q156 35 167 36Q156 38 156 50Q155 38 145 36Q155 35 156 23" fill="#fff6d0"/></g>}
   </svg>;
+}
+
+// Four miniature bookplates on a calendar cycle. The month is local and
+// approximate, with no location lookup or ongoing clock while a page is open.
+function Bookplate({month}:{month:number}){
+  const season=Math.floor(((month+1)%12)/3);
+  const edge="var(--room-accent)", gold="var(--glint)", ink="var(--ribbon)";
+  const flower=season===1 && <g fill="var(--fold)" stroke={ink} strokeWidth=".65">
+    {[0,72,144,216,288].map(a=><path key={a} transform={"rotate("+a+")"} d="M0 0Q-7-5-3-10L0-8 3-10Q7-5 0 0"/>)}
+    <circle r="2.4" fill="#ffdf94"/>
+  </g>;
+  const maple=season===3 && <g fill={ink}>
+    <path d="M0 2-11-2-8-4-13-11-5-8-5-12-2-9 1-19 4-8 8-11 7-6 15-9 10-2 13-1 3 2 5 5-1 3-5 5Z"/>
+    <path d="M0 2 1-12M0 2-7-6M0 2 9-4" fill="none" stroke={gold}/>
+  </g>;
+  return <g data-season={["snow","blossom","chime","maple"][season]} fill={gold}>
+    <path d="M9 56Q27 29 64 25M31 36 37 20M44 30 56 36" fill="none" stroke={edge} strokeWidth="1.8"/>
+    {season===0?<g>
+      <path d="M13 50Q17 38 26 36Q30 27 40 29Q44 22 60 24Q34 31 13 50" fill="#ecf8ff" stroke={edge}/>
+      <circle cx="38" cy="19" r="4" fill={ink}/><circle cx="45" cy="18" r="3"/>
+      <path className="drift" d="M163 19v25m-11-19 22 13m0-13-22 13m7-16 4 4 4-4m-8 19 4-4 4 4" stroke={edge} strokeWidth="1.7" fill="none"/>
+      <circle cx="181" cy="57" r="3"/><circle cx="25" cy="66" r="2"/>
+    </g>:season===1?<g>
+      <g transform="translate(30 33) rotate(18)">{flower}</g>
+      <g transform="translate(49 26) scale(.75)">{flower}</g>
+      <path className="drift" fill="var(--fold)" stroke={ink} d="M154 26q13-5 13 6l-4-1-2 4Z M176 50q-9 1-7 10 10-2 7-10"/>
+    </g>:season===2?<g>
+      <path d="M30 36Q12 39 16 23Q31 25 30 36M44 31Q59 24 62 41Q49 42 44 31" fill={edge}/>
+      <g className="drift">
+        <path d="M171 12v11m0 15v12" stroke={edge} strokeWidth="1.6"/>
+        <path d="M160 38C157 14 185 14 182 38Q171 43 160 38Z" fill="var(--fold)" fillOpacity=".55" stroke={edge} strokeWidth="1.6"/>
+        <path d="M164 32q0-5 5-7" stroke="white" strokeWidth="2" fill="none"/>
+        <circle cx="171" cy="41" r="3"/>
+        <path d="M167 50h9l7 22-10 3Z" fill={ink}/><path d="M172 55l4 13" stroke={gold}/>
+      </g>
+    </g>:<g>
+      <g transform="translate(33 36) rotate(-20)">{maple}</g>
+      <g className="drift"><g transform="translate(160 39) rotate(32) scale(.8)">{maple}</g></g>
+      <path d="M47 29Q59 21 66 35Q50 41 47 29M180 56q-11 0-9 12 10-3 9-12"/>
+    </g>}
+  </g>;
 }

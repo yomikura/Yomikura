@@ -1,16 +1,19 @@
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
-import { spaceLabel, storageSize, useStorageLocations, type DiskLocation } from "../../hooks/useStorageLocations";
+import { useTranslation } from "../../hooks/useTranslation";
+import { storageSize, useStorageLocations, type DiskLocation } from "../../hooks/useStorageLocations";
 import "./storageLocations.css";
 
 function Place({ name, location, detail }: { name: string; location?: DiskLocation | null; detail: string }) {
+  const {t,language}=useTranslation();
   return <div className="storage-place">
     <dt>{name}</dt>
     <dd>{location && <bdi>{location.path}</bdi>}<small>{detail}</small></dd>
-    {location && <dd className="storage-free">{spaceLabel(location)}</dd>}
+    {location && <dd className="storage-free">{location.availableBytes==null?t("dq_no_free"):t("dq_free",{size:storageSize(location.availableBytes,language)})}</dd>}
   </div>;
 }
 
 export function StorageLocations({ chapters }: { chapters: readonly { totalSizeBytes?: number }[] }) {
+  const {t,language}=useTranslation();
   const desktop = isTauri();
   const { activeProfileId, managedLibraryProfileId, serverDataPath, mockMode } = useSettingsStore();
   const { data, refetch, isFetching, isError } = useStorageLocations();
@@ -20,22 +23,21 @@ export function StorageLocations({ chapters }: { chapters: readonly { totalSizeB
   const measured = chapters.filter(c => c.totalSizeBytes && c.totalSizeBytes > 0);
   const bytes = measured.reduce((sum, chapter) => sum + chapter.totalSizeBytes!, 0);
   return <section className="storage-map" aria-labelledby="storage-locations-heading">
-    <header><h2 id="storage-locations-heading">Where your books live</h2>
-      {desktop && <button type="button" disabled={isFetching} onClick={() => void refetch()}>{isFetching ? "Checking…" : "Refresh space"}</button>}
+    <header><h2 id="storage-locations-heading">{t("dq_title")}</h2>
+      {desktop && <button type="button" aria-disabled={isFetching} onClick={() => { if(!isFetching)void refetch() }}>{isFetching ? t("reader_checking") : t("dq_refresh")}</button>}
     </header>
-    {desktop && isError && <p role="status">Windows storage details are unavailable. Refresh to try again.</p>}
-    <dl>
-      <Place name={desktop ? "Offline copies on this PC" : "Offline copies in this browser"}
+    {desktop && isError && <p role="status">{t("dq_failed")}</p>}
+    <dl aria-live="polite" aria-busy={isFetching}>
+      <Place name={t(desktop?"dq_pc":"dq_web")}
         location={desktop ? data?.profile : null}
-        detail={desktop ? "Device copies use the WebView2 data folder, separately from the library folder." :
-          "Saved for this site. Clearing site data can remove offline chapters and unsynced changes."} />
+        detail={t(desktop?"dq_pc_note":"dq_web_note")} />
       {!mockMode && (library
-        ? <Place name={library === active ? "Managed library" : "Saved library location"} location={library} detail="Suwayomi, its database and local library files. Server downloads can have a separate location." />
-        : <Place name="Suwayomi server" detail="Server downloads stay on the connected server. They are separate from copies saved on this device." />)}
-      {desktop && data?.app && <Place name="Desktop application" location={data.app} detail="Changing the app location does not move your library." />}
+        ? <Place name={t(library===active?"dq_managed":"dq_location")} location={library} detail={t("dq_managed_note")} />
+        : <Place name={t("dq_server")} detail={t("dq_server_note")} />)}
+      {desktop && data?.app && <Place name={t("dq_app")} location={data.app} detail={t("dq_app_note")} />}
     </dl>
-    <p>{chapters.length === 0 ? "No offline chapters listed for this library." :
-      <>Saved for this library <strong>{chapters.length} {chapters.length === 1 ? "chapter" : "chapters"} · {measured.length === 0 ? "Size unknown" :
-        (measured.length < chapters.length ? "At least " : "") + storageSize(bytes)}</strong></>}</p>
+    <p>{chapters.length === 0 ? t("dq_no_books") :
+      <>{t("dq_books")} <strong>{t(chapters.length===1?"update_chapter":"update_chapters",{count:chapters.length})} · {measured.length === 0 ? t("dq_unknown") :
+        measured.length < chapters.length ? t("dq_minimum",{size:storageSize(bytes,language)}) : storageSize(bytes,language)}</strong></>}</p>
   </section>;
 }

@@ -1,4 +1,12 @@
 export const englishReadingInterface = {
+  shell_demo: "Demo library",
+  shell_demo_help: "Explore with original sample books. Your library stays separate.",
+  shell_connect_library: "Connect your library",
+  shell_private: "Incognito",
+  shell_private_read: "Incognito reading",
+  shell_private_off: "Turn off Incognito",
+  shell_quiet: "Reading quietly.",
+  shell_between: "Between the pages.",
   nav_preferences: "Navigation",
   nav_start: "Start screen",
   nav_right: "Sidebar on the right",

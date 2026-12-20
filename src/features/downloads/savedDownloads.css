@@ -2,6 +2,9 @@
 .saved-copies small,.saved-space p { font-size:13px;color:var(--text-muted) }
 .saved-space { display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,39%);gap:20px;align-items:start }
 .saved-space aside { display:grid;gap:12px }
+.saved-space aside header {flex-wrap:nowrap}
+.saved-space aside header svg {flex:none}
+.saved-space aside h2 {min-width:0;overflow-wrap:anywhere}
 .saved-space aside p {padding:0;background:none;margin:0;line-height:1.55}
 .saved-space .storage-total{padding-top:12px;border-top:1px solid var(--line)}
 .saved-space .storage-hint{font-size:12px}

@@ -24,10 +24,11 @@ export function useStorageLocations() {
   });
 }
 
-export function storageSize(bytes: number) {
-  if (bytes < 1024) return bytes + " B";
+export function storageSize(bytes: number, language?: string) {
+  const format=(n:number)=>language?n.toLocaleString(language,{maximumFractionDigits:2}):String(n);
+  if (bytes < 1024) return format(bytes) + " B";
   const scale = Math.min(4, Math.floor(Math.log2(bytes) / 10));
-  return Number((bytes / 1024 ** scale).toFixed(2)) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][scale];
+  return format(Number((bytes / 1024 ** scale).toFixed(2))) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][scale];
 }
 
 export function spaceLabel(location?: DiskLocation | null) {

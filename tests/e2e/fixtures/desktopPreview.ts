@@ -2,13 +2,13 @@ import type {Page} from "@playwright/test";
 
 // Render the Desktop-only branches with a stubbed IPC boundary. The actual
 // Windows host has a separate qualification pass.
-export async function desktopPreview(page:Page,width:number,height:number,themeMode:string){
+export async function desktopPreview(page:Page,width:number,height:number,themeMode:string,language='en'){
     await page.setViewportSize({width,height});
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.route("**/api/graphql",r=>r.abort());
-    await page.addInitScript(mode=>{
+    await page.addInitScript(({mode,language})=>{
       localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
-        mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",
+        language,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",
         connectionStatus:"connected",themeMode:mode,colorPalette:mode==="light"?"forest":"ember"
       }}));
       let token=0;
@@ -44,5 +44,5 @@ export async function desktopPreview(page:Page,width:number,height:number,themeM
         },
         __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
       });
-    },themeMode);
+    },{mode:themeMode,language});
 }

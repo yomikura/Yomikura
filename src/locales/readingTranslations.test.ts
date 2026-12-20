@@ -17,6 +17,11 @@ it("loads every offered language and keeps placeholders in every reading message
       expect(variables(translate(locale, key, copy)), `${locale} ${key}`).toEqual(variables(english[key]));
     }
   }
+  for (const messages of [english,...locales.map(locale=>extraReadingCopy(locale)!)]) {
+    for(const key of ["dq_queue","dq_ready","dq_save"] as const) {
+      expect(messages[key]).toMatch(/^[^*]*\*[^*]+\*[^*]*$/);
+    }
+  }
   expect(translate("ja", "searched_one", extraReadingCopy("ja"), { count: 1, query: "読み物" })).toBe("1 件のソースで「読み物」を検索しました");
 });
 
@@ -35,4 +40,10 @@ it("ships a complete browser setup guide in each offered language", async () => 
       expect(copy.installWindows).toContain("Suwayomi Launcher.bat");
     }
   }
+});
+
+it("keeps demo and privacy actions readable before a language bundle arrives",()=>{
+  expect(translate("en","shell_connect_library")).toBe("Connect your library");
+  expect(translate("en","shell_private_read")).toBe("Incognito reading");
+  expect(translate("en","shell_private_off")).toBe("Turn off Incognito");
 });

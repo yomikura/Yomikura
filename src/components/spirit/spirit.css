@@ -6,10 +6,14 @@
 [data-palette="forest"] .empty-spirit-frame { --ribbon:#237365; --fold:#6ac8a0; --glint:#d1b760; --fur-light:#395749 }
 [data-palette="moonstone"] .empty-spirit-frame { --ribbon:#624eac; --fold:#bfadfa; --glint:#b8a5ff; --fur-light:#484169 }
 .empty-spirit-frame>svg { display:block; width:100%; height:100%; overflow:visible }
+/* The visiting firefly occupies the same corner as the drifting motif. */
+.empty-spirit-frame [data-pose="firefly"] .drift {display:none}
 @media(prefers-reduced-motion:no-preference){
   :root:not(.reduce-motion) .empty-spirit-frame>svg[data-arrive] { animation:spirit-land 320ms var(--room-ease,ease-out) both }
+  :root:not(.reduce-motion) [data-arrive] [data-season] .drift { transform-origin:171px 12px; animation:bookplate-sway 1.1s ease-in-out }
   :root:not(.reduce-motion) .empty-spirit-frame [data-arrive] .glimmer { animation:spirit-light 1.4s ease-in-out 2 }
 }
+@keyframes bookplate-sway { 0%{transform:rotate(-14deg)} 58%{transform:rotate(5deg)} }
 @keyframes spirit-land { from{opacity:0;transform:translateY(5px)} }
 @keyframes spirit-light { 50%{opacity:.5} }
 @media(forced-colors:active){.empty-spirit-frame { display:none!important }}
