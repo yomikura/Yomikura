@@ -2,7 +2,7 @@ import {buildSuwayomiPageUrl} from "../../api/suwayomi/pageUrls";
 import { createGraphqlClient, type SuwayomiSdk } from "../../api/graphql/client";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { chapterIdentityMatches } from "../../api/suwayomi/backendIdentity";
-import { getCachedChapter } from "../../api/suwayomi/offlineCache";
+import { getCachedChapter, type CachedChapter } from "../../api/suwayomi/offlineCache";
 import { cachedIdentity, progressChapterIdentity, projectChapterProgress } from "../../api/suwayomi/progressSync";
 import { getProgressHead, progressHeadVersion } from "../../api/suwayomi/progressStorage";
 
@@ -21,6 +21,8 @@ export type ReaderChapter = {
   id: number; name: string; chapterNumber: number; mangaId: number; mangaTitle: string;
   localPath?: string;
   sourceUrl?: string | null;
+  editionUrl?: string; editionSource?: string; editionGroup?: string | null;
+  referenceCopy?: Pick<CachedChapter, "cachedAt" | "cachedUrls" | "downloadCheckpoint">;
   uploadDate?: string | number | null;
   sourceOrder: number; pages: string[]; isRead: boolean; isBookmarked: boolean; lastPageRead: number;
   progressEpoch: number; progressBaseline: { isRead: boolean; lastPageRead: number };
@@ -66,7 +68,7 @@ export async function loadReaderChapterPages(backend: ProgressBackend, id: numbe
   if(!backend.isDemo && (incognito || pending && pending.sequence > pending.acknowledgedSequence)) {
     const copy=await getCachedChapter(backend.serverBaseUrl,id,false,backend.libraryId??"");
     signal?.throwIfAborted();
-    if(copy?.pages.length && chapterIdentityMatches(progressChapterIdentity(details),cachedIdentity(copy)))return readerChapter(details,copy.pages);
+    if(copy?.pages.length && chapterIdentityMatches(progressChapterIdentity(details),cachedIdentity(copy)))return readerChapter(details,copy.pages,copy);
     if(!details.offline && Number.isSafeInteger(details.pageCount) && details.pageCount>0 && details.pageCount<=100000) {
       return readerChapter(details,Array.from({length:details.pageCount},(_,pageIndex)=>buildSuwayomiPageUrl({
         serverBaseUrl:backend.serverBaseUrl,mangaId:details.mangaId,chapterSourceOrder:details.sourceOrder,pageIndex,
@@ -101,16 +103,18 @@ export async function loadReaderChapterPages(backend: ProgressBackend, id: numbe
     }
   } catch (error) { if (signal?.aborted) throw error; failure = error; }
   const cached = await getCachedChapter(backend.serverBaseUrl, id, backend.isDemo, backend.libraryId ?? "");
-  if (cached?.pages.length && chapterIdentityMatches(progressChapterIdentity(details), cachedIdentity(cached))) return readerChapter(details, cached.pages);
+  if (cached?.pages.length && chapterIdentityMatches(progressChapterIdentity(details), cachedIdentity(cached))) return readerChapter(details, cached.pages, cached);
   if (failure) throw failure;
   return readerChapter(details, []);
 }
 
-function readerChapter(details: ReaderChapterDetails, pages: string[]): ReaderChapter {
+function readerChapter(details: ReaderChapterDetails, pages: string[], copy?: CachedChapter): ReaderChapter {
   const uploadDate = typeof details.uploadDate === "string" || typeof details.uploadDate === "number" ? details.uploadDate : undefined;
   return { koConnected:!!details.beforePageLoad,remoteTime: details.lastReadAt == null ? undefined : Number(details.lastReadAt), id: details.id, name: details.name, chapterNumber: details.chapterNumber, mangaId: details.mangaId,
     mangaTitle: details.manga?.title ?? "Unknown Manga", sourceOrder: details.sourceOrder, pages, uploadDate, localPath: progressChapterIdentity(details).localPath,
     isRead: details.isRead, isBookmarked: details.isBookmarked, sourceUrl: details.realUrl,
+    referenceCopy: copy && {cachedAt:copy.cachedAt,cachedUrls:copy.cachedUrls,downloadCheckpoint:copy.downloadCheckpoint},
+    editionGroup: details.scanlator, editionUrl: details.url, editionSource: details.manga.sourceId==null ? undefined : String(details.manga.sourceId),
     lastPageRead: Math.max(0, Math.min(details.lastPageRead, pages.length - 1)),
     progressEpoch: details.progressEpoch, progressBaseline: details.progressBaseline, progressLibraryId: details.progressLibraryId,
   };

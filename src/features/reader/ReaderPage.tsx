@@ -1597,7 +1597,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
             setBookmarks(current=>({...current,[id]:{value,revision}}));
           }} /></Suspense>}
         zoomControls={<div className="yomi-reader-zoom" role="group" aria-label={t("reader_zoom")}><button type="button" aria-label={t("reader_zoom_out")} data-tooltip="" disabled={zoom.scale <= (lockZoom ? 1 : minZoom)} onClick={() => zoom.change(zoom.scale / 1.2)}>−</button><button type="button" aria-label={t("reader_zoom_reset")} data-tooltip={t("reader_zoom_reset_hint")} onClick={zoom.reset}>{Math.round(zoom.scale * 100)}%</button><button type="button" aria-label={t("reader_zoom_in")} data-tooltip="" disabled={zoom.scale >= 4} onClick={() => zoom.change(zoom.scale * 1.2)}>+</button></div>}
-        pageTools={readerPreferences.pageActions && <ReaderPageTools syncControls={pageToolsOpen && !incognitoAtEntry && !syncConflict && activeChapter.koConnected &&
+        pageTools={readerPreferences.pageActions && <ReaderPageTools rtl={readerMode==="RTL"} syncControls={pageToolsOpen && !incognitoAtEntry && !syncConflict && activeChapter.koConnected &&
           !!progressTarget.libraryId && connectionStatus==="connected" && (!pageToolsTarget || pageToolsTarget.chapter.id===activeChapter.id) &&
           <Suspense fallback={null}><ReaderSync key={activeChapter.id+":"+currentPage} backend={progressTarget} chapter={activeChapter} page={currentPage}
             check={()=>cursorRef.current.chapterId===activeChapter.id && cursorRef.current.pageIndex===currentPage}

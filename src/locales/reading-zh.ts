@@ -2,6 +2,9 @@ import alertCopy from "./alerts/zh.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "在参考窗口中打开",
+  reference_hint: "仅供参考 · 阅读进度保留在主窗口。",
+  reference_failed: "请检查应用锁或关闭一个参考窗口。",
   check_chapters: "检查新章节",
   check_chapters_busy: "正在检查章节…",
   check_added: "列表新增章节：{count}",

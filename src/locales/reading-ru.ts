@@ -2,6 +2,9 @@ import alertCopy from "./alerts/ru.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "Открыть в другом окне",
+  reference_hint: "Просмотр без записи прогресса",
+  reference_failed: "Проверьте блокировку или закройте окно просмотра.",
   check_chapters: "Проверить новые главы",
   check_chapters_busy: "Проверка глав…",
   check_added: "Добавлено глав: {count}",

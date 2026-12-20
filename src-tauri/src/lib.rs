@@ -28,6 +28,7 @@ mod managed_storage;
 mod native_folders;
 mod reader_exports;
 mod reader_platform;
+mod reference_window;
 mod remote_auth;
 mod runtime_setup;
 mod staged_copy;
@@ -1411,7 +1412,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_window_state::Builder::default().with_filter(|label| label == "main").build())
         .manage(BackendState {
             backend: Arc::new(Mutex::new(ManagedBackend::default())),
             startup_gate: Mutex::new(()),
@@ -1427,6 +1428,8 @@ pub fn run() {
         .manage(tracker_callback::TrackerCallback::default())
         .on_page_load(|webview, payload| {
             if webview.label() == "main" && payload.event() == PageLoadEvent::Started {
+                let app = webview.app_handle().clone();
+                tauri::async_runtime::spawn(async move { let _ = reference_window::close_all(&app); });
                 webview
                     .state::<remote_auth::RemoteLibraryAuth>()
                     .clear_webview_sessions();
@@ -1434,7 +1437,9 @@ pub fn run() {
                 webview.state::<desktop_quit::QuitState>().clear_client();
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(reference_window::main_only(tauri::generate_handler![
+            reference_window::open_reference,
+            reference_window::close_reference,
             desktop_quit::register_quit_checkpoint,
             desktop_quit::report_quit_checkpoint,
             desktop_launch::take_desktop_destination,
@@ -1483,7 +1488,7 @@ pub fn run() {
             local_import::get_local_import_target,
             local_import::import_local_archives,
             local_import::import_local_image_chapter
-        ])
+        ]))
         .setup(|app| {
             #[cfg(windows)]
             app.resources_table().add(ManagedBackendExit {
@@ -1584,6 +1589,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() != "main" { return; }
             if let WindowEvent::Focused(false) = event {
                 desktop_preferences::lock_when_away(window);
             }
@@ -1594,6 +1600,7 @@ pub fn run() {
                         .state::<desktop_preferences::DesktopState>(),
                 ) {
                     api.prevent_close();
+                    if reference_window::close_all(window.app_handle()).is_err() { return; }
                     let _ = window.hide();
                     return;
                 }

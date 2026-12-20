@@ -82,6 +82,10 @@ pub fn initialize(app: &tauri::AppHandle) {
         .store(preferences.require_unlock, Ordering::Release);
     *state.preferences.lock().unwrap() = preferences;
 }
+pub(crate) fn references_allowed(state: &DesktopState) -> bool {
+    state.saving.try_lock().is_ok() && !state.locked.load(Ordering::Acquire) && !state.preferences.lock().unwrap().require_unlock
+}
+
 pub fn keep_running(state: &DesktopState) -> bool {
     state.tray_available.load(Ordering::Acquire) && state.preferences.lock().unwrap().close_to_tray
 }
@@ -116,6 +120,9 @@ pub async fn set_desktop_preferences(
             verify(&window)?;
         } else if state.locked.load(Ordering::Acquire) {
             return Err("Unlock your reading room before changing its preferences.".into());
+        }
+        if preferences.require_unlock {
+            crate::reference_window::close_all(&app)?;
         }
         apply_preferences(window, &state, preferences)
     })

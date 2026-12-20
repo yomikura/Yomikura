@@ -1,0 +1,28 @@
+:root{color-scheme:dark;--bg:#181511;--fg:#fff1df;--muted:#d3c5b6;--edge:#ffffff26;--accent:#ffb585;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+:root.light{color-scheme:light;--bg:#faf8f1;--fg:#24201a;--muted:#655b50;--edge:#20161124;--accent:#943c20}
+body:not([hidden]){margin:0;display:grid;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto}
+header,footer,#pages,#scale{display:flex;align-items:center;gap:8px}
+header,footer{padding:12px clamp(12px,3vw,32px);justify-content:space-between}
+header>div{min-width:0}
+h1,#chapter{display:block;margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+h1{font:600 21px/1.3 Georgia,serif}
+#chapter,small{color:var(--muted)}
+button{border:1px solid var(--edge);border-radius:12px;min-width:40px;min-height:40px;padding:0 10px;font:inherit;background:transparent;color:inherit;cursor:pointer}
+button:hover:enabled,button[aria-pressed=true]{color:var(--accent);border-color:currentColor;background:color-mix(in srgb,currentColor 9%,transparent)}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,input:focus-visible,main:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{overflow:auto;text-align:center;background:#100f0e;color:#f9eee0;position:relative;overscroll-behavior:contain}
+main:focus-visible{outline-offset:-3px}
+img{object-fit:contain;width:100%;height:100%;vertical-align:top}
+img.wide{height:auto;width:var(--size,100%)}
+#message{position:absolute;inset:42% 10% auto}
+#retry{display:block;margin:12px auto}
+[hidden]{display:none!important}
+footer{flex-wrap:wrap;gap:10px 24px;border-top:1px solid var(--edge)}
+#pages{flex:1;min-width:min(100%,310px)}
+#scale{flex-wrap:wrap}
+#seek{flex:1;min-width:60px;accent-color:var(--accent);cursor:pointer}
+output{font-variant-numeric:tabular-nums;min-width:5ch;text-align:center}
+small{width:100%;text-align:center}
+#prev,#next,#exit,#larger,#smaller{font-size:19px}
+@media(forced-colors:active){button{border-color:ButtonText}:focus-visible{outline-color:Highlight!important}}

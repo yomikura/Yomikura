@@ -70,7 +70,7 @@ const limits = {
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
-  readerPageBytes: 128 * 1024, // controls shortcut, bookmark actions and sequence reconciliation
+  readerPageBytes: 129 * 1024, // includes the entry point for the lazy reference window
   readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
@@ -279,12 +279,17 @@ try {
   const labelCss=labels.filter(a=>a.file.endsWith(".css")).reduce((n,a)=>n+a.bytes,0);
   if(!labelJs || !labelCss || labelJs>9*1024 || labelCss>2304)failures.push("Device labels must stay within their lazy budget.");
   console.log("Bookmark labels:",labelJs,"JS,",labelCss,"CSS");
-  const optionalBytes = labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const references=sizes.filter(({file})=>/^(referenceWindow-[\w-]+\.js|reference\.(html|js|css))$/.test(path.basename(file)));
+  const refBytes=references.reduce((total,item)=>total+item.bytes,0);
+  const refJs=references.filter(item=>item.file.endsWith(".js")).reduce((total,item)=>total+item.bytes,0);
+  if(references.length!==4 || refBytes>15*1024 || refJs>11*1024)failures.push("Reference window must stay separate within 15 KiB and 11 KiB JS");
+  console.log("Reference window:",refBytes,"bytes including",refJs,"JS");
+  const optionalBytes = refJs + labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const extensionStyles = sizes.find(({file})=>/^ExtensionsPage-[\w-]+\.css$/.test(path.basename(file)))?.bytes;
   if(!extensionStyles || extensionStyles>2048)failures.push("Extension feedback styles must stay lazy and fit 2 KiB.");
-  const sharedBytes = totalBytes - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

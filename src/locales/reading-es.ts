@@ -2,6 +2,9 @@ import alertCopy from "./alerts/es.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "Abrir en ventana de consulta",
+  reference_hint: "Solo consulta · Tu posición se guarda en la ventana principal.",
+  reference_failed: "Revisa el bloqueo o cierra una ventana de consulta.",
   check_chapters: "Buscar capítulos nuevos",
   check_chapters_busy: "Buscando capítulos…",
   check_added: "Añadidos a la lista: {count}",

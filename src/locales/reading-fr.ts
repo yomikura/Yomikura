@@ -2,6 +2,9 @@ import alertCopy from "./alerts/fr.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "Ouvrir dans une fenêtre de référence",
+  reference_hint: "Consultation seule · La progression reste dans la fenêtre principale.",
+  reference_failed: "Vérifiez le verrouillage ou fermez une fenêtre de référence.",
   check_chapters: "Rechercher de nouveaux chapitres",
   check_chapters_busy: "Vérification des chapitres…",
   check_added: "Ajouts à la liste : {count}",

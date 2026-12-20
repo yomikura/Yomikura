@@ -2,6 +2,9 @@ import alertCopy from "./alerts/de.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "In Referenzfenster öffnen",
+  reference_hint: "Nur zum Nachschlagen · Die Leseposition bleibt im Hauptfenster.",
+  reference_failed: "App-Sperre prüfen oder ein Referenzfenster schließen.",
   check_chapters: "Auf neue Kapitel prüfen",
   check_chapters_busy: "Kapitel werden geprüft…",
   check_added: "Neu in der Kapitelliste: {count}",

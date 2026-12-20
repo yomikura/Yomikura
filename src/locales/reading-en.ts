@@ -2,6 +2,9 @@ import { alertPrompts } from "./alertPrompts";
 import alertCopy from "./alerts/en.json";
 export default {
   ...alertPrompts,
+  reference_open: "Open in reference window",
+  reference_hint: "Reference only · Your reading position stays in the main window.",
+  reference_failed: "Window unavailable. Check the app lock or close a reference window.",
   check_chapters: "Check for new chapters",
   check_chapters_busy: "Checking chapters…",
   check_added: "Added to the chapter list: {count}",

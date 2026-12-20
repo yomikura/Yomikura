@@ -120,6 +120,12 @@ The IndexedDB store `yomikura-reading-desk/books` scopes the two ID lists to the
 
 Opening a book requires a matching progress record and either matching saved chapter metadata or a verified server response. A temporary in-memory check also verifies the chapter the reader actually receives before applying progress. Only an opaque ticket travels in navigation state. The existing reader owns page loading, conflict resolution and position writes.
 
+### Windows chapter references
+
+From **Page actions**, choose **Open in reference window** to compare a chapter with the main reader. Up to four references can each change pages, direction-aware navigation, zoom and fit independently. Only the main reader saves progress. The separate windows are temporary, read-only and unavailable with Incognito, the privacy curtain or the Windows reading-room lock enabled.
+
+The main window handles authenticated requests and sends one requested image at a time. A reference cannot issue application commands, change library settings or start another download queue. Switching libraries or accounts, starting a restore, enabling privacy protection, hiding to the tray or reloading the main window retires these sessions. Closing a reference leaves the main reader open. A live edition must match its source, URL, chapter and order. Device references stay bound to the opened copy and verify saved checksums where available. A legacy copy without checksums cannot detect every replacement of an image at the same URL.
+
 ### Desktop exit and reset
 
 Closing to the tray hides the window. Locking the window can pause device copies while the managed server continues to run. A normal window close, menu Quit or tray Quit asks the main webview for a device queue checkpoint. The native owner accepts a reply only for the outstanding quit request. Navigation to a new document invalidates an old request.

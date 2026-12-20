@@ -2,6 +2,9 @@ import alertCopy from "./alerts/ko.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "참조 창에서 열기",
+  reference_hint: "참조 전용 · 읽기 위치는 기본 창에 유지됩니다.",
+  reference_failed: "앱 잠금을 확인하거나 참조 창을 닫으세요.",
   check_chapters: "새 회차 확인",
   check_chapters_busy: "회차 확인 중…",
   check_added: "목록에 추가된 회차: {count}",

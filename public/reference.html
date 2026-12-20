@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Yomikura</title>
+<link rel="stylesheet" href="./reference.css">
+<script src="./reference.js" defer></script>
+</head>
+<body hidden>
+<header>
+  <div><h1><bdi id="title"></bdi></h1><bdi id="chapter"></bdi></div>
+  <button id="exit">×</button>
+</header>
+<main tabindex="0"><img hidden draggable="false" alt=""><div id="message"><span role="status"></span><button id="retry" hidden></button></div></main>
+<footer>
+  <div id="pages">
+    <button id="prev">←</button>
+    <input id="seek" type="range" min="1">
+    <output id="number" for="seek"></output>
+    <button id="next">→</button>
+  </div>
+  <div id="scale">
+    <button id="smaller">−</button><button id="fit"></button><button id="larger">+</button>
+    <button id="width"></button>
+  </div>
+  <small id="hint"></small>
+</footer>
+</body>
+</html>

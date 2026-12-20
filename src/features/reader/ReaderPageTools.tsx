@@ -1,7 +1,7 @@
 import { Opening } from "../../components/ui/Waiting";
 import type { SpreadPage } from "./spreadExport";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Download, Image, MoreHorizontal, RotateCw } from "lucide-react";
+import { Download, Image, MoreHorizontal, RotateCw, PanelsTopLeft } from "lucide-react";
 import { useFeedback } from "../../components/ui/FeedbackProvider";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { MessageValues, TranslationKey } from "../../locales/translations";
@@ -19,7 +19,7 @@ export function pageImageFilename(title: string, page: number, mime: string) {
   const extension = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/svg+xml": "svg" } as Record<string, string>)[mime.split(";")[0]] ?? "img";
   return `${clean} - Page ${Math.max(1, Math.floor(page))}.${extension}`;
 }
-export function ReaderPageTools({ syncControls,ownerProfile, spread, open, onToggle, onClose, url, title, page, onRotate, chapter, backend: target }: { syncControls?:React.ReactNode; ownerProfile?: string; spread?: SpreadPage[]; open: boolean; onToggle: () => void; onClose: () => void; url: string; title: string; page: number; onRotate: () => void; chapter: ReaderChapter; backend: ProgressBackend }) {
+export function ReaderPageTools({ rtl, syncControls,ownerProfile, spread, open, onToggle, onClose, url, title, page, onRotate, chapter, backend: target }: { rtl?:boolean; syncControls?:React.ReactNode; ownerProfile?: string; spread?: SpreadPage[]; open: boolean; onToggle: () => void; onClose: () => void; url: string; title: string; page: number; onRotate: () => void; chapter: ReaderChapter; backend: ProgressBackend }) {
   const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
   const { t, language } = useTranslation();
   const { notify } = useFeedback();
@@ -35,6 +35,22 @@ export function ReaderPageTools({ syncControls,ownerProfile, spread, open, onTog
   useLayoutEffect(() => {
     if (open) menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({preventScroll:true});
   }, [open, busy]);
+  const privateMode=useSettingsStore(s=>s.experience.incognito || s.experience.privacyCurtain);
+  const reference=async()=>{
+    if(busy || privateMode)return;
+    const abort=new AbortController();
+    controller.current=abort;
+    setBusy(true);
+    setProgress({key:"reader_opening_page"});
+    try{
+      const {openReference}=await import("./referenceWindow");
+      if(abort.signal.aborted)return;
+      await openReference(chapter,backend,page,!!rtl,{t,language},abort.signal);
+      if(!abort.signal.aborted)onClose();
+    }catch{
+      if(!abort.signal.aborted)notify(t("reference_failed"),"error");
+    }finally{setBusy(false);setProgress(undefined)}
+  };
   const openImage = async () => {
     const abort = new AbortController();
     controller.current?.abort();
@@ -103,6 +119,10 @@ export function ReaderPageTools({ syncControls,ownerProfile, spread, open, onTog
     }}>
       <span className="yomi-reader-menu-label">{t("page_number", { page })}</span>
       {!busy && syncControls}
+      {isTauri() && navigator.userAgent.includes("Windows") && !privateMode &&
+        <button role="menuitem" type="button" disabled={!url || busy} onClick={()=>void reference()}>
+          <PanelsTopLeft aria-hidden="true"/>{t("reference_open")}
+        </button>}
       {spread ? <>
         {spread.map(p => <button role="menuitem" type="button" key={p.page} disabled={busy} onClick={() => void save(false,false,p)}>
           <Download aria-hidden="true" />Save page {p.page}</button>)}

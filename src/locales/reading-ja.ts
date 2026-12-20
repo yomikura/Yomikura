@@ -2,6 +2,9 @@ import alertCopy from "./alerts/ja.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  reference_open: "参照ウィンドウで開く",
+  reference_hint: "参照専用 · 読書位置はメイン画面で保存されます。",
+  reference_failed: "ロックを確認するか、参照ウィンドウを閉じてください。",
   check_chapters: "新しい章を確認",
   check_chapters_busy: "章を確認中…",
   check_added: "一覧に追加された章：{count}",
