@@ -1,3 +1,4 @@
+import { desktopPreview } from "./fixtures/desktopPreview";
 import { chromium, expect, test } from "@playwright/test";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
@@ -112,3 +113,74 @@ test("cleanup protection choices persist without inventing unavailable storage c
   await expect(page.getByText("1 KB · Capacity unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("meter", { name: "Estimated site storage used", exact: true })).toHaveCount(0);
 });
+
+for(const desktop of [false,true])for(const boundary of ["page","chapter"] as const){
+  test("storage pressure at "+boundary+" keeps verified work and unrelated books · Desktop "+desktop,async({page})=>{
+    if(desktop)await desktopPreview(page,1024,768,"dark");
+    await page.addInitScript(boundary=>{
+      localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+        serverBaseUrl:"http://127.0.0.1:4567",mockMode:true,connectionStatus:"connected",
+        autoDeleteReadChapters:false,autoDownloadCount:0,
+      }}));
+      const deny=()=>{
+        sessionStorage.setItem("blocked",boundary);
+        throw new DOMException("Test quota","QuotaExceededError");
+      };
+      const writePage=Cache.prototype.put;
+      Cache.prototype.put=function(request,response){
+        if(boundary==="page" && !sessionStorage.getItem("space") && String(request).includes("paper-garden-page.webp"))deny();
+        return writePage.call(this,request,response);
+      };
+      const publish=IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put=function(value,key){
+        if(boundary==="chapter" && !sessionStorage.getItem("space") && this.name==="chapters" && value.id===20001)deny();
+        return publish.call(this,value,key);
+      };
+    },boundary);
+    const reads:string[]=[];
+    await page.route("**/demo/paper-garden*.webp",route=>{
+      if(route.request().resourceType()==="fetch")reads.push(new URL(route.request().url()).pathname);
+      return route.continue();
+    });
+    const inspect=()=>page.evaluate(async()=>{
+      const open=indexedDB.open("yomikura-offline");
+      const db=await new Promise<IDBDatabase>((ok,no)=>{open.onsuccess=()=>ok(open.result);open.onerror=()=>no(open.error)});
+      try{
+        const all=async(name:string)=>new Promise<any[]>((ok,no)=>{
+          const r=db.transaction(name).objectStore(name).getAll();
+          r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);
+        });
+        const chapters=await all("chapters");
+        const job=(await all("download-jobs")).find(row=>row.chapterId===20001);
+        const existing=chapters.find(row=>row.id===20002);
+        const cache=await caches.open("yomikura-page-cache");
+        const proof=await Promise.all(existing.cachedUrls.map(async(url:string)=>{
+          const data=await (await cache.match(url))!.arrayBuffer();
+          return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)));
+        }));
+        return {existing,proof,saved:chapters.some(row=>row.id===20001),status:job?.status,
+          pages:Object.keys(job?.checkpoint?.pages??{}).length};
+      }finally{db.close()}
+    });
+    await page.goto("/manga/10002");
+    const save=page.getByRole("button",{name:/^Save Chapter .* for offline reading$/});
+    const done=page.getByRole("button",{name:/^Remove offline download of Chapter /});
+    await save.click();
+    await expect(done).toBeVisible();
+    const {existing,proof}=await inspect();
+    await page.goto("/manga/10001");
+    await save.click();
+    const retry=page.getByRole("button",{name:/^Retry download of Chapter /});
+    await expect(retry).toBeVisible();
+    expect(await page.evaluate(()=>sessionStorage.getItem("blocked"))).toBe(boundary);
+    await expect.poll(inspect).toMatchObject({existing,proof,saved:false,status:"failed",pages:boundary==="page"?1:2});
+    await page.reload();
+    await expect(retry).toBeVisible();
+    reads.length=0;
+    await page.evaluate(()=>sessionStorage.setItem("space","available"));
+    await retry.click();
+    await expect(done).toBeVisible();
+    expect(await inspect()).toMatchObject({existing,proof,saved:true,pages:0});
+    expect(reads).toEqual(boundary==="page"?["/demo/paper-garden-page.webp"]:[]);
+  });
+}
