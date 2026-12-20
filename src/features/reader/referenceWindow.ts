@@ -1,3 +1,7 @@
+import {getProgressHead} from "../../api/suwayomi/progressStorage";
+import {saveProgressIntent} from "../../api/suwayomi/progressSync";
+import {chapterIdentityMatches} from "../../api/suwayomi/backendIdentity";
+import {movedChapters} from "./readerProgress";
 import {readVerifiedDownloadPage} from "../../api/suwayomi/downloadCheckpoint";
 import {LIBRARY_RESTORE_EVENT,pendingLibraryRestore,RESTORE_STORAGE_KEY} from "../../api/suwayomi/restoreIdentity";
 import {invoke} from "@tauri-apps/api/core";
@@ -79,7 +83,21 @@ async function pageBlob(book:ReaderChapter, backend:ExportBackend, index:number,
 }
 
 export async function openReference(book:ReaderChapter,backend:ExportBackend,start:number,rtl:boolean,
-  copy:ReturnType<typeof useTranslation>,opening:AbortSignal){
+  copy:ReturnType<typeof useTranslation>,opening:AbortSignal,reportLoss:()=>void,move?:()=>boolean){
+  // The child receives no authority over chapter IDs, read flags or destinations.
+  // Capture the main reader's version before opening the native window.
+  const original=move ? await getProgressHead(backend,book.id) : undefined;
+  const chapter={chapterId:book.id,chapterName:book.name,chapterNumber:book.chapterNumber,
+    mangaId:book.mangaId,mangaTitle:book.mangaTitle,pageCount:book.pages.length,
+    sourceOrder:book.sourceOrder,localPath:book.localPath};
+  if(move && (movedChapters.has(book.id) || !original || original.epoch!==book.progressEpoch ||
+    original.libraryId!==backend.libraryId || !chapterIdentityMatches(chapter,original.chapter)))throw Error();
+  let sequence=original?.sequence;
+  // stripRevision tracks external changes without advancing on ordinary
+  // sync acknowledgements. Each new local head resets that counter.
+  let revision=original?.stripRevision??0;
+  let unsaved=false;
+  const {exportProfile:_,...target}=backend;
   const {t,language}=copy;
   const auth=currentAuthRevision();
   const ticket=crypto.randomUUID();
@@ -87,12 +105,17 @@ export async function openReference(book:ReaderChapter,backend:ExportBackend,sta
   const total=book.pages.length;
   const lifetime=new AbortController();
   let closed=false,ready=false,created=false,listening=false,request:AbortController|undefined;
+  let transferred=false,draining=false,stale=false;
+  let saving=Promise.resolve();
+  let delivered:{index:number;seq:number;receipt:string}|undefined;
+  const failures=new Set<number>();
   let resolve!:()=>void,reject!:()=>void;
   const handshake=new Promise<void>((ok,fail)=>{resolve=ok;reject=fail});
   const timeout=window.setTimeout(()=>close(),15000);
   function close(destroy=true){
     if(closed)return;
     closed=true;
+    if(movedChapters.get(book.id)===takeBack)movedChapters.delete(book.id);
     window.clearTimeout(timeout);
     lifetime.abort();
     request?.abort();
@@ -106,11 +129,20 @@ export async function openReference(book:ReaderChapter,backend:ExportBackend,sta
     bus.postMessage({type:"end"});
     bus.close();
     if(destroy)void invoke("close_reference",{ticket}).catch(()=>{});
-    if(!ready)reject();
+    if(!ready || move && !transferred)reject();
+  }
+  // Ordinary close drains already displayed pages. Privacy and restore
+  // events still revoke the session immediately, even during that drain.
+  async function takeBack(destroy=true){
+    draining=true;
+    request?.abort();
+    await saving;
+    if(unsaved && current())reportLoss();
+    close(destroy);
   }
   function retire(){close()}
   function nativeClosed(event:Event){
-    if((event as CustomEvent).detail===ticket)close(false);
+    if((event as CustomEvent).detail===ticket)void takeBack(false);
   }
   function changed(event:StorageEvent){
     if(!event.key || ["yomikura-library-sessions-v1","yomikura-settings",RESTORE_STORAGE_KEY].includes(event.key))close();
@@ -131,24 +163,75 @@ export async function openReference(book:ReaderChapter,backend:ExportBackend,sta
   window.addEventListener(LIBRARY_RESTORE_EVENT,retire);
   window.addEventListener("yomikura-reference-closed",nativeClosed);
   opening.addEventListener("abort",retire);
+  function finishOpening(){
+    window.clearTimeout(timeout);
+    opening.removeEventListener("abort",retire);
+    resolve();
+  }
+  function record(index:number,seq:number){
+    const complete=index===total-1 && !failures.size;
+    const remove=complete && useSettingsStore.getState().autoDeleteReadChapters;
+    saving=saving.then(async()=>{
+      if(!current() || stale)return;
+      const result=await saveProgressIntent(target,{
+        kind:"reading",chapter,libraryId:book.progressLibraryId,epoch:book.progressEpoch,
+        baseline:book.progressBaseline,expectedSequence:sequence,
+        patch:{lastPageRead:index,isRead:book.isRead || complete},
+        deleteAfterAck:remove && useSettingsStore.getState().autoDeleteReadChapters,
+      },head=>current() && movedChapters.get(book.id)===takeBack && !!head &&
+        head.sequence===sequence && (head.stripRevision??0)===revision);
+      if(!current())return;
+      unsaved=!result.accepted;
+      if(!result.accepted)stale=true;
+      else {
+        sequence=result.head.sequence;
+        revision=result.head.stripRevision??0;
+      }
+      bus.postMessage({type:stale?"conflict":"saved",seq});
+    }).catch(()=>{
+      unsaved=true;
+      if(current())bus.postMessage({type:"unsaved",seq});
+    });
+  }
   function connect(){
       if(!created || !listening || ready || closed)return;
       if(!current()){close();return}
       ready=true;
-      window.clearTimeout(timeout);
-      opening.removeEventListener("abort",retire);
+      if(!move)finishOpening();
       const css=getComputedStyle(document.documentElement);
-      bus.postMessage({type:"start",total,start,rtl,language,title:book.mangaTitle,chapter:book.name,
+      bus.postMessage({type:"start",moving:!!move,total,start,rtl,language,title:book.mangaTitle,chapter:book.name,
         accent:css.getPropertyValue("--room-accent"),light:document.documentElement.classList.contains("light-theme"),
         labels:[t("reference_hint"),t("reader_previous_page"),t("reader_next_page"),t("reader_zoom_out"),
-          t("reader_zoom_in"),t("fit_page"),t("turn_full"),t("reader_opening_page"),t("reader_open_page_failed"),t("retry"),t("close"),t("reader_page_previews")]});
-      resolve();
+          t("reader_zoom_in"),t("fit_page"),t("turn_full"),t("reader_opening_page"),t("reader_open_page_failed"),t("retry"),t("close"),t("reader_page_previews"),
+          t("reader_moved"),t("wait_saving"),t("reader_saved_here"),t("reader_progress_failed"),t("reader_move_changed")]});
   }
   bus.onmessage=async({data})=>{
-    if(!current() || data==="close" || data==="closed"){close();return}
+    if(!current()){close();return}
+    if(draining)return;
+    if(data==="close" || data==="closed"){void takeBack();return}
     if(data==="ready"){listening=true;connect();return}
     const index=data?.index;
     if(!ready || !Number.isInteger(index) || index<0 || index>=total || !Number.isSafeInteger(data?.seq))return;
+    if(data.type==="shown" || data.type==="decode-failed"){
+      if(!move || !delivered || delivered.seq!==data.seq || delivered.index!==index || delivered.receipt!==data.receipt)return;
+      delivered=undefined;
+      if(data.type==="decode-failed"){
+        if(!transferred)close();
+        else failures.add(index);
+        return;
+      }
+      failures.delete(index);
+      if(!transferred){
+        if(index!==start-1 || movedChapters.has(book.id) || !move()){close();return}
+        transferred=true;
+        movedChapters.set(book.id,takeBack);
+        finishOpening();
+        bus.postMessage({type:"transferred"});
+      }else if(!stale)record(index,data.seq);
+      return;
+    }
+    if(data.type!==undefined || move && !transferred && index!==start-1)return;
+    delivered=undefined;
     request?.abort();
     const task=request=new AbortController();
     const signal=AbortSignal.any([task.signal,AbortSignal.timeout(30000)]);
@@ -156,10 +239,17 @@ export async function openReference(book:ReaderChapter,backend:ExportBackend,sta
       const blob=await pageBlob(book,backend,index,signal);
       await validatePageBlob(blob,signal);
       if(!current()){close();return}
-      if(request===task)bus.postMessage({type:"image",index,seq:data.seq,blob});
+      if(request===task && !draining){
+        delivered={index,seq:data.seq,receipt:crypto.randomUUID()};
+        bus.postMessage({type:"image",...delivered,blob});
+      }
     }catch{
       if(!current()){close();return}
-      if(request===task)bus.postMessage({type:"error",seq:data.seq});
+      if(request===task && !draining){
+        if(move && !transferred){close();return}
+        failures.add(index);
+        bus.postMessage({type:"error",seq:data.seq});
+      }
     }
   };
   if(opening.aborted || !current() || !Number.isSafeInteger(start) || start<1 || start>total){close();return handshake}

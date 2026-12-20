@@ -70,7 +70,7 @@ const limits = {
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
-  readerPageBytes: 129 * 1024, // includes the entry point for the lazy reference window
+  readerPageBytes: 130 * 1024, // includes handoff and prefetch guards for the lazy chapter window
   readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
@@ -283,7 +283,8 @@ try {
   const references=sizes.filter(({file})=>/^(referenceWindow-[\w-]+\.js|reference\.(html|js|css))$/.test(path.basename(file)));
   const refBytes=references.reduce((total,item)=>total+item.bytes,0);
   const refJs=references.filter(item=>item.file.endsWith(".js")).reduce((total,item)=>total+item.bytes,0);
-  if(references.length!==4 || refBytes>15*1024 || refJs>11*1024)failures.push("Reference window must stay separate within 15 KiB and 11 KiB JS");
+  // The isolated chapter surface includes decoded-page receipts, guarded saves and retry.
+  if(references.length!==4 || refBytes>18*1024 || refJs>15*1024)failures.push("Chapter windows must stay separate within 18 KiB and 15 KiB JS");
   console.log("Reference window:",refBytes,"bytes including",refJs,"JS");
   const pageTransport=javascript.filter(item=>/^downloadPage-[\w-]+\.js$/.test(path.basename(item.file)));
   const transferBytes=pageTransport.reduce((sum,item)=>sum+item.bytes,0);

@@ -248,7 +248,9 @@ export async function bindLegacyLocalProgress(backend: ProgressBackend, snapshot
   });
 }
 
-export async function enqueueProgress(backend: ProgressBackend, intent: ProgressIntent) {
+// Kept outside the operation. A window lease must never be persisted or replayed.
+export type ProgressGuard = (head: ProgressHead | undefined) => boolean;
+export async function enqueueProgress(backend: ProgressBackend, intent: ProgressIntent, guard?: ProgressGuard) {
   const libraryId = backend.isDemo ? undefined : Object.prototype.hasOwnProperty.call(intent, "libraryId") ? intent.libraryId : rememberedLibrary(backend.serverBaseUrl)?.marker;
   const storeNames = ["heads", "operations", ...(intent.recoveryKey ? ["recovered"] : [])];
   const result = await transaction(storeNames, "readwrite", async (tx) => {
@@ -257,6 +259,7 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     const operations = tx.objectStore("operations");
     const key = entityKey(backend, intent.chapter.chapterId);
     const previous = await read<ProgressHead | undefined>(heads.get(key));
+    if (guard && !guard(previous)) return { head: previous!, accepted: false, reason: "changed" };
     if (intent.recoveryKey) {
       if (await read(tx.objectStore("recovered").getKey(intent.recoveryKey))) throw new AlreadyRecoveredProgress("This recovered update was already queued for synchronization.");
       if (previous && previous.sequence > previous.acknowledgedSequence) return { head: previous, accepted: false, reason: "pending-progress" };
@@ -342,6 +345,9 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
       trackingError: sameChapter && !(intent.kind === "explicit" && intent.patch.isRead === false) ? previous.trackingError : undefined,
       trackingCancelledThrough: sameChapter ? previous.trackingCancelledThrough : undefined,
     };
+    // The owner may have been retired while IndexedDB was processing the queue.
+    // Throw to roll back the whole transaction, including any coalesced rows.
+    if (guard && !guard(previous)) throw new Error("Reader no longer active");
     heads.put(head);
     if (intent.recoveryKey) await read(tx.objectStore("recovered").add(sequence, intent.recoveryKey));
     return { head, accepted: true };

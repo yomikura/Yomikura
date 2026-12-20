@@ -14,7 +14,7 @@ import { buildSuwayomiPageUrl, resolveBackendUrl } from "../../api/suwayomi/page
 import { SourceRecoveryPanel } from "../../components/source/SourceRecoveryPanel";
 import { ReaderImage } from "./ReaderImage";
 import { ReaderOverlay } from "./ReaderOverlay";
-import { createProgressSnapshot, type ProgressSnapshot } from "./readerProgress";
+import { movedChapters, createProgressSnapshot, type ProgressSnapshot } from "./readerProgress";
 import { progressBackend, type ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { useActiveReadingTime } from "./useActiveReadingTime";
 import { holdChapterSync, saveProgressIntent } from "../../api/suwayomi/progressSync";
@@ -253,7 +253,11 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   // Fetch chapter details
   const { data: chapterData, isLoading: chapterLoading, isError: chapterError, error: chapterErrorObject } = useQuery({
     queryKey: ["chapter", chapterId, progressTarget.key, sessionToken],
-    queryFn: async ({ signal }) => ({ chapter: await loadReaderChapterDetails(progressTarget, Number(chapterId), signal, checkEntry) }),
+    queryFn: async ({ signal }) => {
+      await movedChapters.get(Number(chapterId))?.();
+      signal.throwIfAborted();
+      return { chapter: await loadReaderChapterDetails(progressTarget, Number(chapterId), signal, checkEntry) };
+    },
     enabled: !!serverBaseUrl && !!chapterId,
   });
 
@@ -581,7 +585,9 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     const tail = streamChapters[streamChapters.length - 1];
     if (!canJoin || !tail || bingeLoadingRef.current) return;
     const nextId = getNextSiblingId(tail.id);
-    if (!nextId || getGap(tail.id, nextId)) return;
+    // Prefetch must never reclaim another window. The chapter boundary
+    // remains actionable and explicit navigation will take ownership.
+    if (!nextId || movedChapters.has(nextId) || getGap(tail.id, nextId)) return;
     const signal = sessionController.current?.signal;
 
     const expected = appendContext.current;
@@ -1597,7 +1603,14 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
             setBookmarks(current=>({...current,[id]:{value,revision}}));
           }} /></Suspense>}
         zoomControls={<div className="yomi-reader-zoom" role="group" aria-label={t("reader_zoom")}><button type="button" aria-label={t("reader_zoom_out")} data-tooltip="" disabled={zoom.scale <= (lockZoom ? 1 : minZoom)} onClick={() => zoom.change(zoom.scale / 1.2)}>−</button><button type="button" aria-label={t("reader_zoom_reset")} data-tooltip={t("reader_zoom_reset_hint")} onClick={zoom.reset}>{Math.round(zoom.scale * 100)}%</button><button type="button" aria-label={t("reader_zoom_in")} data-tooltip="" disabled={zoom.scale >= 4} onClick={() => zoom.change(zoom.scale * 1.2)}>+</button></div>}
-        pageTools={readerPreferences.pageActions && <ReaderPageTools rtl={readerMode==="RTL"} syncControls={pageToolsOpen && !incognitoAtEntry && !syncConflict && activeChapter.koConnected &&
+        pageTools={readerPreferences.pageActions && <ReaderPageTools rtl={readerMode==="RTL"}
+          move={pageToolsOpen && !incognitoAtEntry && !syncConflict && !progressSaveError && visiblePageReady &&
+            !chapterEndAvailability(activeChapter).failed && (!pageToolsTarget || pageToolsTarget.chapter===activeChapter && pageToolsTarget.page===currentPage+1)
+            ? () => {
+              if (!ownsEntry() || cursorRef.current.chapterId!==activeChapter.id || cursorRef.current.pageIndex!==currentPage) return false;
+              navigate("/manga/"+activeChapter.mangaId,{replace:true});
+              return true;
+            } : undefined} syncControls={pageToolsOpen && !incognitoAtEntry && !syncConflict && activeChapter.koConnected &&
           !!progressTarget.libraryId && connectionStatus==="connected" && (!pageToolsTarget || pageToolsTarget.chapter.id===activeChapter.id) &&
           <Suspense fallback={null}><ReaderSync key={activeChapter.id+":"+currentPage} backend={progressTarget} chapter={activeChapter} page={currentPage}
             check={()=>cursorRef.current.chapterId===activeChapter.id && cursorRef.current.pageIndex===currentPage}
@@ -1697,7 +1710,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
               <p>{language === "en" ? appendError : t("reader_next_unavailable")}</p><button type="button" className="yomi-button yomi-button-secondary" onClick={(event) => { event.stopPropagation(); void appendNextBingeChapter(); }}>{t("reader_retry_next")}</button>
             </div>}
 
-            {!appending && (!appendError || !canJoin) && (endState !== "next" || !!endingGap || !infiniteChapterReading || readerPreferences.pauseBetweenChapters) && ending}
+            {!appending && (!appendError || !canJoin) && (endState !== "next" || !!endingGap || endingNextId!=null && movedChapters.has(endingNextId) || !infiniteChapterReading || readerPreferences.pauseBetweenChapters) && ending}
           </div>
         ) : horizontal ? (
           <Suspense fallback={<div role="status">{t("loading_chapters")}</div>}><HorizontalStrip chapters={flowChapters} chapterId={activeChapter.id} page={currentPage}

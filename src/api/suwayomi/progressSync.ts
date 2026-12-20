@@ -4,7 +4,7 @@ import type { UpdateChapterProgressMutation } from "../graphql/generated/graphql
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { cachedIdentity, chapterIdentityMatches, progressBackend, progressChapterIdentity, type ChapterProgressIdentity, type ProgressBackend } from "./backendIdentity";
 import { getCachedChapter, getReadingHistory, hideReadingHistoryItem, patchCachedChapterProgress, recordReadingActivity } from "./offlineCache";
-import { acknowledgeProgress, acquireProgressLease, enqueueProgress, getProgressHead, getProgressHeads, getProgressOperations, markProgressOperation, observeChapterProgress, progressChanged, releaseProgressLease, type ProgressHead, type ProgressIntent, type ProgressOperation, type ProgressPatch } from "./progressStorage";
+import { acknowledgeProgress, acquireProgressLease, enqueueProgress, getProgressHead, getProgressHeads, getProgressOperations, markProgressOperation, observeChapterProgress, progressChanged, releaseProgressLease, type ProgressGuard, type ProgressHead, type ProgressIntent, type ProgressOperation, type ProgressPatch } from "./progressStorage";
 import { queueDownloadCleanup, runDownloadCleanup } from "./downloadCleanup";
 import { duplicateOriginValid, queueDuplicateReads } from "./duplicateRead";
 import { assertLibrarySession, rememberedLibrary } from "./librarySession";
@@ -75,14 +75,14 @@ async function mirrorProgress(head: ProgressHead) {
 }
 
 /** The outbox/head transaction is authoritative; legacy caches are derived views. */
-export async function saveProgressIntent(backend: ProgressBackend, intent: ProgressIntent) {
+export async function saveProgressIntent(backend: ProgressBackend, intent: ProgressIntent, guard?: ProgressGuard) {
   if (intent.kind === "reading" && useSettingsStore.getState().experience?.incognito) return { accepted: false as const, reason: "incognito" };
   if (!intent.reviewedLibrary && backend.libraryId !== rememberedLibrary(backend.serverBaseUrl)?.marker && !backend.isDemo) return { accepted: false as const, reason: "identity" };
   const downloads = useSettingsStore.getState().experience?.downloads;
   const cleanupTarget = intent.recoveryKey || intent.kind==="explicit" && intent.patch.isRead && !downloads?.removeAfterMarkedRead
     ? "none" : downloads?.cleanupTarget ?? "both";
   const result = await enqueueProgress(backend, {...intent,cleanupTarget,
-    ...(intent.kind==="reading" ? {trackingOrigin:"reader" as const,trackingProfile:useSettingsStore.getState().activeProfileId}: {})});
+    ...(intent.kind==="reading" ? {trackingOrigin:"reader" as const,trackingProfile:useSettingsStore.getState().activeProfileId}: {})}, guard);
   if (result.accepted) {
     await mirrorProgress(result.head).catch((error) => console.warn("Progress is retained; its cached view could not be refreshed.", error));
     progressChanged(backend, "queued");

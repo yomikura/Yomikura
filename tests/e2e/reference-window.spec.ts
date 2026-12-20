@@ -28,10 +28,11 @@ async function setup(page:Page,rtl=false){
   await page.goto("/reader/20001");
   await expect(page.getByRole("region",{name:"Reading surface"})).toHaveAttribute("aria-busy","false");
 }
-async function launch(page:Page){
+const moveName="Move chapter to new window";
+async function launch(page:Page,name=openName){
   const action=page.getByRole("button",{name:"Page actions",exact:true});
   await action.click();
-  const start=page.getByRole("menuitem",{name:openName,exact:true});
+  const start=page.getByRole("menuitem",{name,exact:true});
   const count=await page.evaluate(()=>(window as any).opened.length);
   await start.press("Enter");
   await expect.poll(()=>page.evaluate(()=>(window as any).opened.length)).toBe(count+1);
@@ -210,6 +211,10 @@ test("a replaced source edition never displays its page or writes reader progres
     if(name==="GetChapter")return send({chapter});
     if(name==="GetReadingChapters")return send(chapterConnection(chapter.mangaId,[chapter]));
     if(/\bmutation\b/.test(query))requests.push(name);
+    if(name==="UpdateChapterProgress"){
+      Object.assign(chapter,variables.input.patch);
+      return send({updateChapter:{chapter}});
+    }
     if(name==="FetchChapterPages")return send({fetchChapterPages:{pages:[0,1,2].map(p=>server+"/api/v1/manga/10002/chapter/1/page/"+p)}});
     const method=(mockSdk as unknown as Record<string,(args:unknown)=>Promise<unknown>>)[name];
     return send(method?await method(variables):{__typename:"Query"});
@@ -224,6 +229,8 @@ test("a replaced source edition never displays its page or writes reader progres
   });
   await page.goto("/reader/12");
   await expect(page.getByRole("region",{name:"Reading surface"})).toHaveAttribute("aria-busy","false");
+  // Settle the main reader's own first-page sync before measuring the reference.
+  await expect.poll(()=>requests.filter(n=>n==="UpdateChapterProgress").length).toBe(1);
   watched=true;
   const view=await launch(page);
   await expect(view.locator("#title")).toHaveText(chapter.manga.title);
@@ -247,7 +254,7 @@ test("a replaced source edition never displays its page or writes reader progres
   expect(samples).toBe(5);
 });
 
-for(const change of ["replacement","damaged bytes","translation"])test("a saved reference stays bound to its original copy · "+change,async({page})=>{
+for(const change of ["replacement","damaged bytes","translation","offline reading"])test("a saved reference stays bound to its original copy · "+change,async({page})=>{
   await desktopPreview(page,1024,768,"light");
   const server="http://127.0.0.1:45676";
   const marker="11111111-1111-4111-8111-111111111111";
@@ -304,9 +311,16 @@ for(const change of ["replacement","damaged bytes","translation"])test("a saved 
   },{key,server,marker,id});
   await page.goto("/reader/12");
   await expect(page.getByRole("region",{name:"Reading surface"})).toHaveAttribute("aria-busy","false",{timeout:15000});
-  const child=await launch(page);
+  const child=await launch(page,change==="offline reading"?moveName:openName);
   await child.locator("#next").click();
   await expect(child.locator('img[alt="2 / 2"]')).toBeVisible();
+  if(change==="offline reading"){
+    await expect(child.locator("#hint")).toHaveText("Position saved on this device");
+    await child.keyboard.press("Escape");
+    await page.goto("/reader/12");
+    await expect(page.locator('[data-reader-page-previews="2"]')).toBeVisible({timeout:15000});
+    return;
+  }
   await page.evaluate(async({key,server,change})=>{
     if(change==="damaged bytes"){
       const cache=await caches.open("yomikura-page-cache");
@@ -335,4 +349,128 @@ for(const change of ["replacement","damaged bytes","translation"])test("a saved 
   await child.locator("#prev").click();
   await expect(child.locator("#retry")).toBeVisible();
   await expect(child.locator("img")).toBeHidden();
+});
+
+async function position(page:Page){
+  return page.evaluate(async()=>{
+    const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+      const req=indexedDB.open("yomikura-progress");
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    try{
+      return await new Promise<{index:number;read:boolean;seq:number}>((resolve,reject)=>{
+        const req=db.transaction("heads").objectStore("heads").getAll();
+        req.onsuccess=()=>{
+          const h=req.result.find(row=>row.chapter.chapterId===20001);
+          resolve({index:h?.patch.lastPageRead,read:h?.patch.isRead,seq:h?.sequence});
+        };
+        req.onerror=()=>reject(req.error);
+      });
+    }finally{db.close()}
+  });
+}
+
+test("moving the chapter saves only displayed pages and preserves a return to page one",async({page},info)=>{
+  await setup(page);
+  await expect.poll(()=>position(page)).toMatchObject({index:0,read:false});
+  const before=await position(page);
+  const child=await launch(page,moveName);
+  await expect(page).toHaveURL(/manga\/10001$/);
+  await expect(child.locator("#hint")).toContainText("Page turns");
+  expect(await position(page)).toEqual(before);
+  await child.keyboard.press("ArrowRight");
+  await expect(child.locator("#hint")).toHaveText("Position saved on this device");
+  expect(await position(page)).toMatchObject({index:1,read:true});
+  await child.screenshot({path:info.outputPath("reading-window.png")});
+  await child.keyboard.press("ArrowLeft");
+  await expect(child.locator('img[alt="1 / 2"]')).toBeVisible();
+  await child.keyboard.press("Escape");
+  await expect.poll(()=>position(page)).toMatchObject({index:0,read:true});
+});
+test("a moved window yields before the main reader resumes the same chapter",async({page})=>{
+  await setup(page,true);
+  const child=await launch(page,moveName);
+  await child.keyboard.press("ArrowLeft");
+  await expect(child.locator("#hint")).toHaveText("Position saved on this device");
+  await page.bringToFront();
+  await page.evaluate(()=>{
+    history.pushState({key:"return"},"","/reader/20001");
+    dispatchEvent(new PopStateEvent("popstate",{state:history.state}));
+  });
+  await expect(child.locator("body")).toBeHidden();
+  await expect(page.locator('[data-reader-page-previews="2"]')).toBeVisible();
+});
+test("a newer position prevents a moved chapter from overwriting progress",async({page})=>{
+  await setup(page);
+  const child=await launch(page,moveName);
+  await page.evaluate(async()=>{
+    const req=indexedDB.open("yomikura-progress");
+    await new Promise<void>((resolve,reject)=>{
+      req.onsuccess=()=>{
+        const tx=req.result.transaction("heads","readwrite");
+        const store=tx.objectStore("heads"),all=store.getAll();
+        all.onsuccess=()=>{
+          const head=all.result.find(h=>h.chapter.chapterId===20001);
+          store.put({...head,stripRevision:(head.stripRevision??0)+1,serverRevision:(head.serverRevision??0)+1});
+        };
+        tx.oncomplete=()=>{req.result.close();resolve()};
+        tx.onabort=()=>reject(tx.error);
+      };
+    });
+  });
+  const before=await position(page);
+  await child.locator("#next").click();
+  await expect(child.locator("#hint")).toContainText("Progress changed elsewhere");
+  expect(await position(page)).toEqual(before);
+});
+for(const retry of [false,true])test("a moved chapter reports local storage failure · retry "+retry,async({page})=>{
+  await setup(page);
+  const child=await launch(page,moveName);
+  await page.evaluate(()=>{
+    const original=IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add=function(...args){
+      if(this.name==="operations"){
+        IDBObjectStore.prototype.add=original;
+        throw new DOMException("Test quota","QuotaExceededError");
+      }
+      return original.apply(this,args);
+    };
+  });
+  await child.locator("#next").click();
+  await expect(child.locator("#save-again")).toBeVisible();
+  expect(await position(page)).toMatchObject({index:0,read:false});
+  if(!retry){
+    await child.keyboard.press("Escape");
+    await expect(page.getByText("Reading progress couldn’t be saved.",{exact:true})).toBeVisible();
+    expect(await position(page)).toMatchObject({index:0,read:false});
+    return;
+  }
+  await child.locator("#save-again").click();
+  await expect(child.locator("#hint")).toHaveText("Position saved on this device");
+  expect(await position(page)).toMatchObject({index:1,read:true});
+  await page.bringToFront();
+  await page.getByRole("switch",{name:"Incognito reading"}).click();
+  await expect(child.locator("body")).toBeHidden();
+});
+
+test("failed move keeps the main reader and its position",async({page})=>{
+  await setup(page);
+  await page.evaluate(()=>{
+    const load=window.fetch.bind(window);
+    window.fetch=(url,init)=>String(url).includes("/demo/") ? Promise.resolve(new Response(null,{status:503})) : load(url,init);
+  });
+  await page.getByRole("button",{name:"Page actions",exact:true}).click();
+  const action=page.getByRole("menuitem",{name:moveName});
+  await action.click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).opened.length)).toBe(1);
+  const ticket=await page.evaluate(()=>(window as any).opened[0]);
+  const child=await page.context().newPage();
+  await child.addInitScript(t=>{(window as any).__yomiReference=t},ticket);
+  await child.goto("/reference.html");
+  await expect(page.getByText(/Window unavailable/)).toBeVisible();
+  await expect(page).toHaveURL(/reader\/20001$/);
+  await expect(action).toBeEnabled();
+  expect(await position(page)).toMatchObject({index:0,read:false});
+  await expect(child.locator("body")).toBeHidden();
 });

@@ -11,6 +11,13 @@ beforeEach(() => { vi.stubGlobal("indexedDB", new IDBFactory()); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("progress operation identity", () => {
+  it("rolls back coalescing when the window loses ownership during a save", async () => {
+    const first = await enqueueProgress(server, reading(1));
+    let checks = 0;
+    await expect(enqueueProgress(server, reading(2), () => ++checks === 1)).rejects.toThrow("Reader no longer active");
+    expect(await getProgressHead(server, chapter.chapterId)).toEqual(first.head);
+    expect((await getProgressOperations(server)).map(row => row.patch.lastPageRead)).toEqual([1]);
+  });
   it("canonicalizes equivalent endpoints without merging hosts, paths, protocols or demo data", () => {
     expect(progressBackend(" HTTP://LOCALHOST:80/suwayomi/// ").key).toBe(progressBackend("http://localhost/suwayomi").key);
     expect(server.key).not.toBe(second.key);

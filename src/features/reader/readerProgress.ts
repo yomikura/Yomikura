@@ -50,3 +50,7 @@ export function createProgressSnapshot(
     baseline: chapter.progressBaseline ?? { isRead: chapter.isRead === true, lastPageRead: 0 },
   };
 }
+
+// Only the main WebView owns this map. Reopening a moved chapter hands
+// it back before the main reader reads its saved position.
+export const movedChapters = new Map<number, () => Promise<void>>();

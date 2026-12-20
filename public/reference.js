@@ -5,7 +5,7 @@
   const get=id=>document.getElementById(id);
   const stage=document.querySelector("main"), art=document.querySelector("img");
   const status=document.querySelector("[role=status]"), seek=get("seek");
-  let copy,page,total,rtl,serial=0,url,zoom=0,closed=false;
+  let copy,page,total,rtl,moving=false,active=false,stale=false,serial=0,url,zoom=0,closed=false;
   const release=()=>{
     art.hidden=true;
     art.removeAttribute("src");
@@ -37,8 +37,11 @@
   };
   const go=(target,again=false)=>{
     if(closed||!copy||target<1||target>total||(!again&&target===page))return;
+    if(moving && !active && page)return;
     page=target;
     release();
+    get("save-again").hidden=true;
+    if(active && !stale)get("hint").textContent=copy[12];
     seek.value=String(page);
     get("number").value=page.toLocaleString(document.documentElement.lang)+" / "+total.toLocaleString(document.documentElement.lang);
     seek.setAttribute("aria-valuetext",get("number").value);
@@ -60,6 +63,9 @@
     if(data.type==="end"){end();return}
     if(data.type==="start"&&!copy){
       copy=data.labels;
+      moving=data.moving;
+      get("pages").inert=moving;
+      if(moving)get("hint").setAttribute("role","status");
       total=data.total;
       rtl=data.rtl;
       const root=document.documentElement;
@@ -68,7 +74,7 @@
       if(CSS.supports("color",data.accent))root.style.setProperty("--accent",data.accent);
       get("title").textContent=data.title;
       get("chapter").textContent=data.chapter;
-      get("hint").textContent=copy[0];
+      get("hint").textContent=moving?copy[7]:copy[0];
       get("pages").dir=rtl?"rtl":"ltr";
       if(rtl){get("prev").textContent="→";get("next").textContent="←"}
       for(const [id,i] of Object.entries({prev:1,next:2,smaller:3,larger:4,fit:5,width:6,retry:9,exit:10,seek:11})){
@@ -77,26 +83,50 @@
         el.title=copy[i];
         if(["fit","width","retry"].includes(id))el.textContent=copy[i];
       }
+      get("save-again").textContent=copy[9];
       seek.max=String(total);
       document.body.hidden=false;
       resize(0);go(data.start);stage.focus();
+    }else if(moving && data.type==="transferred"){
+      active=true;
+      get("pages").inert=false;
+      get("hint").textContent=copy[12];
+    }else if(moving && data.type==="conflict"){
+      stale=true;
+      get("hint").textContent=copy[16];
     }else if(copy && data.seq===serial && !closed){
+      if(active && !stale && (data.type==="saved" || data.type==="unsaved")){
+        get("hint").textContent=data.type==="saved"?copy[14]:copy[15];
+        get("save-again").hidden=data.type==="saved";
+        return;
+      }
       if(data.type==="error"){failed();return}
       if(data.type!=="image"||data.index!==page-1||!(data.blob instanceof Blob))return;
       art.src=url=URL.createObjectURL(data.blob);
-      try{await art.decode()}catch{if(data.seq===serial)failed();return}
+      const confirm=type=>channel.postMessage({type,seq:serial,index:page-1,receipt:data.receipt});
+      try{await art.decode()}catch{
+        if(!closed && data.seq===serial){
+          failed();
+          if(moving)confirm("decode-failed");
+        }
+        return;
+      }
       if(data.seq!==serial||closed)return;
       art.alt=get("number").value;
       art.hidden=false;
       status.textContent="";
       stage.setAttribute("aria-busy","false");
       stage.scrollTo(rtl?stage.scrollWidth:0,0);
+      if(moving && !stale){
+        if(active)get("hint").textContent=copy[13];
+        confirm("shown");
+      }
     }
   };
   get("prev").onclick=()=>go(page-1);
   get("next").onclick=()=>go(page+1);
   get("exit").onclick=exit;
-  get("retry").onclick=()=>{stage.focus();go(page,true)};
+  get("save-again").onclick=get("retry").onclick=()=>{stage.focus();go(page,true)};
   get("width").onclick=()=>resize(100);
   get("fit").onclick=()=>resize(0);
   get("smaller").onclick=()=>resize((zoom||100)-25);
