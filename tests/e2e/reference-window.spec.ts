@@ -42,6 +42,7 @@ async function launch(page:Page,name=openName){
   await child.addInitScript(t=>{(window as any).__yomiReference=t},ticket);
   await child.goto("/reference.html");
   await expect(child.locator("img")).toBeVisible();
+  if(name===moveName)expect(await child.locator("#pages").evaluate(node=>node.inert)).toBe(false);
   await expect(start).toHaveCount(0);
   return child;
 }

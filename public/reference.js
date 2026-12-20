@@ -52,6 +52,12 @@
     stage.setAttribute("aria-busy","true");
     channel.postMessage({index:page-1,seq:++serial});
   };
+  const reveal=()=>{
+      art.hidden=false;
+      status.textContent="";
+      stage.setAttribute("aria-busy","false");
+      stage.scrollTo(rtl?stage.scrollWidth:0,0);
+  };
   const failed=()=>{
     release();
     status.textContent=copy[8];
@@ -89,6 +95,7 @@
       resize(0);go(data.start);stage.focus();
     }else if(moving && data.type==="transferred"){
       active=true;
+      reveal();
       get("pages").inert=false;
       get("hint").textContent=copy[12];
     }else if(moving && data.type==="conflict"){
@@ -113,10 +120,9 @@
       }
       if(data.seq!==serial||closed)return;
       art.alt=get("number").value;
-      art.hidden=false;
-      status.textContent="";
-      stage.setAttribute("aria-busy","false");
-      stage.scrollTo(rtl?stage.scrollWidth:0,0);
+      // Decode before transferring ownership. Reveal the first frame and
+      // enable navigation together so the first key press is never dropped.
+      if(!moving || active)reveal();
       if(moving && !stale){
         if(active)get("hint").textContent=copy[13];
         confirm("shown");
