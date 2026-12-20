@@ -75,14 +75,30 @@ pub(crate) fn report_quit_checkpoint(
     }
 }
 
-fn exit(app: &AppHandle) {
-    app.state::<super::BackendState>()
-        .backend
-        .lock()
-        .unwrap()
-        .close();
+fn exit(app: &AppHandle) -> bool {
+    let state = app.state::<super::BackendState>();
+    let stopped = state.backend.lock().unwrap().close();
+    if stopped.is_err() {
+        // The private pipe has already closed. Keep ownership while Java
+        // finishes, unless the user explicitly accepts a forced exit.
+        if !confirm_unfinished() {
+            state.backend.lock().unwrap().closed = false;
+            return false;
+        }
+        let mut backend = state.backend.lock().unwrap();
+        if let Some(running) = backend.running.as_mut() {
+            if running.child.try_wait().ok().flatten().is_none()
+                && (running.child.kill().is_err() || running.child.wait().is_err())
+            {
+                backend.closed = false;
+                return false;
+            }
+        }
+        backend.running = None;
+    }
     super::clear_backend_pid(app);
     app.exit(0);
+    true
 }
 
 #[cfg(windows)]
@@ -94,7 +110,7 @@ fn confirm_unfinished() -> bool {
     // SAFETY: no owner handle. Both strings are static, null-terminated UTF-16.
     unsafe {
         MessageBoxW(None,
-            w!("Yomikura could not confirm that all device downloads and maintenance tasks are ready to stop. Recent progress may be lost. Quit anyway?"),
+            w!("Yomikura could not confirm a safe stop for the library, downloads or maintenance tasks. Recent progress may be lost. Quit anyway?"),
             w!("Quit Yomikura?"),MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING | MB_SETFOREGROUND) == IDYES
     }
 }
@@ -144,9 +160,10 @@ pub(crate) fn request(app: &AppHandle) {
         if !state.0.lock().unwrap().finish(&ticket, quit) {
             return;
         }
-        if quit {
-            exit(&app);
-        } else {
+        if !quit || !exit(&app) {
+            if quit {
+                state.0.lock().unwrap().exiting = false;
+            }
             if let Some(client) = client {
                 let _ = client.send(format!("cancel:{ticket}"));
             }

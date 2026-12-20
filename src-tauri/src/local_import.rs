@@ -89,17 +89,14 @@ fn default_local_directory(config: &str) -> bool {
                 .is_some_and(|rest| rest.trim().is_empty() || rest.trim().starts_with('#'))
         })
 }
-fn verified_target(
+pub(super) fn verified_target(
     running: &mut RunningBackend,
     server: &str,
     reported: &str,
 ) -> Result<Option<PathBuf>, String> {
     if !owns_endpoint(server, running.port)
-        || running
-            .child
-            .try_wait()
-            .map_err(|error| error.to_string())?
-            .is_some()
+        || !running.ready
+        || running.verify_listener().is_err()
         || !has_valid_storage_marker(&running.data_path)
     {
         return Ok(None);
@@ -125,7 +122,7 @@ fn verified_target(
         .data_path
         .canonicalize()
         .map_err(|error| error.to_string())?;
-    if actual != expected || expected.parent() != Some(root.as_path()) {
+    if root != running.canonical_data_path || actual != expected || expected.parent() != Some(root.as_path()) {
         return Ok(None);
     }
     Ok(Some(expected))

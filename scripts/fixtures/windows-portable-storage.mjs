@@ -15,8 +15,16 @@ export async function verifyPortableStorage({ page, appOrigin, executable, serve
   const verifyRuntimeCache = async (folder) => {
     const temp = path.join(folder, 'runtime-temp');
     assert.ok((await stat(temp)).isDirectory());
+    const args = (await backendArguments()).replaceAll('\\', '/').toLowerCase();
     const argument = '-Djava.io.tmpdir=' + temp.replaceAll('\\', '/');
-    assert.ok((await backendArguments()).replaceAll('\\', '/').toLowerCase().includes(argument.toLowerCase()));
+    // Windows may use the locked runtime-temp working directory when
+    // the Java launcher cannot represent the full path in its code page.
+    if (/[^\x00-\x7F]/.test(temp)) {
+      assert.match(args, /-djava\.io\.tmpdir=\.(?=["\s]|$)/);
+    } else {
+      assert.ok(args.includes(argument.toLowerCase()));
+    }
+    assert.ok((await stat(path.join(temp, 'Tachidesk'))).isDirectory());
   };
   const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('yomikura-settings')).state);
   const advanced = () => page.goto(appOrigin + '/settings/advanced');

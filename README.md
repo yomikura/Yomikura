@@ -75,7 +75,7 @@ The source workflow below is for contributors. Ordinary readers can use the desk
 pnpm install
 pnpm dev          # web UI at http://localhost:5173
 pnpm build        # production web build
-pnpm tauri dev    # desktop shell + web UI (requires Rust)
+pnpm tauri dev    # requires Rust and, on Windows, a JDK 17+ with javac on PATH or under JAVA_HOME
 pnpm run verify-desktop   # quick local readiness check
 ```
 

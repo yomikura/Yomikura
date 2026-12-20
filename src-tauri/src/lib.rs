@@ -21,6 +21,8 @@ mod lifecycle_policy;
 mod local_import;
 #[cfg(windows)]
 mod managed_listener;
+#[cfg(windows)]
+mod managed_shutdown;
 mod managed_storage;
 #[cfg(target_os = "windows")]
 mod native_folders;
@@ -104,21 +106,24 @@ impl ManagedBackend {
         }
     }
 
-    fn close(&mut self) {
+    fn close(&mut self) -> Result<(), String> {
         self.closed = true;
         self.owner = None;
-        if let Some(mut running) = self.running.take() {
-            let _ = running.child.kill();
-            let _ = running.child.wait();
+        if let Some(running) = self.running.as_mut() {
+            running.stop_and_wait()?;
             if !running.ready {
                 running.finish_startup(startup_diagnostics::Outcome::Cancelled, None);
             }
         }
+        self.running = None;
+        Ok(())
     }
 }
 
 struct RunningBackend {
     child: Child,
+    #[cfg(windows)]
+    _launch: Option<managed_shutdown::LaunchFiles>,
     port: u16,
     data_path: std::path::PathBuf,
     canonical_data_path: std::path::PathBuf,
@@ -129,6 +134,10 @@ struct RunningBackend {
 
 impl RunningBackend {
     fn verify_listener(&mut self) -> Result<(), String> {
+        #[cfg(windows)]
+        if self.child.stdin.is_none() {
+            return Err("The library is shutting down.".into());
+        }
         let live = |child: &mut Child| match child.try_wait() {
             Ok(None) => Ok(()),
             Ok(Some(_)) => {
@@ -147,8 +156,18 @@ impl RunningBackend {
         Ok(())
     }
 
-    // Existing explicit-stop and startup-abort policy. Retain the owned
-    // child on any observation error. Exit alone cannot prove database close.
+    // Retain the owned handle on timeout. Never infer database durability
+    // from a port disappearing or a successful process termination request.
+    #[cfg(windows)]
+    fn stop_and_wait(&mut self) -> Result<(), String> {
+        if !self.ready && self.child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            return Ok(());
+        }
+        managed_shutdown::stop(&mut self.child, Duration::from_secs(10))
+            .map_err(|e| format!("Could not confirm a clean library shutdown: {e}"))
+    }
+
+    #[cfg(not(windows))]
     fn stop_and_wait(&mut self) -> Result<(), String> {
         if self
             .child
@@ -188,7 +207,9 @@ impl tauri::Resource for ManagedBackendExit {}
 impl Drop for ManagedBackendExit {
     fn drop(&mut self) {
         let mut state = self.backend.lock().unwrap_or_else(|err| err.into_inner());
-        state.close();
+        if state.close().is_err() {
+            return;
+        }
         if let Some(path) = &self.pid_file {
             let _ = std::fs::remove_file(path);
         }
@@ -319,11 +340,15 @@ fn matches_jar_pin(path: &std::path::Path, min_bytes: u64, digest: &str) -> bool
 }
 
 fn sha256_file(path: &std::path::Path) -> Result<String, String> {
+    let file = std::fs::File::open(path)
+        .map_err(|e| format!("Failed to open file for SHA-256 verification: {e}"))?;
+    sha256_reader(file)
+}
+
+fn sha256_reader(file: impl std::io::Read) -> Result<String, String> {
     use sha2::{Digest, Sha256};
     use std::io::Read;
 
-    let file = std::fs::File::open(path)
-        .map_err(|e| format!("Failed to open file for SHA-256 verification: {e}"))?;
     let mut reader = std::io::BufReader::with_capacity(1024 * 1024, file);
     let mut hasher = Sha256::new();
     let mut buffer = vec![0_u8; 1024 * 1024];
@@ -521,6 +546,7 @@ fn download_file_with_curl(
         .map_err(|e| format!("Failed to finalize verified download: {}", e))
 }
 
+#[cfg(not(windows))]
 fn resolve_jar_path(
     app_handle: &tauri::AppHandle,
     data_dir: &std::path::Path,
@@ -867,6 +893,10 @@ fn begin_backend_start(
     }
     if let Some(existing) = lock.running.as_mut() {
         match existing.child.try_wait() {
+            #[cfg(windows)]
+            Ok(None) if existing.child.stdin.is_none() => {
+                return Err("The library is still shutting down. Wait and try again.".into());
+            }
             Ok(None) if existing.data_path == std::path::Path::new(&data_path) => {}
             Ok(None) => {
                 return Err(
@@ -935,6 +965,10 @@ fn spawn_backend(
         let lock = state.backend.lock().unwrap();
         lock.check_launch(attempt, &data_dir)?;
         if let Some(running) = &lock.running {
+            #[cfg(windows)]
+            if running.child.stdin.is_none() {
+                return Err("The library is shutting down.".into());
+            }
             if running.data_path == data_dir {
                 return Ok(running.port);
             }
@@ -962,7 +996,17 @@ fn spawn_backend(
         return Err("The temporary folder must be inside the managed library.".to_string());
     }
     // Verify the bytes at every launch, even after setup or a same-size replacement.
+    #[cfg(not(windows))]
     let jar_path = resolve_jar_path(app_handle, &data_dir)?;
+    #[cfg(windows)]
+    let server = managed_shutdown::Server::open(&canonical_data_path.join(SUWAYOMI_JAR_NAME))
+        .or_else(|_| {
+            let bundled = app_handle.path().resolve(
+                format!("../suwayomi-server/{}", SUWAYOMI_JAR_NAME), BaseDirectory::Resource
+            ).map_err(std::io::Error::other)?;
+            managed_shutdown::Server::open(&bundled)
+        })
+        .map_err(|_| "The managed Suwayomi version is missing or could not be verified. Run library setup again to restore it.".to_string())?;
 
     let port = get_available_port(preferred_port, reserved_ports)?;
 
@@ -997,6 +1041,7 @@ fn spawn_backend(
         cmd.arg("-Djavax.net.ssl.trustStoreType=Windows-ROOT");
     }
 
+    #[cfg(not(windows))]
     cmd.arg(format!(
         "-Djava.io.tmpdir={}",
         runtime_temp.to_string_lossy()
@@ -1014,10 +1059,13 @@ fn spawn_backend(
     // downloads a separate ~260 MB Chromium runtime on first launch and can
     // hold backend readiness behind that download. Sources which require an
     // interactive WebView are not supported by the local-engine integration.
-    .arg("-Dsuwayomi.tachidesk.config.server.kcefEnabled=false")
-    .arg("-jar")
-    .arg(jar_path)
-    .stdout(std::process::Stdio::from(
+    .arg("-Dsuwayomi.tachidesk.config.server.kcefEnabled=false");
+    #[cfg(windows)]
+    let launch = managed_shutdown::prepare(&mut cmd, &canonical_data_path, server)
+        .map_err(|error| format!("Could not prepare the local library launcher: {error}"))?;
+    #[cfg(not(windows))]
+    cmd.arg("-jar").arg(jar_path);
+    cmd.stdout(std::process::Stdio::from(
         log_file.try_clone().map_err(|error| error.to_string())?,
     ))
     .stderr(std::process::Stdio::from(log_file));
@@ -1029,6 +1077,8 @@ fn spawn_backend(
     })?;
     let mut running = RunningBackend {
         child,
+        #[cfg(windows)]
+        _launch: Some(launch),
         port,
         data_path: data_dir,
         canonical_data_path,
@@ -1181,6 +1231,8 @@ async fn stop_backend(
         if !lock.accepts_stop(attempt.as_deref()) {
             return Ok(());
         }
+        // Never hand a stopping child back to a pending start request.
+        lock.owner = None;
         if let Some(running) = lock.running.as_mut() {
             running.stop_and_wait()?;
             if !running.ready {
@@ -1192,7 +1244,6 @@ async fn stop_backend(
                 running.finish_startup(outcome, None);
             }
         }
-        lock.owner = None;
         lock.running = None;
         clear_backend_pid(&app_handle);
         Ok(())
@@ -1228,6 +1279,8 @@ fn get_backend_status(state: State<'_, BackendState>) -> String {
     let mut lock = state.backend.lock().unwrap();
     if let Some(backend) = lock.running.as_mut() {
         match backend.child.try_wait() {
+            #[cfg(windows)]
+            Ok(None) if backend.child.stdin.is_none() => "stopping".to_string(),
             Ok(None) if backend.ready => "running".to_string(),
             Ok(None) => "starting".to_string(),
             Ok(Some(status)) => format!("exited: {status}"),
@@ -1555,8 +1608,9 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event {
             system_notifications::clear(None);
             let state: State<'_, BackendState> = app_handle.state();
-            state.backend.lock().unwrap().close();
-            clear_backend_pid(app_handle);
+            if state.backend.lock().unwrap().close().is_ok() {
+                clear_backend_pid(app_handle);
+            }
         }
     });
 }
@@ -1573,7 +1627,33 @@ mod tests {
         println!("fixture-port={}", listener.local_addr().unwrap().port());
         std::io::stdout().flush().unwrap();
         let _ = std::io::stdin().read(&mut [0u8; 1]);
+        if std::env::var_os("YOMIKURA_TEST_SLOW_STOP").is_some() {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
         drop(listener);
+        if std::env::var_os("YOMIKURA_TEST_CRASH").is_some() {
+            std::process::exit(9);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_ready_backend_cannot_report_a_crash_as_a_clean_stop() {
+        use std::process::{Command, Stdio};
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "tests::managed_listener_fixture", "--ignored", "--nocapture"])
+            .env("YOMIKURA_TEST_CRASH", "1")
+            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        drop(child.stdin.take());
+        assert_eq!(child.wait().unwrap().code(), Some(9));
+        let mut running = super::RunningBackend {
+            child, _launch: None, port: 0,
+            data_path: Default::default(), canonical_data_path: Default::default(),
+            startup: super::startup_diagnostics::Attempt::new("fixture", [21, 0, 0, 0], 0),
+            started: std::time::Instant::now(), ready: true,
+        };
+        assert!(running.stop_and_wait().is_err());
+        assert!(running.stop_and_wait().is_err());
     }
 
     #[test]
@@ -1589,6 +1669,7 @@ mod tests {
                 "--ignored",
                 "--nocapture",
             ])
+            .env("YOMIKURA_TEST_SLOW_STOP", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -1599,7 +1680,14 @@ mod tests {
             .map_while(Result::ok)
             .find_map(|line| line.strip_prefix("fixture-port=")?.parse().ok())
             .unwrap();
-        let library = std::env::temp_dir().join("synthetic-reader");
+        let library = std::env::temp_dir().join(format!("reader-{}", uuid::Uuid::new_v4()));
+        let local = library.join("local");
+        std::fs::create_dir(&library).unwrap();
+        std::fs::create_dir(&local).unwrap();
+        let marker = super::storage_marker_path(&library);
+        std::fs::write(&marker, super::MANAGED_STORAGE_MARKER_CONTENT).unwrap();
+        let server = format!("http://127.0.0.1:{port}");
+        let reported = local.to_str().unwrap();
         let mut backend = ManagedBackend {
             owner: Some(StartupReservation {
                 id: "current".into(),
@@ -1607,9 +1695,11 @@ mod tests {
             }),
             running: Some(RunningBackend {
                 child,
+                #[cfg(windows)]
+                _launch: None,
                 port,
                 data_path: library.clone(),
-                canonical_data_path: library.clone(),
+                canonical_data_path: library.canonicalize().unwrap(),
                 startup: super::startup_diagnostics::Attempt::new("fixture", [21, 0, 0, 0], port),
                 started: std::time::Instant::now(),
                 ready: false,
@@ -1625,7 +1715,12 @@ mod tests {
         assert!(backend.accepts_stop(Some("current")));
         let running = backend.running.as_mut().unwrap();
         running.verify_listener().unwrap();
+        assert!(super::local_import::verified_target(running, &server, reported).unwrap().is_none());
         running.ready = true;
+        assert_eq!(
+            super::local_import::verified_target(running, &server, reported).unwrap(),
+            Some(local.canonicalize().unwrap())
+        );
         assert!(!backend.accepts_stop(Some("current")));
         backend.owner.as_mut().unwrap().id = "reused".into();
         assert!(!backend.accepts_stop(Some("current")));
@@ -1636,8 +1731,17 @@ mod tests {
         let running = backend.running.as_mut().unwrap();
         assert!(running.child.try_wait().unwrap().is_none());
         drop(running.child.stdin.take());
+        #[cfg(windows)]
+        {
+            assert!(running.child.try_wait().unwrap().is_none());
+            assert!(running.verify_listener().is_err());
+            assert!(super::local_import::verified_target(running, &server, reported).unwrap().is_none());
+        }
         assert!(running.child.wait().unwrap().success());
         assert!(running.verify_listener().is_err());
+        std::fs::remove_file(marker).unwrap();
+        std::fs::remove_dir(local).unwrap();
+        std::fs::remove_dir(library).unwrap();
     }
 
     #[test]

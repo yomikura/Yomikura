@@ -129,6 +129,12 @@ Closing to the tray hides the window. Locking the window can pause device copies
 - This coordination covers normal user-initiated quit. The updater retains its separate pre-install checks. Forced process termination and power loss still depend on previously written recovery data.
 - Setup and configuration resets check restore state, device storage and the queue checkpoint before stopping the managed engine. They verify the local settings snapshot before navigating. Resetting preferences does not erase manga files or authorize a hard wipe.
 
+On Windows, the host starts the pinned Suwayomi JAR through a small Java entry point built into Desktop. Building Desktop requires a JDK with javac 17 or newer. Users still run the existing supported Java runtime. The host verifies the server and the generated launcher, keeps read handles to both and uses a private stdin pipe. The launcher has no network stop endpoint. It keeps server temporary files in the library's runtime-temp folder. For non-ASCII paths, the native JNA DLL may be extracted to the user's Windows temporary folder.
+
+Normal Quit and explicit stop close the pipe so Java can run Suwayomi's database and server shutdown hooks. The host waits up to ten seconds for the owned child. A stalled child remains owned and cannot be reused for a new launch or Local import. A forced exit from the normal Quit path requires confirmation. External servers retain their own shutdown policy. A successful process exit alone cannot establish storage durability.
+
+The opt-in Rust test `stock_server_persists_the_last_acknowledgement_on_immediate_quit` requires a local copy of the pinned JAR in `YOMIKURA_TEST_JAR` and a supported Java home in `YOMIKURA_TEST_JAVA_HOME`. It starts isolated servers, confirms a bookmark and a page change, requests immediate exit, restarts and reads the stored chapter. It leaves temporary fixtures for inspection.
+
 The managed runtime follows the [backend qualification policy](MANAGED_BACKEND.md). Server database tuning, server log retention and the server's own tray remain operator settings.
 
 ## API Rule
