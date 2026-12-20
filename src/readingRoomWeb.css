@@ -268,6 +268,7 @@
 }
 /* Motion follows the owner of the state, including portalled UI. */
 @keyframes room-arrive { from { opacity:0; translate:0 6px; } }
+@keyframes destinations-enter { from { translate:0 6px; } }
 @keyframes room-settle { from { opacity:.45; scale:.91; } }
 @keyframes room-line { from { scale:.3 1; opacity:.45; } }
 @keyframes room-confirm { 40% { box-shadow:0 0 0 4px var(--room-wash); } }
@@ -364,7 +365,11 @@
   .web-room:not(.reduce-motion) .yomi-reader-seek input:is(:active,:focus-visible)::-moz-range-thumb { scale:1.22; }
   /* Web menus have one entrance and dismiss as soon as focus returns. */
   .web-room .yomi-toolbar-panel { transition:none; }
-  .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.quick-open,#compact-destinations,.yomi-toolbar-panel:not([hidden]),.room-conditions[open] > div,.yomi-select-popup) {
+  /* The modal takes keyboard focus immediately. Keep its text at full contrast. */
+  .web-room:not(.reduce-motion) #compact-destinations {
+    animation:destinations-enter var(--room-feedback) var(--room-ease);
+  }
+  .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.quick-open,.yomi-toolbar-panel:not([hidden]),.room-conditions[open] > div,.yomi-select-popup) {
     animation:room-arrive var(--room-feedback) var(--room-ease);
   }
 

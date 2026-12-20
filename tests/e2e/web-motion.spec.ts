@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import {desktopPreview} from "./fixtures/desktopPreview";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -124,7 +125,7 @@ test("compact Web navigation and More respond without losing the current destina
     const reduced = reducedMotion === "reduce";
     await hold(page, more, "none", reduced ? "none" : "0.94");
     await more.click();
-    await expect(menu).toHaveCSS("animation-name", reduced ? "none" : "room-arrive");
+    await expect(menu).toHaveCSS("animation-name", reduced ? "none" : "destinations-enter");
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
     await expect(nav.getByRole("link", { name: "Library", exact: true })).toHaveAttribute("aria-current", "page");
@@ -479,3 +480,43 @@ for (const desktop of [false,true]) test("chapter bookmarks stay visible and fil
   await expect(panel.getByText("No chapters match these filters.")).toBeVisible();
   await expect(page).toHaveURL(/reader\/20002$/);
 });
+
+for (const palette of ["ember", "sakura", "forest", "moonstone"]) {
+  for (const theme of ["light", "dark", "system-light", "system-dark"]) {
+    test("More stays readable during entry · " + palette + " " + theme, async ({page}, info) => {
+      await page.setViewportSize({ width: 820, height: 768 });
+      const dark = theme.endsWith("dark");
+      await page.emulateMedia({ colorScheme: dark ? "dark" : "light", reducedMotion: "no-preference" });
+      await page.addInitScript(({palette, theme}) => {
+        localStorage.setItem("yomikura-settings", JSON.stringify({version:0, state:{
+          mockMode:true, colorPalette:palette, themeMode:theme.startsWith("system") ? "system" : theme,
+        }}));
+      }, {palette, theme});
+      await page.goto("/library");
+      const menu = page.locator("#compact-destinations");
+      const more = page.getByRole("navigation", { name:"Mobile navigation" }).getByRole("button", {name:"More", exact:true});
+      // Freeze the entrance before opening. A fast machine can otherwise
+      // finish the animation before the contrast check gets its first frame.
+      await page.addStyleTag({content:"#compact-destinations { animation-play-state: paused !important; }"});
+      await more.press("Enter");
+      await expect(menu).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-palette", palette);
+      expect(await menu.evaluate(node => {
+        const motion = node.getAnimations().find(a => a instanceof CSSAnimation);
+        if (!motion || !motion.effect) throw Error("Missing menu animation");
+        const duration = Number(motion.effect.getTiming().duration);
+        return [0, .25, .75, 1, .5].map(fraction => {
+          motion.currentTime = fraction * duration;
+          return Number(getComputedStyle(node).opacity);
+        });
+      })).toEqual([1,1,1,1,1]);
+      const result = await new AxeBuilder({page}).include("#compact-destinations").withRules(["color-contrast"]).analyze();
+      expect(result.violations).toEqual([]);
+      if (theme === "light" || theme === "dark") {
+        await page.screenshot({path:info.outputPath("more-" + palette + "-" + theme + ".png")});
+      }
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+    });
+  }
+}
