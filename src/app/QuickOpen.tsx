@@ -1,3 +1,4 @@
+import {interpolate,usePreferenceCopy} from "../locales/preferences/usePreferenceCopy";
 import {useDestination} from "./BookNavigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -28,7 +29,8 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
   const location = useLocation();
   const navigate = useNavigate();
   const resume=useDestination();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const p=usePreferenceCopy();
   const [query, setQuery] = useState("");
   const [choice, setChoice] = useState<string>();
   const text = query.trim();
@@ -84,24 +86,24 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
         const normalized = name.toLowerCase();
         if (!normalized.startsWith(needle) || normalized === needle || name.includes("|")) continue;
         const completed = prefix + JSON.stringify(name) + " ";
-        if (completed.length <= 500) results.push({ kind: "complete", label: name, detail: "Complete " + type, icon: Search, path: completed });
+        if (completed.length <= 500) results.push({ kind: "complete", label: name, detail: interpolate(p.complete,{field:type==="genre"?t("lib_genre"):t("lib_collection")}), icon: Search, path: completed });
         if (results.length >= 4) break;
       }
     }
     for (const book of matches.slice(0, 6)) {
       results.push({ kind: "book", path: "/manga/" + book.id, label: book.title, icon: BookOpen,
-        detail: [book.author, book.source?.name || (book.sourceId != null ? "Source " + book.sourceId : t("library"))].filter(Boolean).join(" · ") });
+        detail: [book.author, book.source?.name || (book.sourceId != null ? t("lib_source")+" "+book.sourceId : t("library"))].filter(Boolean).join(" · ") });
     }
-    for (const item of findSettings(text, t, isTauri(), settingEligibility(useSettingsStore.getState(),isTauri())).slice(0, 4)) {
+    for (const item of findSettings(text, t, isTauri(), settingEligibility(useSettingsStore.getState(),isTauri()),p).slice(0, 4)) {
       results.push({ kind: "setting", label: item.label, section: item.section, icon: Settings,
         detail: item.id ? t("settings") + " · " + t(SETTINGS_TAB_TRANSLATIONS[item.section]) : t("settings"),
         path: "/settings/" + item.section + (item.id ? "#" + item.id : "") });
     }
-    results.push({ kind: "draft", label: "Filter Library", icon: Library, path: "/library", detail: "Use this search with your filters" });
+    results.push({ kind: "draft", label: p.filterLibrary, icon: Library, path: "/library", detail: p.useFilters });
     if (catalog && online) {
-      results.push({ kind: "draft", label: "Review in this source", detail: "Keep current source filters", icon: Compass, path: location.pathname + location.search });
+      results.push({ kind: "draft", label: p.reviewSource, detail: p.keepFilters, icon: Compass, path: location.pathname + location.search });
     } else if (online) {
-      results.push({ kind: "draft", label: "Review in Discover", icon: Compass, detail: "Choose sources before searching",
+      results.push({ kind: "draft", label: p.reviewDiscover, icon: Compass, detail: p.chooseSources,
         path: location.pathname === "/browse/search" || location.pathname === "/browse" ? location.pathname : "/browse/sources" });
     }
   }
@@ -146,9 +148,9 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
       }}>
       <header>
         <Search aria-hidden="true" />
-        <input ref={field} role="combobox" aria-expanded="true" aria-controls="quick-results"
+        <input dir="auto" ref={field} role="combobox" aria-expanded="true" aria-controls="quick-results"
           aria-activedescendant={optionId(active)} aria-autocomplete="list" aria-label="Quick Open" autoComplete="off" spellCheck={false}
-          placeholder="Books, destinations, settings…" maxLength={500} value={query}
+          placeholder={p.quickHint} maxLength={500} value={query}
           onChange={e => { setQuery(e.target.value); setChoice(undefined); }}
           onKeyDown={e => {
             if (e.nativeEvent.isComposing || e.keyCode === 229 || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -160,21 +162,25 @@ export default function QuickOpen({ owner, close }: { owner: string; close: () =
               if (!e.repeat) choose(results[active]);
             }
           }} />
-        <button className="yomi-icon-button" aria-label="Close Quick Open" onClick={close}><X /></button>
+        <button className="yomi-icon-button" aria-label={p.quickClose} onClick={close}><X /></button>
       </header>
       <div className="quick-summary" role="status" aria-live="polite">
-        {!text ? "Go to" : results.length + " suggestions · " + (books ? matches.length + (matches.length === 1 ? " book" : " books") :
-          saved.isFetching ? "Looking up books…" : "Open Library to load books")}
+        {!text ? p.go : <>
+          {results.length===1?p.singleSuggestion:interpolate(p.suggestions,{n:results.length.toLocaleString(language)})}
+          {" · "}
+          {books ? matches.length===1?p.singleBook:interpolate(p.bookCount,{n:matches.length.toLocaleString(language)})
+            : saved.isFetching ? p.looking : p.load}
+        </>}
       </div>
-      <div id="quick-results" role="listbox" aria-label="Quick Open results">
+      <div id="quick-results" role="listbox" aria-label={p.quickResults}>
         {results.map((item, index) => <div key={key(item)} id={optionId(index)} role="option" aria-selected={index === active}
           onMouseDown={e => e.preventDefault()} onClick={() => choose(item)}>
           <item.icon aria-hidden="true" />
-          <span>{item.label}{item.detail && <small>{item.detail}</small>}</span>
+          <span><bdi>{item.label}</bdi>{item.detail && <small dir="auto">{item.detail}</small>}</span>
           {item.shortcut ? <kbd>{item.shortcut}</kbd> : <ArrowRight aria-hidden="true" />}
         </div>)}
       </div>
-      <footer><span>↑ ↓ Navigate</span><span>Enter Open</span><span>Esc Close</span></footer>
+      <footer><span>↑ ↓ {p.navigate}</span><span>Enter {p.open}</span><span>Esc {t("close")}</span></footer>
     </div>
   </div>;
 }

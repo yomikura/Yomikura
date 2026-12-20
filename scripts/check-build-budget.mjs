@@ -74,7 +74,7 @@ const limits = {
   readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
-  settingsPageBytes: 191 * 1024,
+  settingsPageBytes: 196 * 1024, // includes English fallback shared with Quick Open
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
   historyAndDownloadsBytes: 51 * 1024 + 512,
@@ -183,6 +183,11 @@ try {
   const readingTranslations = javascript.filter(({ file }) => /^reading-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const trackerLoginBytes = javascript.filter(({ file }) => /^(TrackerAccountSignIn-[\w-]+|tracker-return)\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readingTranslationsBytes = readingTranslations.reduce((sum, item) => sum + item.bytes, 0);
+  // Additional settings dictionaries load only for the selected non-English locale.
+  const preferences = javascript.filter(({file})=>/^preferences-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestPreference = Math.max(...preferences.map(item=>item.bytes));
+  if(preferences.length!==9 || largestPreference>16*1024) failures.push("Expected nine lazy settings translations within 16 KiB each.");
+  console.log("Largest settings translation:",largestPreference,"bytes");
   const setupGuideTranslations = javascript.filter(({ file }) => /^guide-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const setupGuideBytes = setupGuideTranslations.reduce((sum, item) => sum + item.bytes, 0);
   const externalOpenAndBadgingBytes = javascript.filter(({ file }) => /^(AmbientUnreadUpdates|BrowserExternalOpen|externalOpen)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -196,7 +201,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = preferences.reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];

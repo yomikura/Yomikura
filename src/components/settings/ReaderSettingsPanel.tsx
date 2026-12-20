@@ -1,8 +1,9 @@
+import {usePreferenceCopy,interpolate} from "../../locales/preferences/usePreferenceCopy";
 import { readerActionLabels, readerKeyName } from "../../features/reader/readerKeyLabels";
 import { canSaveBrowserChapters } from "../../stores/useDownloadStore";
 import { SettingsLink } from "../SettingsLink";
 import { ThemedSelect } from "../ui/ThemedSelect";
-import { useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { BookOpen, Palette, Plus, Sliders, Trash2 } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { type ReaderMode, isTauri, useSettingsStore } from "../../stores/useSettingsStore";
@@ -11,11 +12,14 @@ import { legacyMangaSettings } from "../../stores/mangaReaderSettings";
 import { useFeedback } from "../ui/FeedbackProvider";
 import { ReaderExperiencePanel } from "./ReaderExperiencePanel";
 import { StripPageGap } from "./StripPageGap";
-import { FIT_MODES, FIT_MODE_LABELS, READER_MODES, READER_MODE_LABELS, type FitMode } from "../../stores/readerExperience";
+import { FIT_MODES, READER_MODES, type FitMode } from "../../stores/readerExperience";
 import { DEFAULT_READER_KEYBINDS, effectiveReaderKeys, isReservedReaderKey, readerKeyActions, savedReaderKeys, type ReaderKeyAction } from "../../features/reader/readerKeyboard";
 
 export function ReaderSettingsPanel() {
-  const { t } = useTranslation();
+  const { t,language } = useTranslation();
+  const p=usePreferenceCopy();
+  const modeLabel=(key:ReaderMode)=>t(({LTR:"mode_ltr",RTL:"mode_rtl",VERTICAL:"mode_vertical",WEBTOON:"mode_strip"} as const)[key]);
+  const fitLabel=(key:FitMode)=>t(({FIT_SCREEN:"scaling_screen",FIT_WIDTH:"scaling_width",FIT_HEIGHT:"scaling_height",ORIGINAL_SIZE:"scaling_original",SMART_FIT:"scaling_smart"} as const)[key]);
   const store = useSettingsStore();
   const { confirm, notify } = useFeedback();
   const legacyCount = legacyMangaSettings(store.mangaSettingsOverrides).length;
@@ -24,13 +28,23 @@ export function ReaderSettingsPanel() {
   const recoverLegacySettings = async () => {
     const target = legacyTarget;
     if (!target) return;
-    const destination = target.isDemo ? "the demo sandbox" : target.serverBaseUrl;
-    if (!await confirm({ title: "Restore earlier title settings?", detail: `Apply the ${legacyCount} earlier title settings to ${destination}? Choose the server these titles belonged to before continuing. Newer settings for this server will be kept.`, confirmLabel: "Apply earlier settings" })) return;
+    const destination = target.isDemo ? t("shell_demo") : target.serverBaseUrl;
+    if (!await confirm({ title:p.legacyQuestion,detail:interpolate(p.legacyDetail,{
+      n:legacyCount.toLocaleString(language),target:destination,
+    }),confirmLabel:p.legacyApply })) return;
     const assigned = useSettingsStore.getState().assignLegacyMangaOverrides(target);
-    notify(assigned ? "Earlier title settings are available on this server." : "The selected server or saved settings changed. Review the current server and try again.", assigned ? "success" : "info");
+    notify(assigned ? p.legacyDone : p.legacyChanged, assigned ? "success" : "info");
   };
   const [presetName, setPresetName] = useState("");
   const [addingPreset, setAddingPreset] = useState(false);
+  const input=useRef<HTMLInputElement>(null);
+  const opener=useRef<HTMLButtonElement>(null);
+  const editing=useRef(false);
+  useLayoutEffect(()=>{
+    if(addingPreset)input.current?.focus();
+    else if(editing.current)opener.current?.focus({preventScroll:true});
+    editing.current=addingPreset;
+  },[addingPreset]);
   const [recordingAction, setRecordingAction] = useState<ReaderKeyAction | null>(null);
   const [shortcutMessage, setShortcutMessage] = useState("");
   const toggle = "yomi-preference-toggle room-toggle";
@@ -62,41 +76,74 @@ export function ReaderSettingsPanel() {
   return <div className="space-y-6">
     {legacyCount > 0 && !store.legacyMangaOverridesBackend && <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="earlier-reader-settings-title">
       <h2 id="earlier-reader-settings-title" className="text-lg font-semibold text-white">{t("prefs_earlier")}</h2>
-      <p className="mt-2 text-sm text-slate-400">{legacyCount} saved title settings came from an earlier version that did not record their server. They are preserved. Select the server they belong to, then apply them here.</p>
-      <p className="mt-3 break-all text-sm text-slate-300">Current server: {legacyTarget?.isDemo ? "Demo sandbox" : legacyTarget?.serverBaseUrl ?? "Enter a valid server URL first"}</p>
-      <button type="button" className="yomi-button yomi-button-secondary mt-4" disabled={!legacyTarget} onClick={() => void recoverLegacySettings()}>Use earlier settings on this server</button>
+      <p className="mt-2 text-sm text-slate-400">{interpolate(p.legacy,{n:legacyCount.toLocaleString(language)})}</p>
+      <p className="mt-3 break-all text-sm text-slate-300">{t("connection")} · <bdi>{legacyTarget?.isDemo?t("shell_demo"):legacyTarget?.serverBaseUrl??p.validUrl}</bdi></p>
+      <button type="button" className="yomi-button yomi-button-secondary mt-4" disabled={!legacyTarget} onClick={() => void recoverLegacySettings()}>{p.legacyUse}</button>
     </section>}
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-preferences-title">
       <h2 id="reader-preferences-title" className="flex items-center gap-2 text-lg font-semibold text-white"><BookOpen className="h-5 w-5 text-yomi-jade" />{t("prefs_reader")}</h2>
-      <p className="mt-2 text-sm text-slate-400">Defaults apply everywhere unless a title has its own override.</p>
+      <p className="mt-2 text-sm text-slate-400">{p.defaults}</p>
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        <label className="text-sm text-slate-300">Reading mode<ThemedSelect id="reader-reading-mode" aria-label="Reading mode" value={store.readerMode} onValueChange={(value) => store.setReaderMode(value as ReaderMode)} className="yomi-field mt-2 w-full">{READER_MODES.map((mode) => <option key={mode} value={mode}>{READER_MODE_LABELS[mode]}</option>)}</ThemedSelect></label>
-        <label className="text-sm text-slate-300">Page scaling<ThemedSelect id="reader-page-scaling" aria-label="Page scaling" value={store.fitMode} onValueChange={(value) => store.setFitMode(value as FitMode)} className="mt-2 w-full">{FIT_MODES.map((mode) => <option key={mode} value={mode}>{FIT_MODE_LABELS[mode]}</option>)}</ThemedSelect></label>
-        <label className="text-sm text-slate-300">Navigation zones<ThemedSelect id="reader-navigation-zones" aria-label="Navigation zones" value={store.readerNavigationMode} onValueChange={(value) => store.setReaderNavigationMode(value as typeof store.readerNavigationMode)} className="yomi-field mt-2 w-full"><option value="edge">Edge zones</option><option value="wide">Wide zones</option><option value="disabled">Click toggles controls</option></ThemedSelect></label>
-        <label className="text-sm text-slate-300">Page transitions<ThemedSelect id="reader-page-transitions" aria-label="Page transitions" value={store.pageTransition} onValueChange={(value) => store.setPageTransition(value as typeof store.pageTransition)} className="yomi-field mt-2 w-full"><option value="none">None</option><option value="fade">Fade</option><option value="slide">Slide</option></ThemedSelect></label>
+        <label className="text-sm text-slate-300">{t("reader_mode")}<ThemedSelect id="reader-reading-mode" aria-label={t("reader_mode")} value={store.readerMode} onValueChange={(value) => store.setReaderMode(value as ReaderMode)} className="yomi-field mt-2 w-full">{READER_MODES.map((mode) => <option key={mode} value={mode}>{modeLabel(mode)}</option>)}</ThemedSelect></label>
+        <label className="text-sm text-slate-300">{p.scaling}<ThemedSelect id="reader-page-scaling" aria-label={p.scaling} value={store.fitMode} onValueChange={(value) => store.setFitMode(value as FitMode)} className="mt-2 w-full">{FIT_MODES.map((mode) => <option key={mode} value={mode}>{fitLabel(mode)}</option>)}</ThemedSelect></label>
+        <label className="text-sm text-slate-300">{p.zones}<ThemedSelect id="reader-navigation-zones" aria-label={p.zones} value={store.readerNavigationMode} onValueChange={(value) => store.setReaderNavigationMode(value as typeof store.readerNavigationMode)} className="yomi-field mt-2 w-full"><option value="edge">{p.edge}</option><option value="wide">{p.wide}</option><option value="disabled">{p.controls}</option></ThemedSelect></label>
+        <label className="text-sm text-slate-300">{p.transitions}<ThemedSelect id="reader-page-transitions" aria-label={p.transitions} value={store.pageTransition} onValueChange={(value) => store.setPageTransition(value as typeof store.pageTransition)} className="yomi-field mt-2 w-full"><option value="none">{t("transition_none")}</option><option value="fade">{t("transition_fade")}</option><option value="slide">{t("transition_slide")}</option></ThemedSelect></label>
         {isTauri() && <>
-        <label className="text-sm text-slate-300">Download ahead<ThemedSelect id="reader-download-ahead" aria-label="Download ahead" value={store.autoDownloadCount} onValueChange={(value) => store.setAutoDownloadCount(Number(value))} className="yomi-field mt-2 w-full"><option value={0}>Disabled</option><option value={1}>Next chapter</option><option value={3}>Next 3 chapters</option><option value={5}>Next 5 chapters</option><option value={10}>Next 10 chapters</option></ThemedSelect></label>
-        <label className="text-sm text-slate-300">Concurrent chapter downloads<ThemedSelect id="reader-concurrent-downloads" aria-label="Concurrent chapter downloads" value={store.downloadConcurrency} onValueChange={(value) => store.setDownloadConcurrency(Number(value))} className="yomi-field mt-2 w-full"><option value={1}>1 — conservative</option><option value={2}>2 — recommended</option><option value={3}>3 — faster</option><option value={4}>4 — maximum</option></ThemedSelect></label>
+        <label className="text-sm text-slate-300">{p.ahead}<ThemedSelect id="reader-download-ahead" aria-label={p.ahead} value={store.autoDownloadCount} onValueChange={(value) => store.setAutoDownloadCount(Number(value))} className="yomi-field mt-2 w-full"><option value={0}>{p.disabled}</option><option value={1}>{t("keys_next")}</option>{[3,5,10].map(n=><option key={n} value={n}>{interpolate(p.next,{n})}</option>)}</ThemedSelect></label>
+        <label className="text-sm text-slate-300">{p.parallel}<ThemedSelect id="reader-concurrent-downloads" aria-label={p.parallel} value={store.downloadConcurrency} onValueChange={(value) => store.setDownloadConcurrency(Number(value))} className="yomi-field mt-2 w-full">{[1,2,3,4].map(n=><option key={n} value={n}>{n===2?"2 · "+p.recommended:n}</option>)}</ThemedSelect></label>
         </>}
       </div>
       <div className="reader-gap"><StripPageGap id="reader-long-strip-gap" value={store.experience.reader.stripPageGap} onChange={(stripPageGap) => store.updateExperience((current) => ({ reader: { ...current.reader, stripPageGap } }))} /></div>
-      <div className="reader-basics"><label className={toggle}><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{t("infinite_reading")}</label><label className={toggle}><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
+      <div className="reader-basics"><label className={toggle}><input id="reader-infinite-reading" type="checkbox" checked={store.infiniteChapterReading} onChange={(event) => store.setInfiniteChapterReading(event.target.checked)} />{p.infinite}</label><label className={toggle}><input id="reader-auto-delete" type="checkbox" checked={store.autoDeleteReadChapters} onChange={(event) => store.setAutoDeleteReadChapters(event.target.checked)} />{t("auto_delete_read")}</label></div>
     </section>
 
     {!isTauri() && <div className="room-policy">
       <SettingsLink id="reader-download-ahead" to="/settings/offline#storage-ahead">
-        Download ahead · {store.autoDownloadCount || "Off"}
+        {p.ahead} · {store.autoDownloadCount || t("reader_off")}
       </SettingsLink>
       {(store.mockMode || canSaveBrowserChapters()) && <SettingsLink id="reader-concurrent-downloads" to="/settings/offline#storage-parallel">
-        Concurrent chapter downloads · {store.downloadConcurrency}
+        {p.parallel} · {store.downloadConcurrency}
       </SettingsLink>}
     </div>}
     <ReaderExperiencePanel />
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-presets-title">
       <h2 id="reader-presets-title" className="flex items-center gap-2 text-lg font-semibold text-white"><Palette className="h-5 w-5 text-yomi-jade" />{t("prefs_presets")}</h2>
-      <p className="mt-2 text-sm text-slate-400">Save and reuse combinations of mode, fit, and page spread.</p>
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">{store.settingsProfiles.map((preset) => <div key={preset.id} className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-ink-950/30 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-100">{preset.name}</p><p className="mt-1 truncate text-xs text-slate-400">{preset.readerMode} · {preset.fitMode} · {preset.pageSpread}</p></div><div className="flex gap-2"><button type="button" className="yomi-button yomi-button-secondary min-h-8 px-3" onClick={() => store.applySettingsProfile(preset.id)}>Apply</button><button type="button" className="yomi-icon-button danger h-8 w-8" aria-label={`Delete preset ${preset.name}`} onClick={() => store.deleteSettingsProfile(preset.id)}><Trash2 /></button></div></div>)}</div>
-      <div className="mt-5 border-t border-white/10 pt-5">{addingPreset ? <form className="flex max-w-lg gap-2" onSubmit={(event) => { event.preventDefault(); if (!presetName.trim()) return; store.addSettingsProfile(presetName.trim(), { readerMode: store.readerMode, fitMode: store.fitMode, pageSpread: store.pageSpread }); setPresetName(""); setAddingPreset(false); }}><input className="yomi-field min-w-0 flex-1" value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="Preset name" aria-label="Preset name" /><button className="yomi-button yomi-button-primary" type="submit">Save</button><button className="yomi-button yomi-button-secondary" type="button" onClick={() => setAddingPreset(false)}>Cancel</button></form> : <button type="button" className="yomi-button yomi-button-secondary" onClick={() => setAddingPreset(true)}><Plus />Save current layout</button>}</div>
+      <p className="mt-2 text-sm text-slate-400">{p.presets}</p>
+      <div className="mt-5 grid gap-3 xl:grid-cols-2">
+        {store.settingsProfiles.map(preset=>{
+          const nameId="preset-name-"+preset.id;
+          const applyId="preset-apply-"+preset.id;
+          const spread=preset.pageSpread==="DOUBLE_COVER"?"spread_cover":preset.pageSpread==="DOUBLE"?"spread_double":"spread_single";
+          return <div key={preset.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-ink-950/30 p-3">
+            <div className="min-w-0 flex-1 basis-40">
+              <p id={nameId} dir="auto" className="break-words text-sm font-semibold text-slate-100">{preset.name}</p>
+              <p className="mt-1 text-xs text-slate-400">{modeLabel(preset.readerMode)} · {fitLabel(preset.fitMode)} · {t(spread)}</p>
+            </div>
+            <div className="flex gap-2">
+              <button id={applyId} type="button" aria-labelledby={applyId+" "+nameId} className="yomi-button yomi-button-secondary min-h-8 px-3"
+                onClick={()=>store.applySettingsProfile(preset.id)}>{p.apply}</button>
+              <button type="button" className="yomi-icon-button danger h-8 w-8" aria-label={interpolate(p.deletePreset,{name:preset.name})}
+                onClick={()=>{store.deleteSettingsProfile(preset.id);(input.current??opener.current)?.focus()}}><Trash2 /></button>
+            </div>
+          </div>;
+        })}
+      </div>
+      <div className="mt-5 border-t border-white/10 pt-5">
+        {addingPreset ? <form className="flex max-w-lg flex-wrap gap-2" onKeyDown={event=>{
+          if(event.nativeEvent.isComposing){event.stopPropagation();return}
+          if(event.key==="Escape"){event.preventDefault();event.stopPropagation();setAddingPreset(false)}
+        }} onSubmit={event=>{
+          event.preventDefault();
+          if(!presetName.trim())return;
+          store.addSettingsProfile(presetName.trim(),{readerMode:store.readerMode,fitMode:store.fitMode,pageSpread:store.pageSpread});
+          setPresetName("");setAddingPreset(false);
+        }}>
+          <input ref={input} dir="auto" className="yomi-field min-w-0 flex-1 basis-44" value={presetName}
+            onChange={event=>setPresetName(event.target.value)} placeholder={p.presetName} aria-label={p.presetName}/>
+          <button className="yomi-button yomi-button-primary" type="submit" disabled={!presetName.trim()}>{p.save}</button>
+          <button className="yomi-button yomi-button-secondary" type="button" onClick={()=>setAddingPreset(false)}>{t("cancel")}</button>
+        </form> : <button ref={opener} type="button" className="yomi-button yomi-button-secondary" onClick={()=>setAddingPreset(true)}><Plus />{p.saveLayout}</button>}
+      </div>
     </section>
 
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-shortcuts-title">

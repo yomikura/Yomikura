@@ -1,3 +1,5 @@
+import english from "../../locales/preferences/preferences-en";
+import type {PreferenceCopy} from "../../locales/preferences/usePreferenceCopy";
 import { canSaveBrowserChapters } from "../../stores/useDownloadStore";
 import { validateServerBaseUrl } from "../../config/server";
 import { managedProfileId, type useSettingsStore } from "../../stores/useSettingsStore";
@@ -20,50 +22,51 @@ export function settingEligibility(state: ReturnType<typeof useSettingsStore.get
 }
 
 type Requirement = "deviceCopies" | "remote" | "login" | "live" | "verticalNavigator" | "eInkFlash" | "widePages" | "wideWebtoon";
-type SearchEntry = { requires?: Requirement; section: SettingsSection; id: string; label: string; keywords?: string; translation?: TranslationKey; desktop?: boolean };
+type SearchEntry = { preference?: keyof PreferenceCopy; requires?: Requirement; section: SettingsSection; id: string; label: string; keywords?: string; translation?: TranslationKey; desktop?: boolean };
 // The search index and the actual controls share one label for each reader preference.
-export const readerLabels = {
-  background: "Reader background",
-  rotation: "Page rotation",
-  showPageNumber: "Show page number",
-  keepAwake: "Keep the screen awake",
-  autoFullscreen: "Start the reader in fullscreen",
-  startHidden: "Start with reader controls hidden",
-  showReadingMode: "Briefly show the reading direction",
-  showTapZones: "Briefly show navigation zones",
-  skipRead: "Skip chapters already read",
-  skipFiltered: "Follow this book’s chapter filters",
-  skipDuplicates: "Skip duplicate chapter editions",
-  pauseBetweenChapters: "Pause between chapters",
-  tapLayout: "Navigation zone layout",
-  invertTapZones: "Invert navigation zones",
-  hideControlsOnScroll: "Hide controls while scrolling",
-  zoomAnimationMs: "Zoom animation",
-  swipePages: "Swipe to turn horizontal pages",
-  swipeAcrossChapters: "Allow page gestures to cross chapters",
-  webtoonTapNavigation: "Use navigation zones in vertical reading",
-  doubleTapZoom: "Double tap or double click to zoom",
-  disableZoomOut: "Keep zoom at least as large as the fitted page",
-  verticalNavigator: "Vertical page navigator",
-  navigatorLeft: "Place the navigator on the left",
-  widePages: "Wide pages in paged reading",
-  wideWebtoon: "Wide pages in vertical reading",
-  zoomStart: "Wide-page zoom starting point",
-  reversePagedHalves: "Reverse split halves in paged reading",
-  reverseStripHalves: "Reverse split halves in long strip",
-  autoZoomWide: "Zoom wide pages to fill the screen",
-  panWidePages: "Allow dragging across wide pages",
-  pageActions: "Page actions",
-  autoWebtoon: "Detect long strips",
-  reverseWideRotation: "Rotate wide pages counterclockwise",
-  eInkFlash: "Refresh flash for e-ink displays",
-  flashEvery: "Flash interval",
-  flashDuration: "Flash duration",
-  darkFlash: "Use a black flash",
-  swipeLeft: "Swipe left",
-  swipeRight: "Swipe right",
-} satisfies Partial<Record<keyof ReaderExperience,string>>;
-const depends: Partial<Record<keyof typeof readerLabels,Requirement>> = {
+export const readerKeys = [
+  "background",
+  "rotation",
+  "showPageNumber",
+  "keepAwake",
+  "autoFullscreen",
+  "startHidden",
+  "showReadingMode",
+  "showTapZones",
+  "skipRead",
+  "skipFiltered",
+  "skipDuplicates",
+  "pauseBetweenChapters",
+  "tapLayout",
+  "invertTapZones",
+  "hideControlsOnScroll",
+  "zoomAnimationMs",
+  "swipePages",
+  "swipeAcrossChapters",
+  "webtoonTapNavigation",
+  "doubleTapZoom",
+  "disableZoomOut",
+  "verticalNavigator",
+  "navigatorLeft",
+  "widePages",
+  "wideWebtoon",
+  "zoomStart",
+  "reversePagedHalves",
+  "reverseStripHalves",
+  "autoZoomWide",
+  "panWidePages",
+  "pageActions",
+  "autoWebtoon",
+  "reverseWideRotation",
+  "eInkFlash",
+  "flashEvery",
+  "flashDuration",
+  "darkFlash",
+  "swipeLeft",
+  "swipeRight",
+] as const satisfies readonly (keyof ReaderExperience & keyof PreferenceCopy)[];
+export type ReaderPreference = typeof readerKeys[number];
+const depends: Partial<Record<ReaderPreference,Requirement>> = {
   navigatorLeft:"verticalNavigator", reversePagedHalves:"widePages", reverseStripHalves:"wideWebtoon",
   flashEvery:"eInkFlash", flashDuration:"eInkFlash", darkFlash:"eInkFlash",
 };
@@ -76,14 +79,14 @@ export const settingsControls: SearchEntry[] = [
   { section: "appearance", id: "appearance-high-contrast", label: "High contrast mode", translation: "high_contrast" },
   { section: "appearance", id: "appearance-reduce-motion", label: "Reduce motion", keywords: "animation", translation: "reduce_motion" },
   { section: "appearance", id: "appearance-chapter-dates", label: "Chapter date format" },
-  { section: "reader", id: "reader-reading-mode", label: "Reading mode", keywords: "webtoon long strip vertical rtl ltr direction" },
-  { section: "reader", id: "reader-page-scaling", label: "Page scaling", keywords: "fit size width height original smart" },
-  { section: "reader", id: "reader-navigation-zones", label: "Navigation zones", keywords: "tap click" },
-  { section: "reader", id: "reader-shortcut-scope", label: "Shortcut scope", keywords: "keyboard reader focus" },
-  { section: "reader", id: "reader-page-transitions", label: "Page transitions" },
-  { section: "reader", id: "reader-download-ahead", label: "Download ahead" },
-  { section: "reader", id: "reader-long-strip-gap", label: "Gap between long-strip pages", keywords: "spacing" },
-  { section: "reader", id: "reader-infinite-reading", label: "Infinite chapter reading (webtoon)", translation: "infinite_reading" },
+  { section: "reader", id: "reader-reading-mode", translation:"reader_mode", label: "Reading mode", keywords: "webtoon long strip vertical rtl ltr direction" },
+  { section: "reader", id: "reader-page-scaling", preference:"scaling", label: english.scaling, keywords: "fit size width height original smart" },
+  { section: "reader", id: "reader-navigation-zones", preference:"zones", label: english.zones, keywords: "tap click" },
+  { section: "reader", id: "reader-shortcut-scope", translation:"keys_scope", label: "Shortcut scope", keywords: "keyboard reader focus" },
+  { section: "reader", id: "reader-page-transitions", preference:"transitions", label: english.transitions },
+  { section: "reader", id: "reader-download-ahead", preference:"ahead", label: english.ahead },
+  { section: "reader", id: "reader-long-strip-gap", translation:"reader_gap", label: "Gap between long-strip pages", keywords: "spacing" },
+  { section: "reader", id: "reader-infinite-reading", label: "Infinite chapter reading (webtoon)", preference:"infinite" },
   { section: "reader", id: "reader-auto-delete", label: "Auto-delete read chapters", translation: "auto_delete_read" },
   { section: "library", id: "system-notifications", translation:"notify_title", label: "System notifications", keywords: "alerts permission windows notifications quiet hours" },
   { section: "library", id: "library-automatic-checks", label: "Library automatic checks", keywords: "library automatic update schedule" },
@@ -91,11 +94,11 @@ export const settingsControls: SearchEntry[] = [
   { section: "privacy", id: "privacy-downloads-only", label: "Downloaded books only" },
   { section: "privacy", id: "privacy-curtain", label: "Hide books when you switch away", keywords: "privacy curtain" },
   { section: "browse", id: "browse-manage-stores", label: "Manage stores", keywords: "extensions repository publisher" },
-  { section: "offline", id: "storage-ahead", label: "Download ahead while reading" },
-  { section: "offline", id: "storage-parallel", label: "Device chapters at once", requires: "deviceCopies" },
-  { section: "offline", id: "storage-preload-pages", label: "Pages to load ahead", keywords: "prefetch preload" },
-  { section: "offline", id: "storage-unmetered-device", label: "Save device copies on unmetered connections only", requires: "deviceCopies" },
-  { section: "offline", id: "storage-tall-images", label: "Optimize tall images in device downloads", requires: "deviceCopies" },
+  { section: "offline", id: "storage-ahead", preference:"aheadReading", label: english.aheadReading },
+  { section: "offline", id: "storage-parallel", preference:"deviceCount", label: english.deviceCount, requires: "deviceCopies" },
+  { section: "offline", id: "storage-preload-pages", preference:"preload", label: english.preload, keywords: "prefetch preload" },
+  { section: "offline", id: "storage-unmetered-device", preference:"deviceOnly", label: english.deviceOnly, requires: "deviceCopies" },
+  { section: "offline", id: "storage-tall-images", preference:"tall", label: english.tall, requires: "deviceCopies" },
   { section: "backup", id: "server-backup-schedule", label: "Automatic backups on Suwayomi", keywords: "server schedule retention", requires: "live" },
   { section: "backup", id: "backup-sections", label: "Choose backup sections", keywords: "custom manual export", requires: "live" },
   { section: "backup", id: "device-recovery-title", label: "Device recovery", keywords: "portable preferences chapters notes" },
@@ -108,13 +111,13 @@ export const settingsControls: SearchEntry[] = [
   { section: "appearance", id: "nav-quick", label: "Show Quick Open in the sidebar", keywords: "search navigation Alt K", translation: "nav_quick" },
   { section: "appearance", id: "appearance-black", label: "Pure black in dark mode", keywords: "oled amoled", translation: "appearance_black" },
   { section: "appearance", id: "appearance-density", label: "Library cover density", keywords: "compact spacious", translation: "appearance_density" },
-  { section: "reader", id: "reader-crop-borders", label: "Crop blank borders by default", keywords: "trim margins" },
+  { section: "reader", id: "reader-crop-borders", preference:"crop", label: english.crop, keywords: "trim margins" },
   { section: "browse", id: "browse-concurrency", label: "Simultaneous source searches", keywords: "parallel search concurrency" },
   { section: "browse", id: "browse-installed-filter", label: "Apply this content filter to installed sources", keywords: "installed mature nsfw" },
   { section: "browse", id: "browse-hide-library", label: "Hide books already in my library", keywords: "discover" },
   { section: "library", id: "library-duplicates", label: "Mark existing duplicate editions read", keywords: "scanlator" },
   { section: "advanced", id: "developer-title", label: "Developer and recovery tools", keywords: "reset setup onboarding settings demo" },
-  { section: "reader", id: "reader-concurrent-downloads", label: "Concurrent chapter downloads", keywords: "parallel queue", requires: "deviceCopies" },
+  { section: "reader", id: "reader-concurrent-downloads", preference:"parallel", label: english.parallel, keywords: "parallel queue", requires: "deviceCopies" },
   { section: "advanced", id: "advanced-sync", label: "SyncYomi and KOReader", keywords: "external sync server" },
   { section: "advanced", id: "advanced-opds", label: "OPDS feed", keywords: "catalog", translation: "opds_feed" },
   { section: "advanced", id: "advanced-trackers", label: "Tracker accounts", keywords: "sign in", translation: "tracker_settings" },
@@ -127,9 +130,9 @@ export const settingsControls: SearchEntry[] = [
   { section: "privacy", id: "tracking-auto", label: "Update linked trackers after reading", keywords: "automatic tracking" },
   { section: "privacy", id: "tracking-manual", label: "Update linked trackers when I mark chapters read", keywords: "manual tracking", requires: "live" },
   { section: "privacy", id: "desktop-window-title", label: "Your desktop window", keywords: "hello screen captures lock tray quit", desktop: true },
-  ...Object.entries(readerLabels).map(([key,label]):SearchEntry => ({
-    section:"reader",id:"read-"+key,label,desktop:key==="autoFullscreen",
-    requires:depends[key as keyof typeof readerLabels],
+  ...readerKeys.map((key):SearchEntry => ({
+    section:"reader",id:"read-"+key,label:english[key],preference:key,desktop:key==="autoFullscreen",
+    requires:depends[key],
   })),
 ];
 
@@ -167,7 +170,7 @@ export const settingsSearchCopy: Record<string, readonly [label: string, results
 const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export type SettingResult = { section: SettingsSection; label: string; id?: string };
 
-export function findSettings(query: string, translate: (key: TranslationKey) => string, desktop: boolean, scope?: Eligibility): SettingResult[] {
+export function findSettings(query: string, translate: (key: TranslationKey) => string, desktop: boolean, scope?: Eligibility, copy?: PreferenceCopy): SettingResult[] {
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const matches = (text: string) => {
@@ -183,7 +186,8 @@ export function findSettings(query: string, translate: (key: TranslationKey) => 
     if (requires === "verticalNavigator" || requires === "eInkFlash") return scope.reader[requires];
     return scope[requires];
   }).flatMap((entry) => {
-    const label = entry.translation ? translate(entry.translation) : entry.label;
+    const label = (entry.preference && copy?.[entry.preference]) ||
+      (entry.translation && translate(entry.translation)) || entry.label;
     return matches(label + " " + entry.label + " " + (entry.keywords ?? "")) ? [{ id: entry.id, label, section: entry.section }] : [];
   });
   const sections = SETTINGS_TABS.flatMap((section) => {

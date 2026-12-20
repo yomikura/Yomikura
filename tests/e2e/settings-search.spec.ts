@@ -25,7 +25,16 @@ test("keyboard Settings search opens and focuses exact controls in both language
   await page.getByRole("option", { name: "Español", exact: true }).click();
   const spanish = page.getByRole("combobox", { name: "Buscar ajustes", exact: true });
   await spanish.fill("capitulos leidos");
+  // Both translated controls match this unaccented query. Check the
+  // actual choice before opening it instead of assuming one result.
+  const skip=page.getByRole("option",{name:/Saltar capítulos leídos/});
+  const remove=page.getByRole("option",{name:/Auto-eliminar capítulos leídos/});
+  await expect(skip).toBeVisible();
+  await expect(remove).toBeVisible();
   await spanish.press("ArrowUp");
+  await expect(skip).toHaveAttribute("aria-selected","true");
+  await spanish.press("ArrowUp");
+  await expect(remove).toHaveAttribute("aria-selected","true");
   await spanish.press("Enter");
   await expect(page).toHaveURL(/\/settings\/reader#reader-auto-delete$/);
   const target = page.getByRole("checkbox", { name: "Auto-eliminar capítulos leídos", exact: true });

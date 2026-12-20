@@ -234,3 +234,20 @@ test("activating a parent subpath preserves a nested deployment's lazy routes of
   await other.goto(origin+parent+"settings/appearance");
   await expect(other.locator("#nav-start")).toBeVisible();
 });
+
+test("a previously unused language opens Reader and Download settings offline",async({page,context})=>{
+  await prepare(page);
+  await page.evaluate(()=>{
+    const settings=JSON.parse(localStorage.getItem("yomikura-settings")!);
+    settings.state.language="de";
+    localStorage.setItem("yomikura-settings",JSON.stringify(settings));
+  });
+  await context.setOffline(true);
+  await page.goto(origin+"/settings/reader");
+  await expect(page.locator("#read-background")).toHaveAccessibleName("Lesehintergrund");
+  await expect(page.locator("#reader-page-scaling")).toHaveAccessibleName("Seitenskalierung");
+  await page.goto(origin+"/settings/offline");
+  await expect(page.locator("#storage-preload-pages")).toHaveAccessibleName("Seiten vorladen");
+  await expect(page.getByRole("combobox",{name:"Gelesene Kopien entfernen von"})).toBeVisible();
+  expect(await page.evaluate(async()=>await (await caches.match("/fixture"))?.text())).toBe("preserve");
+});
