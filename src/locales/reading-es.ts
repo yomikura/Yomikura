@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "El capítulo o el marcador ha cambiado. Copia el borrador y vuelve a abrir Capítulos.",
+  labels_detached: "Incluir etiquetas de libros que ya no están en la biblioteca",
+  label_title: "Etiqueta del marcador",
+  label_hint: "Solo en este dispositivo. Se conserva al quitar el marcador y se excluye de las copias de seguridad de la biblioteca.",
+  label_save: "Guardar",
+  label_remove: "Quitar etiqueta",
+  label_failure: "No se pudo guardar. Copia el texto y vuelve a abrir la etiqueta para comprobar los cambios.",
+  labels_title: "Etiquetas de marcadores",
+  labels_search: "Buscar etiquetas, libros o capítulos",
+  labels_error: "Las etiquetas locales no están disponibles.",
+  labels_empty: "Marca un capítulo y pulsa la etiqueta junto a él en Capítulos para añadir una nota.",
+  labels_hint: "Etiquetas locales de los libros de la biblioteca. Selecciona una para ver los detalles del libro.",
+  label_add: "Añadir etiqueta",
+  label_edit: "Editar etiqueta",
   ext_stop: "Detener tras esta extensión",
   ext_stopping: "Se detendrá tras esta extensión",
   ext_stopped: "Actualización detenida",

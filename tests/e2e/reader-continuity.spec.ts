@@ -58,7 +58,7 @@ async function fixture(page: Page, options: { vertical?: boolean; flow?: "LTR" |
       const offset = Number(variables.after ?? 0);
       const size = variables.first ?? 200;
       const nodes = [...records].slice(offset, offset + size).map(([id, record]) =>
-        ({ id, chapterNumber: record.number, name: record.name, isRead: record.read }));
+        ({ id, chapterNumber: record.number, name: record.name, isRead: record.read, isBookmarked:record.bookmarked }));
       const end = offset + nodes.length;
       data = { chapters: {
         ...chapterConnection(42, nodes).chapters,
@@ -1364,4 +1364,75 @@ test("Escape during a reading desk lookup cannot switch chapters later",async({p
   await trigger.click();
   await expect(desk.getByText(title,{exact:true})).toBeVisible();
   await expect(page).toHaveURL(/library$/);
+});
+
+test("a refreshed bookmark cannot silently accept an open label draft",async({page})=>{
+  const data=await fixture(page,{paged:true});
+  const mark=page.getByRole("button",{name:"Bookmark chapter",exact:true});
+  await mark.click();
+  await expect.poll(()=>data.records.get(12)?.bookmarked).toBe(true);
+  await page.getByRole("button",{name:"Chapters",exact:true}).click();
+  await page.getByRole("button",{name:/Add label.*First chapter/}).click();
+  const field=page.getByRole("textbox",{name:"Bookmark label"});
+  await field.fill("This should stay in the editor");
+  data.records.get(12)!.bookmarked=false;
+  const response=page.waitForResponse(r=>r.request().method()==="POST" && r.url().endsWith("/api/graphql") && r.request().postDataJSON().operationName==="GetReadingChapters");
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange",{bubbles:true})));
+  await response;
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("chapter or bookmark changed");
+  await expect(field).toHaveValue("This should stay in the editor");
+  await expect(page.getByRole("button",{name:"Save label"})).toBeDisabled();
+  await field.press("Enter");
+  await expect(field).toHaveValue("This should stay in the editor");
+  await page.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(mark).toHaveAttribute("aria-pressed","false");
+  await expect(page.locator(".chapter-label")).toHaveCount(0);
+});
+
+test("a chapter list taken before acknowledgement cannot undo a bookmark",async({page})=>{
+  const data=await fixture(page,{paged:true});
+  await expect.poll(()=>data.writes.length).toBeGreaterThan(0);
+  let releaseWrite!:()=>void, releaseRead!:()=>void;
+  const writing=new Promise<void>(resolve=>releaseWrite=resolve);
+  const reading=new Promise<void>(resolve=>releaseRead=resolve);
+  let blocked=false;
+  let captured=false;
+  await page.route("**/api/graphql",async route=>{
+    const {operationName,variables}=route.request().postDataJSON();
+    if(operationName==="UpdateChapterProgress" && variables?.input?.patch?.isBookmarked===true){
+      blocked=true;
+      await writing;
+    }
+    if(operationName==="GetReadingChapters" && blocked && !captured){
+      const nodes=Array.from(data.records,([id,v])=>({id,name:v.name,chapterNumber:v.number,isBookmarked:v.bookmarked}));
+      captured=true;
+      await reading;
+      return route.fulfill({json:{data:chapterConnection(42,nodes)}});
+    }
+    await route.fallback();
+  });
+  const mark=page.getByRole("button",{name:"Bookmark chapter",exact:true});
+  try{
+    await mark.click();
+    await expect(mark).toHaveAttribute("aria-pressed","true");
+    await expect.poll(()=>blocked).toBe(true);
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange",{bubbles:true})));
+    await expect.poll(()=>captured).toBe(true);
+    releaseWrite();
+    await expect.poll(()=>data.records.get(12)?.bookmarked).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>new Promise<boolean>(resolve=>{
+      const open=indexedDB.open("yomikura-progress");
+      open.onsuccess=()=>{
+        const db=open.result;
+        const req=db.transaction("heads").objectStore("heads").getAll();
+        req.onsuccess=()=>{resolve(req.result.some(row=>row.chapter.chapterId===12 && row.sequence===row.acknowledgedSequence && row.patch.isBookmarked));db.close()};
+      };
+    }))).toBe(true);
+    const response=page.waitForResponse(r=>r.request().method()==="POST" && r.url().endsWith("/api/graphql") && r.request().postDataJSON().operationName==="GetReadingChapters");
+    releaseRead();
+    await response;
+    await page.getByRole("button",{name:"Chapters",exact:true}).click();
+    await expect(page.getByRole("button",{name:/Add label.*First chapter/})).toBeVisible();
+    await expect(mark).toHaveAttribute("aria-pressed","true");
+  }finally{releaseWrite();releaseRead()}
 });

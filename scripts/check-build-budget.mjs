@@ -50,6 +50,7 @@ const notificationWorker = 1536;
 const waitJs = 2560;
 // Entry snapshots, profile isolation, scoped library preferences and history handoff.
 const browseEntry = 6 * 1024 + 512;
+const labelEntry = 1024; // Library command, navigation guards and reader label entry points
 const spiritEntry = 1024; // visit lifetime and deferred illustration loader
 const reportEntry = 1024; // edition lookup document, shared refresh helper and lazy imports
 const smartEntry = 512; // lazy editor import and stylesheet index
@@ -59,18 +60,18 @@ const limits = {
   // Preserve beta.5's measured application allowance, plus bounded legal text.
   // Keep the workspace chrome and offline fallback cover within a bounded allowance.
   // Includes reader preferences, durable queue ownership, and guarded cleanup.
-  totalBytes: spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + waitCss + releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
+  totalBytes: labelEntry + spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + waitCss + releaseShellBytes + switchStylesBytes + notificationWorker + notificationHooks + activityTriggerBytes + checkpointBytes + navigationStyles + webMotionBytes + webStylesBytes + 3 * 1024 * 1024 + 95 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance + 22 * 1024 - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + themedArtworkAllowance + onboardingAndIncognitoAllowance + fallbackCoverAllowance - updatesRouteAllowance,
   licenseNoticeBytes: 128 * 1024,
   identityBytes: 768 * 1024 + themedArtworkAllowance,
   // Allow the shared cover lookup, stable Local chapter IDs and runtime diagnostics.
   // Allow 1 KiB each for shared contextual navigation and progress storage.
   // Includes reader preferences, shortcuts and storage checks shared by offline routes.
-  javascriptBytes: spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
+  javascriptBytes: labelEntry + spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
-  readerPageBytes: 127 * 1024 + 256, // independent controls shortcut
-  readerChromeBytes: 19 * 1024, // 1 KiB for the lazy chapter picker filter, result count and reset
+  readerPageBytes: 128 * 1024, // controls shortcut, bookmark actions and sequence reconciliation
+  readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
   settingsPageBytes: 191 * 1024,
@@ -115,7 +116,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 52 * 1024,
+  readingTranslationPerLanguageBytes: 53 * 1024,
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -273,12 +274,17 @@ try {
   if(!spiritJs || !spiritCss || spiritJs>8*1024 || spiritCss>1536)
     failures.push("Empty illustrations must stay lazy and fit 8 KiB JS and 1.5 KiB CSS.");
   console.log("Empty illustrations:",spiritJs,"JS,",spiritCss,"CSS");
-  const optionalBytes = (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const labels=sizes.filter(({file})=>/^(LabelIndex|EditLabel|useLabels|labelStorage|labels)-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const labelJs=labels.filter(a=>a.file.endsWith(".js")).reduce((n,a)=>n+a.bytes,0);
+  const labelCss=labels.filter(a=>a.file.endsWith(".css")).reduce((n,a)=>n+a.bytes,0);
+  if(!labelJs || !labelCss || labelJs>9*1024 || labelCss>2304)failures.push("Device labels must stay within their lazy budget.");
+  console.log("Bookmark labels:",labelJs,"JS,",labelCss,"CSS");
+  const optionalBytes = labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const extensionStyles = sizes.find(({file})=>/^ExtensionsPage-[\w-]+\.css$/.test(path.basename(file)))?.bytes;
   if(!extensionStyles || extensionStyles>2048)failures.push("Extension feedback styles must stay lazy and fit 2 KiB.");
-  const sharedBytes = totalBytes - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  const sharedBytes = totalBytes - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

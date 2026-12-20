@@ -45,6 +45,7 @@ import { libraryCardReading } from "./libraryCardReading";
 import { filterLibraryMetadata, hasMetadataFilters, metadataFilters, type LibraryMetadataFilters as MetadataFilters } from "./libraryMetadataSearch";
 
 const CategoryDialog = lazy(async () => ({ default: (await import("./CategoryDialog")).CategoryDialog }));
+const LabelIndex=lazy(()=>import("../labels/LabelIndex"));
 const SmartShelves = lazy(() => import("./SmartShelves"));
 const FirstShelf = lazy(() => import("./FirstShelf"));
 
@@ -73,6 +74,8 @@ export default function LibraryPage() {
   const [editor,setEditor] = useState("");
   const searchScope = shelfKey;
   const workspace=useWorkspace();
+  const [labelOwner,showLabels]=useState<symbol>();
+  if(labelOwner && labelOwner!==workspace.token)showLabels(undefined);
   const {shelves,privateMode}=workspace;
   const canScope = mockMode || !!backend?.libraryId;
   const persist = !privateMode && !!activeProfileId && canScope;
@@ -636,6 +639,7 @@ export default function LibraryPage() {
         serverAvailable={!isOfflineMode}
         downloadCounts={{ ...downloadCounts, ...groups.counts }}
         rules={downloadedFallback ? [] : (rules??[]).map(({id,name})=>({id,name,group:t("smart_title")}))}
+        labels={persist && !downloadedFallback?()=>showLabels(workspace.token):undefined}
         editRules={ruleOwner && !downloadedFallback ? ()=>setEditor(ruleOwner) : undefined}
         groupViews={groups.views}
         grouping={grouping}
@@ -763,6 +767,10 @@ export default function LibraryPage() {
         </div>
       )}
 
+      {persist && labelOwner===workspace.token && !downloadedFallback &&
+        <Suspense fallback={<Opening close={()=>showLabels(undefined)}/>}>
+          <LabelIndex owner={shelfKey} books={allBooks} close={()=>showLabels(undefined)}/>
+        </Suspense>}
       {/* Categories management dialog */}
       {editor && editor === ruleOwner && backend && (raw===undefined ? <Opening close={()=>setEditor("")}/> : <Suspense fallback={<Opening close={()=>setEditor("")}/>}>
         <SmartShelves key={editor} owner={editor} raw={raw} update={update} refresh={refresh} active={activeCategoryId}

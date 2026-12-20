@@ -5,7 +5,7 @@ import { groupLabels, type Grouping } from "./libraryFacets";
 import { CollectionBar, CollectionPicker, type Shelf } from "./CollectionBar";
 import { LibraryRefresh, PullPreference } from "../../components/library/RefreshActions";
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowUp, FolderEdit, Grid2X2, List, ListChecks, MoreHorizontal, Shuffle, SlidersHorizontal, X } from "lucide-react";
+import { Tag, ArrowUp, FolderEdit, Grid2X2, List, ListChecks, MoreHorizontal, Shuffle, SlidersHorizontal, X } from "lucide-react";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { LibraryUpdateButton } from "../../components/library/LibraryUpdateButton";
 import { useSettingsStore, type LibrarySortMode, type LibraryViewMode } from "../../stores/useSettingsStore";
@@ -18,6 +18,7 @@ import { LibraryToolbarPanel } from "./LibraryToolbarPanel";
 export interface Category { id: string | number; name: string }
 interface LibraryFiltersProps {
   rules: Shelf[];
+  labels?:()=>void;
   editRules?: () => void;
   groupViews: Shelf[];
   grouping: Grouping;
@@ -172,6 +173,7 @@ export function LibraryFilters(props: LibraryFiltersProps) {
         <header className="yomi-toolbar-panel-heading"><strong>Library actions</strong></header>
         <div className="yomi-toolbar-actions">
           <button type="button" onClick={runAction(props.onManageCategories)}><FolderEdit aria-hidden="true" />Manage collections</button>
+          {props.labels && <button type="button" onClick={runAction(props.labels)}><Tag aria-hidden="true"/>{t("labels_title")}</button>}
           {props.editRules && <button type="button" onClick={runAction(props.editRules)}><SlidersHorizontal aria-hidden="true"/>{t("smart_title")}</button>}
           <button type="button" onClick={runAction(props.onStartSelect)} disabled={!props.hasVisibleBooks}><ListChecks aria-hidden="true" />Select books</button>
           <button type="button" onClick={runAction(props.onPickBook)} disabled={!props.hasVisibleBooks}><Shuffle aria-hidden="true" />Surprise me</button>

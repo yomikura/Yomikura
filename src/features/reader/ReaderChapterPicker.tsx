@@ -1,3 +1,6 @@
+import {reference,type LabelBook,type Reference,type Label} from "../labels/labelStorage";
+import {useLabels} from "../labels/useLabels";
+import {EditLabel} from "../labels/EditLabel";
 import { Waiting } from "../../components/ui/Waiting";
 import {isPrimaryClick} from "../../app/BookNavigation";
 import {signal as alertSignal} from "../../notifications/signal";
@@ -12,11 +15,12 @@ import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { useChapterGroups } from "../manga/useChapterGroups";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ChevronRight } from "lucide-react";
+import { Bookmark, ChevronRight, Tag } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { chapterSearch, type PolicyChapter } from "../manga/chapterPolicy";
 
 export interface ChapterPickerProps {
+  labelBook?: LabelBook;
   visitChapter?:(id:number)=>boolean;
   download?: {backend: ProgressBackend; profile:string; mangaId:number; title:string};
   chapters?: readonly (Pick<PolicyChapter, "isBookmarked" | "isDownloaded" | "sourceOrder" | "name" | "chapterNumber" | "scanlator" | "pageCount" | "lastPageRead"> & { id: number })[];
@@ -28,7 +32,7 @@ export interface ChapterPickerProps {
   onRetry: () => void;
 }
 
-export default function ReaderChapterPicker({ visitChapter,download, bookmarks, chapters, activeChapterId, currentPage, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
+export default function ReaderChapterPicker({ visitChapter,labelBook,download, bookmarks, chapters, activeChapterId, currentPage, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [markedOnly, setMarkedOnly] = useState(false);
@@ -90,10 +94,19 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
       setSaving(undefined);
     }
   };
+  const {scope,auth,labels,failed:labelError,reload}=useLabels(labelBook?.owner??"",labelBook);
+  const [editing,edit]=useState<{scope:string;target:Reference;existing?:Label}>();
+  if(editing && editing.scope!==scope)edit(undefined);
+  const tags=new Map(labels?.map(row=>[row.key,row]));
+  const tagFor=(chapter:NonNullable<typeof chapters>[number])=>{
+    return tags.size && labelBook ? tags.get(reference(labelBook,chapter).key) : undefined;
+  };
   const normalized = query.trim().toLowerCase();
   const matchesQuery = chapterSearch(normalized);
   const marked = (chapter: PolicyChapter) => bookmarks?.[Number(chapter.id)] ?? chapter.isBookmarked;
-  const matches = chapters?.filter(chapter => (!markedOnly || marked(chapter)) && matchesQuery(chapter));
+  const labelNeedle=/^#|^\d+(?:[.,]\d+)?\s*[-–]\s*#?\d/.test(normalized) ? "" : normalized.normalize("NFKC");
+  const matches = chapters?.filter(chapter => (!markedOnly || marked(chapter)) &&
+    (matchesQuery(chapter) || labelNeedle && tagFor(chapter)?.value.normalize("NFKC").toLowerCase().includes(labelNeedle)));
   const { rows: visible, pager, index } = useChapterGroups(matches ?? [],
     JSON.stringify([activeChapterId, normalized, markedOnly]), normalized || markedOnly ? undefined : activeChapterId);
 
@@ -102,6 +115,12 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
     if (!normalized && !markedOnly && list.current && activeRow.current) list.current.scrollTop = Math.max(0, activeRow.current.offsetTop - 54);
   }, [activeChapterId, chapters, normalized, markedOnly, index]);
 
+  const targetChapter=editing && chapters?.find(ch=>ch.id===editing.target.chapter);
+  const eligible=!!(editing && targetChapter && labelBook && !failed && !pending &&
+    reference(labelBook,targetChapter).key===editing.target.key && (editing.existing || marked(targetChapter)));
+  const editor=editing && editing.scope===scope && <EditLabel target={editing.target} existing={editing.existing}
+    eligible={eligible} auth={auth} close={()=>edit(undefined)} saved={()=>void reload()}/>;
+  if(!chapters?.length && editor)return <>{editor}</>;
   if (!chapters && failed) return <div role="alert" className="space-y-2">
     <p>{t("reader_continuation_failed")}</p><button type="button" className="yomi-text-link" onClick={onRetry}>{t("reader_retry_chapter_list")}</button>
   </div>;
@@ -109,6 +128,7 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
   if (!chapters?.length) return <p>{t("chapter_list_empty")}</p>;
 
   return <>
+    {editor}
     <div className="flex items-center gap-2">
       <input type="search" ref={search} className="yomi-field min-w-0 flex-1" aria-label={t("search_chapters")}
         placeholder={t("search_chapters")+" · #80 · 80–85"} value={query} onChange={event => setQuery(event.currentTarget.value)} />
@@ -123,6 +143,7 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
         setQuery(""); setMarkedOnly(false); search.current?.focus();
       }}>{t("clear_filters")}</button>
     </div>}
+    {labelError && <p role="status">{t("labels_error")} <button className="yomi-text-link" onClick={()=>void reload()}>{t("retry")}</button></p>}
     {pager}
     {message && <p className="text-xs" role="status">{message}</p>}
     {visible.length ? <div className="yomi-reader-chapter-list" ref={list}>
@@ -132,8 +153,9 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
         const details = [chapter.scanlator, chapter.pageCount && page < chapter.pageCount
           ? page > 0 || current ? t("page_position", { page: page + 1, total: chapter.pageCount }) : t("reader_chapter_page_count", { count: chapter.pageCount })
           : undefined].filter(Boolean).join(" · ");
+        const tag=tagFor(chapter);
         const contents = <span><strong>{marked(chapter) &&
-          <Bookmark aria-label={t("chapter_bookmarked")} className="me-1 inline fill-current text-yomi-jade" />}<bdi>{chapter.name}</bdi></strong>{details && <small>{details}</small>}</span>;
+          <Bookmark aria-label={t("chapter_bookmarked")} className="me-1 inline fill-current text-yomi-jade" />}<bdi>{chapter.name}</bdi></strong>{tag && <small className="chapter-label"><bdi>{tag.value}</bdi></small>}{details && <small>{details}</small>}</span>;
         const saved = cached.has(chapter.id);
         const job = transfers[chapter.id];
         return <div className="flex min-w-0 items-center gap-1" key={chapter.id}>{current
@@ -142,6 +164,12 @@ export default function ReaderChapterPicker({ visitChapter,download, bookmarks, 
           : <Link className="yomi-reader-chapter-option" key={chapter.id} to={`/reader/${chapter.id}`}
             onClick={e=>{if(!e.defaultPrevented && isPrimaryClick(e) && visitChapter?.(chapter.id))e.preventDefault()}}>
             {contents}<ChevronRight aria-hidden="true" /></Link>}
+          {scope && labelBook && labels && (marked(chapter) || tag) && <button type="button"
+            className="yomi-icon-button shrink-0" aria-label={t(tag?"label_edit":"label_add")+" · "+chapter.name}
+            data-tooltip={t(tag?"label_edit":"label_add")}
+            onClick={()=>edit({scope,target:reference(labelBook,chapter),existing:tag})}>
+            <Tag aria-hidden="true"/>
+          </button>}
           {saved || chapter.isDownloaded && !device ? <small className="shrink-0 text-xs">{t(saved ? "on_device" : "on_server")}</small>
             : download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
             : requested.includes(chapter.id) ? <small>Requested</small> : download && <button className="yomi-icon-button shrink-0" type="button"

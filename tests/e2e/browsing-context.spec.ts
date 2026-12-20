@@ -47,12 +47,16 @@ for(const desktop of [false,true]){
     };
     await shelf(page,"Plan to Read").click();
     await scroll(740);
-    // Playwright may scroll the sticky strip to center a pointer target.
-    // The exact departure position is the one at the actual pointer event.
-    await page.evaluate(()=>addEventListener("pointerdown",()=>document.body.dataset.leftAt=String(scrollY),{once:true,capture:true}));
-    await shelf(page,"Weekend").click();
-    const departure=Number(await page.locator("body").getAttribute("data-left-at"));
-    expect(departure).toBeGreaterThan(300);
+    // The centered strip can put Weekend outside the horizontal viewport.
+    // Use the collection picker so the test driver never centers the rail
+    // by scrolling the entire page before the selection.
+    const departure=740;
+    await page.getByRole("combobox",{name:"Collection",exact:true}).click();
+    const weekend=page.getByRole("option",{name:"Weekend",exact:true});
+    await expect(weekend).toBeVisible();
+    await at(departure);
+    await weekend.click();
+    await expect(shelf(page,"Weekend")).toHaveAttribute("aria-pressed","true");
     await at(0);
     await scroll(490);
     await nav(page,"history").click();

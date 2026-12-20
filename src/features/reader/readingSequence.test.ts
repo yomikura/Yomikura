@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { progressBackend } from "../../api/suwayomi/backendIdentity";
-import { enqueueProgress } from "../../api/suwayomi/progressStorage";
+import { acknowledgeProgress, acquireProgressLease, enqueueProgress, getProgressOperations } from "../../api/suwayomi/progressStorage";
 import { DEFAULT_CHAPTER_POLICY } from "../manga/chapterPolicy";
 import { loadReadingSequence } from "./readingSequence";
 import { DEFAULT_SEQUENCE_CHOICES } from "./readerSequencePolicy";
@@ -62,4 +62,24 @@ it("keeps the same season order for reader navigation, confirmed chapters, and d
   expect(result.knownChapterIds).toEqual([12, 13, 14, 15, 16]);
   expect(result.chapters.map((chapter) => chapter.id)).toEqual([12, 13, 15, 16]);
   expect(result.downloadChapters.map((chapter) => chapter.id)).toEqual([12, 13, 15, 16]);
+});
+
+it.each([true,false])("retains the pending bookmark on reopen when acknowledgement is followed by a page save, value %s",async value=>{
+  const chapter={chapterId:12,chapterName:"Chapter 12",chapterNumber:12,sourceOrder:12,mangaId:42,mangaTitle:"Fixture",pageCount:5};
+  const baseline={isRead:false,lastPageRead:0};
+  await enqueueProgress(backend,{kind:"explicit",chapter,baseline,patch:{isBookmarked:value}});
+  const [operation]=await getProgressOperations(backend);
+  const server=connection([12]);
+  server.chapters.nodes[0].isBookmarked=!value;
+  transport.read.mockImplementationOnce(async()=>{
+    await acquireProgressLease(backend,"reader");
+    expect(await acknowledgeProgress(operation,"reader",{...baseline,isBookmarked:value})).toBe(true);
+    await enqueueProgress(backend,{kind:"reading",chapter,baseline,epoch:operation.epoch,patch:{isRead:false,lastPageRead:1}});
+    return server;
+  });
+  const projected=await loadReadingSequence(backend,42,"Fixture",12,DEFAULT_CHAPTER_POLICY);
+  expect(projected.knownChapters[0]).toMatchObject({isBookmarked:value,lastPageRead:1});
+  transport.read.mockResolvedValueOnce(server);
+  const fresh=await loadReadingSequence(backend,42,"Fixture",12,DEFAULT_CHAPTER_POLICY);
+  expect(fresh.knownChapters[0].isBookmarked).toBe(!value);
 });

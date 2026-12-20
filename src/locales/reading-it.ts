@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "Il capitolo o il segnalibro è cambiato. Copia la bozza e riapri Capitoli.",
+  labels_detached: "Includi le etichette dei libri non più in libreria",
+  label_title: "Etichetta del segnalibro",
+  label_hint: "Solo su questo dispositivo. Le etichette restano dopo la rimozione del segnalibro e sono escluse dai backup della libreria.",
+  label_save: "Salva",
+  label_remove: "Rimuovi",
+  label_failure: "Salvataggio non riuscito. Copia il testo e riapri l’etichetta per verificare le modifiche.",
+  labels_title: "Etichette dei segnalibri",
+  labels_search: "Cerca etichette, libri o capitoli",
+  labels_error: "Etichette locali non disponibili.",
+  labels_empty: "Aggiungi un segnalibro e seleziona l’etichetta accanto al capitolo in Capitoli.",
+  labels_hint: "Etichette locali dei libri in libreria. Selezionane una per aprire i dettagli del libro.",
+  label_add: "Aggiungi etichetta",
+  label_edit: "Modifica etichetta",
   ext_stop: "Ferma dopo questa estensione",
   ext_stopping: "Arresto dopo questa estensione",
   ext_stopped: "Aggiornamento interrotto",

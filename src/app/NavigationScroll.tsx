@@ -1,3 +1,4 @@
+import {useSettingsStore} from "../stores/useSettingsStore";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { bounded, isPrimaryClick, rememberPlace, useWorkspace } from "./BookNavigation";
@@ -7,6 +8,8 @@ export function NavigationScroll() {
   const location = useLocation(), navigation = useNavigationType();
   const memory = useWorkspace();
   const positions = memory.positions;
+  const ready=useSettingsStore(s=>s.hasHydrated);
+  const privateMode=useRef(memory.privateMode);
   const current = useRef({ key: location.key, reader: location.pathname.startsWith("/reader/") });
   const restoring = useRef(false);
   const viewingSettings = useRef(false);
@@ -32,12 +35,15 @@ export function NavigationScroll() {
     };
   }, [memory]);
   useLayoutEffect(() => {
+    if(!ready)return;
+    const privacyOnly=current.current.key===location.key && privateMode.current!==memory.privateMode;
+    privateMode.current=memory.privateMode;
     const returningFromSettings = viewingSettings.current;
     viewingSettings.current = location.pathname.startsWith("/settings") && !!location.state?.settingsBackdrop;
     if (viewingSettings.current || returningFromSettings && navigation === "POP") return;
     rememberPlace(memory,location,navigation==="POP");
     current.current = { key: location.key, reader: location.pathname.startsWith("/reader/") };
-    if (current.current.reader || /^\/settings(?:\/|$)/.test(location.pathname) && !!location.hash && location.hash !== "#main-content") return;
+    if (privacyOnly || current.current.reader || /^\/settings(?:\/|$)/.test(location.pathname) && !!location.hash && location.hash !== "#main-content") return;
     const wanted = positions.get(location.key) ?? positions.get(location.state?.resumeEntry);
     if(wanted) bounded(positions,location.key,wanted);
     if (!wanted) { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); return; }
@@ -57,6 +63,6 @@ export function NavigationScroll() {
     const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
     events.forEach((event) => window.addEventListener(event, stop, { passive: true }));
     return () => { stop(); events.forEach((event) => window.removeEventListener(event, stop)); };
-  }, [memory,location.key, location.pathname, location.hash, location.state, navigation]);
+  }, [ready,memory,location.key, location.pathname, location.hash, location.state, navigation]);
   return null;
 }

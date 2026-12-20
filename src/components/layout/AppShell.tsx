@@ -1153,7 +1153,12 @@ function LibrarySessionBoundary() {
     const changed = (event?: Event) => {
       const server = (event as CustomEvent<string> | undefined)?.detail;
       if (typeof server === "string" && (useSettingsStore.getState().mockMode || normalizeCacheServerUrl(useSettingsStore.getState().serverBaseUrl) !== server)) return;
-      useDownloadStore.getState().pauseForShutdown(); client.clear(); setRevision((value) => value + 1);
+      useDownloadStore.getState().pauseForShutdown();
+      // Native lock state belongs to the window. Evicting it here would
+      // unmount PrivacyGuard's children during the first marker handshake.
+      client.removeQueries({predicate:query=>query.queryKey[0]!=="desktop-preferences"});
+      client.getMutationCache().clear();
+      setRevision((value) => value + 1);
     };
     window.addEventListener(LIBRARY_SESSION_EVENT, changed);
     const restoreChanged = () => { useDownloadStore.getState().pauseForShutdown(); setRestoreRevision((value) => value + 1); };

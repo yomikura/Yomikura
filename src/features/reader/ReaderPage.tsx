@@ -160,7 +160,8 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const { downloadChapter, cachedChapters } = useDownloadStore();
 
   const [showOverlay, setShowOverlay] = useState(!readerPreferences.startHidden);
-  const [chapterBookmarks, setChapterBookmarks] = useState<Record<number, boolean>>({});
+  const bookmarkRevision=useRef(0);
+  const [overrides, setBookmarks] = useState<Record<number, {revision:number;value:boolean}>>({});
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [footerHeight, setFooterHeight] = useState(62);
   const footerObserver = useRef<ResizeObserver>();
@@ -414,18 +415,25 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const readingSequence = useQuery({
     queryKey: ["reading-sequence", progressTarget.key, sessionToken],
     queryFn: async ({ signal }) => {
+      const observedBookmarks=bookmarkRevision.current;
       const result = await loadReadingSequence(progressTarget, chapter!.mangaId, chapter!.manga?.title ?? "Unknown Manga", Number(chapterId), sequencePolicy.current!, signal, readerPreferences);
       // Refresh discovery without deleting the anchors of chapters already
       // entered in this continuous session after their read state changes.
       const entered = new Set(streamRef.current.map((item) => item.id));
       const ids = new Set([...result.chapters.map((item) => item.id), ...entered]);
-      return { ...result, chapters: result.knownChapters.filter((item) => ids.has(item.id)) };
+      return { ...result, observedBookmarks, chapters: result.knownChapters.filter((item) => ids.has(item.id)) };
     },
     enabled: !!chapter,
     staleTime: Infinity,
     refetchOnWindowFocus: "always",
     refetchInterval: connectionStatus === "connected" && streamChapters.length > 0 && reachedEnds.has(streamChapters[streamChapters.length - 1].id) ? 60_000 : false,
   });
+  // A completed sequence includes outstanding device writes. Override it
+  // only for toggles newer than the start of that request.
+  const chapterBookmarks=useMemo(()=>{
+    const fresh=readingSequence.data?.observedBookmarks??0;
+    return Object.fromEntries(Object.entries(overrides).filter(([,item])=>item.revision>fresh).map(([id,item])=>[id,item.value]));
+  },[overrides,readingSequence.data?.observedBookmarks]);
   // A cached fallback is only authoritative while the library is unavailable.
   // Refresh it on recovery without replacing the active chapter or reading cursor.
   useEffect(() => {
@@ -979,6 +987,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   }, [currentPage, aligningStrip, isTransitioning]);
   const returnPoint = origin && activeChapter?.id === origin.chapterId && origin.pageIndex !== currentPage &&
     origin.pageIndex < pages.length ? origin : undefined;
+  const listedBookmark=useMemo(()=>pickerChapters?.find(row=>row.id===activeChapter?.id)?.isBookmarked,[pickerChapters,activeChapter?.id]);
   const away=trip && trip.point.owner===quickOwner() && !trip.returning && !incognitoAtEntry && !experience.privacyCurtain &&
     activeChapter?.mangaId===trip.point.mangaId && activeChapter.id!==trip.point.chapterId &&
     pickerChapters?.some(c=>c.id===trip.point.chapterId && c.name===trip.point.name &&
@@ -1523,6 +1532,8 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         chapterName={activeChapter.name}
         chapterPicker={{
           chapters: pickerChapters, bookmarks: chapterBookmarks,visitChapter,
+          labelBook: !incognitoAtEntry && !experience.privacyCurtain && profile && (progressTarget.isDemo || progressTarget.libraryId)
+            ? {owner:JSON.stringify([profile,progressTarget.key,progressTarget.libraryId]),id:activeChapter.mangaId,title:activeChapter.mangaTitle} : undefined,
           download: !mockMode && !activeChapter.localPath && connectionStatus === "connected" && progressTarget.libraryId && !readingSequence.data?.offline
             ? {backend: progressTarget, profile, mangaId:activeChapter.mangaId, title:activeChapter.mangaTitle} : undefined,
           activeChapterId: activeChapter.id, currentPage, pending: readingSequence.isPending,
@@ -1579,9 +1590,12 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         onToggleFullscreen={() => void display.toggleFullscreen()}
         onOpenShortcuts={openShortcuts}
         chapterActions={<Suspense fallback={null}><ReaderChapterActions key={activeChapter.id} chapter={activeChapter}
-          backend={progressTarget} bookmarked={chapterBookmarks[activeChapter.id] ?? activeChapter.isBookmarked}
+          backend={progressTarget} bookmarked={chapterBookmarks[activeChapter.id] ?? listedBookmark ?? activeChapter.isBookmarked}
           isActive={() => cursorRef.current.chapterId === activeChapter.id}
-          onBookmark={(id, bookmarked) => setChapterBookmarks((current) => ({ ...current, [id]: bookmarked }))} /></Suspense>}
+          onBookmark={(id, value) => {
+            const revision=++bookmarkRevision.current;
+            setBookmarks(current=>({...current,[id]:{value,revision}}));
+          }} /></Suspense>}
         zoomControls={<div className="yomi-reader-zoom" role="group" aria-label={t("reader_zoom")}><button type="button" aria-label={t("reader_zoom_out")} data-tooltip="" disabled={zoom.scale <= (lockZoom ? 1 : minZoom)} onClick={() => zoom.change(zoom.scale / 1.2)}>−</button><button type="button" aria-label={t("reader_zoom_reset")} data-tooltip={t("reader_zoom_reset_hint")} onClick={zoom.reset}>{Math.round(zoom.scale * 100)}%</button><button type="button" aria-label={t("reader_zoom_in")} data-tooltip="" disabled={zoom.scale >= 4} onClick={() => zoom.change(zoom.scale * 1.2)}>+</button></div>}
         pageTools={readerPreferences.pageActions && <ReaderPageTools syncControls={pageToolsOpen && !incognitoAtEntry && !syncConflict && activeChapter.koConnected &&
           !!progressTarget.libraryId && connectionStatus==="connected" && (!pageToolsTarget || pageToolsTarget.chapter.id===activeChapter.id) &&

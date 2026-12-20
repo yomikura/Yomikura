@@ -92,6 +92,14 @@ The sidebar, compact navigation, Quick Open destinations and Alt+1–5 use the l
 
 Empty screens can render a decorative reading spirit beside their existing explanation and actions. The current screen or shelf visit owns the pose so temporary results, typing and background refreshes cannot reshuffle it. The artwork loads separately. Its selection uses no persistent storage. The show-spirit preference, Incognito, forced colors and reduced motion are respected. The reader canvas and startup artwork are independent.
 
+### Bookmark labels
+
+A reader can add a short label beside a bookmarked chapter in **Chapters**. The chapter search includes the labels on that device. Exact chapter-number searches retain their original meaning. **Library actions → Bookmark labels** searches across the current library. The index opens Book Details so browsing a reference does not start a chapter or change progress.
+
+Each profile, endpoint, demo mode and library marker has its own device-local scope in IndexedDB. The label key includes the book ID and title, chapter ID, name, number and translation group. Two tabs can read the same label. A write or removal succeeds only if its previously observed revision still matches. The editor keeps its draft available after a conflicting write or storage failure.
+
+Removing the bookmark leaves its label in place. To remove a label from a missing or renamed book, include detached labels in the Library index and use the edit control. The index does not open a replacement book for a missing reference. Incognito and the privacy curtain disable labels. Labels are stored as text on this device, so clearing site or WebView data can erase them. They are excluded from server notes, synchronization, library backups and edition migration.
+
 ### Reading desk
 
 Library and the reader open the same device-local desk. Readers explicitly keep a book, close it or reopen it. The desk remembers up to eight recently closed books. Clearing that list leaves reading progress and library membership alone. Launching the app never automatically opens a book.

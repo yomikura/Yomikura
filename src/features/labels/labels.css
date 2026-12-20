@@ -1,0 +1,28 @@
+.chapter-label-sheet {
+  margin:auto; width:min(94vw,490px); max-height:86dvh; overflow:auto; overscroll-behavior:contain;
+  padding:24px; border-radius:20px; background:var(--ink-950); color:var(--text-strong);
+  border:1px solid var(--line-strong); box-shadow:0 16px 60px #0006; overflow-wrap:anywhere;
+}
+.chapter-label-sheet::backdrop { background:#07050899; backdrop-filter:blur(6px) }
+.chapter-label-sheet header,.chapter-label-sheet footer { display:flex; align-items:center; gap:10px }
+.chapter-label-sheet header { margin-bottom:18px }
+.chapter-label-sheet header>svg { color:var(--room-accent); flex:none; width:20px }
+.chapter-label-sheet h2 { flex:1; font:570 26px/1.15 var(--font-display); letter-spacing:-.035em }
+.chapter-label-sheet footer { margin-top:20px; flex-wrap:wrap; justify-content:flex-end }
+.chapter-label-sheet footer .yomi-text-link { margin-inline-end:auto }
+.chapter-label-sheet input.yomi-field { display:block; margin-top:10px; width:100%; font-size:15px }
+.chapter-label-sheet p,.chapter-label-sheet small { margin-top:10px; color:var(--text-muted); font-size:13px; line-height:1.55 }
+.chapter-label-sheet :focus-visible { outline:2px solid var(--room-accent); outline-offset:1px }
+.chapter-label-sheet [role=alert] { color:var(--room-accent) }
+.chapter-label-sheet.label-index { width:min(94vw,620px) }
+.label-index ul { margin-block:18px; border-block:1px solid var(--line) }
+.label-index li+li { border-top:1px solid var(--line) }
+.label-index li,.label-detached { display:flex; gap:10px; align-items:center }
+.label-detached { margin-block:14px; font-size:13px; cursor:pointer }
+.label-index li>span,.label-index li>a { flex:1; min-width:0; display:block; padding:14px 8px; font-size:16px; font-weight:600 }
+.label-index a:hover,.label-index a:focus-visible { background:var(--room-wash) }
+.label-index small { display:block; margin-top:4px; font-weight:400 }
+.yomi-reader-chapter-option .chapter-label { color:var(--room-accent); font-weight:550 }
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .chapter-label-sheet[open]{ animation:room-arrive var(--room-reveal) var(--room-ease) }
+}

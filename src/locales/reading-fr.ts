@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "Le chapitre ou le signet a changé. Copiez le texte et rouvrez les chapitres.",
+  labels_detached: "Inclure les étiquettes des livres retirés de cette bibliothèque",
+  label_title: "Étiquette du signet",
+  label_hint: "Sur cet appareil uniquement. Les étiquettes restent après suppression du signet et sont exclues des sauvegardes de la bibliothèque.",
+  label_save: "Enregistrer",
+  label_remove: "Supprimer",
+  label_failure: "Échec de l’enregistrement. Copiez le texte et rouvrez l’étiquette pour vérifier les modifications.",
+  labels_title: "Étiquettes des signets",
+  labels_search: "Rechercher une étiquette, un livre ou un chapitre",
+  labels_error: "Étiquettes locales indisponibles.",
+  labels_empty: "Ajoutez un signet, puis sélectionnez l’étiquette à côté du chapitre dans la liste des chapitres.",
+  labels_hint: "Étiquettes locales des livres de votre bibliothèque. Sélectionnez-en une pour ouvrir la fiche du livre.",
+  label_add: "Ajouter une étiquette",
+  label_edit: "Modifier l’étiquette",
   ext_stop: "Arrêter après cette extension",
   ext_stopping: "Arrêt après cette extension",
   ext_stopped: "Mise à jour interrompue",

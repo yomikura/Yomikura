@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "章节或书签已更改。请复制草稿并重新打开章节列表。",
+  labels_detached: "包括已从此书库移除的书籍标签",
+  label_title: "书签标签",
+  label_hint: "仅存于此设备。删除书签后标签仍会保留，不包含在书库备份中。",
+  label_save: "保存",
+  label_remove: "删除标签",
+  label_failure: "无法保存。请复制文本并重新打开标签，查看是否有更新。",
+  labels_title: "书签标签列表",
+  labels_search: "搜索标签、书籍或章节",
+  labels_error: "无法读取本机标签。",
+  labels_empty: "添加书签后，在章节列表中点击该章节旁的标签图标添加标签。",
+  labels_hint: "本机上书库内书籍的标签。选择标签可打开书籍详情。",
+  label_add: "添加标签",
+  label_edit: "编辑标签",
   ext_stop: "完成此扩展后停止",
   ext_stopping: "将在此扩展完成后停止",
   ext_stopped: "已停止更新",

@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "회차 또는 책갈피가 변경되었습니다. 초안을 복사하고 회차 목록을 다시 여세요.",
+  labels_detached: "서재에서 삭제한 책의 라벨 포함",
+  label_title: "책갈피 라벨",
+  label_hint: "이 기기에만 저장됩니다. 책갈피를 지워도 라벨은 남으며 서재 백업에 포함되지 않습니다.",
+  label_save: "저장",
+  label_remove: "라벨 삭제",
+  label_failure: "저장할 수 없습니다. 텍스트를 복사한 후 라벨을 다시 열어 변경 사항을 확인하세요.",
+  labels_title: "책갈피 라벨 목록",
+  labels_search: "라벨, 책 또는 회차 검색",
+  labels_error: "기기 라벨을 불러올 수 없습니다.",
+  labels_empty: "책갈피를 추가하고 회차 목록에서 옆의 태그 아이콘을 눌러 라벨을 추가하세요.",
+  labels_hint: "서재에 있는 책의 기기 라벨입니다. 라벨을 선택하면 책 정보가 열립니다.",
+  label_add: "라벨 추가",
+  label_edit: "라벨 편집",
   ext_stop: "이 확장 기능 이후 중지",
   ext_stopping: "이 확장 기능 이후 중지 예정",
   ext_stopped: "업데이트 중지됨",

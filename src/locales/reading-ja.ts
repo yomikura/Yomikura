@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "章またはしおりが変更されました。下書きをコピーして章一覧を開き直してください。",
+  labels_detached: "ライブラリから削除した本のラベルも含める",
+  label_title: "しおりのラベル",
+  label_hint: "この端末にのみ保存します。しおりを外してもラベルは残ります。ライブラリのバックアップには含まれません。",
+  label_save: "保存",
+  label_remove: "ラベルを削除",
+  label_failure: "保存できませんでした。文章をコピーしてからラベルを開き直し、最新の内容を確認してください。",
+  labels_title: "しおりのラベル一覧",
+  labels_search: "ラベル・本・章を検索",
+  labels_error: "端末のラベルを読み込めません。",
+  labels_empty: "章にしおりを付け、章一覧でその横のタグを選んでラベルを追加できます。",
+  labels_hint: "ライブラリの本に付けた端末内のラベルです。選択すると本の詳細が開きます。",
+  label_add: "ラベルを追加",
+  label_edit: "ラベルを編集",
   ext_stop: "この拡張機能の後で停止",
   ext_stopping: "この拡張機能の後で停止します",
   ext_stopped: "更新を停止しました",

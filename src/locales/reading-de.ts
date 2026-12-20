@@ -1,6 +1,20 @@
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  label_changed: "Kapitel oder Lesezeichen geändert. Kopiere den Entwurf und öffne die Kapitel erneut.",
+  labels_detached: "Auch Notizen zu Büchern außerhalb dieser Bibliothek anzeigen",
+  label_title: "Lesezeichen-Notiz",
+  label_hint: "Nur auf diesem Gerät. Notizen bleiben nach Entfernen des Lesezeichens erhalten und sind nicht in Bibliothekssicherungen enthalten.",
+  label_save: "Speichern",
+  label_remove: "Notiz löschen",
+  label_failure: "Speichern fehlgeschlagen. Kopiere deinen Text und öffne die Notiz erneut, um Änderungen zu prüfen.",
+  labels_title: "Lesezeichen-Notizen",
+  labels_search: "Notizen, Bücher oder Kapitel durchsuchen",
+  labels_error: "Lokale Notizen sind nicht verfügbar.",
+  labels_empty: "Setze ein Lesezeichen und wähle dann das Etikett neben dem Kapitel, um eine Notiz hinzuzufügen.",
+  labels_hint: "Lokale Notizen zu Büchern in deiner Bibliothek. Wähle eine Notiz für die Buchdetails.",
+  label_add: "Notiz hinzufügen",
+  label_edit: "Notiz bearbeiten",
   ext_stop: "Nach dieser Erweiterung stoppen",
   ext_stopping: "Wird danach angehalten",
   ext_stopped: "Aktualisierung gestoppt",
