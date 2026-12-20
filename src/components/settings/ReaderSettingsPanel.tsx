@@ -61,13 +61,13 @@ export function ReaderSettingsPanel() {
 
   return <div className="space-y-6">
     {legacyCount > 0 && !store.legacyMangaOverridesBackend && <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="earlier-reader-settings-title">
-      <h2 id="earlier-reader-settings-title" className="text-lg font-semibold text-white">Earlier title settings</h2>
+      <h2 id="earlier-reader-settings-title" className="text-lg font-semibold text-white">{t("prefs_earlier")}</h2>
       <p className="mt-2 text-sm text-slate-400">{legacyCount} saved title settings came from an earlier version that did not record their server. They are preserved. Select the server they belong to, then apply them here.</p>
       <p className="mt-3 break-all text-sm text-slate-300">Current server: {legacyTarget?.isDemo ? "Demo sandbox" : legacyTarget?.serverBaseUrl ?? "Enter a valid server URL first"}</p>
       <button type="button" className="yomi-button yomi-button-secondary mt-4" disabled={!legacyTarget} onClick={() => void recoverLegacySettings()}>Use earlier settings on this server</button>
     </section>}
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-preferences-title">
-      <h2 id="reader-preferences-title" className="flex items-center gap-2 text-lg font-semibold text-white"><BookOpen className="h-5 w-5 text-yomi-jade" />Reader preferences</h2>
+      <h2 id="reader-preferences-title" className="flex items-center gap-2 text-lg font-semibold text-white"><BookOpen className="h-5 w-5 text-yomi-jade" />{t("prefs_reader")}</h2>
       <p className="mt-2 text-sm text-slate-400">Defaults apply everywhere unless a title has its own override.</p>
       <div className="mt-6 grid gap-5 sm:grid-cols-2">
         <label className="text-sm text-slate-300">Reading mode<ThemedSelect id="reader-reading-mode" aria-label="Reading mode" value={store.readerMode} onValueChange={(value) => store.setReaderMode(value as ReaderMode)} className="yomi-field mt-2 w-full">{READER_MODES.map((mode) => <option key={mode} value={mode}>{READER_MODE_LABELS[mode]}</option>)}</ThemedSelect></label>
@@ -93,7 +93,7 @@ export function ReaderSettingsPanel() {
     </div>}
     <ReaderExperiencePanel />
     <section className="rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="reader-presets-title">
-      <h2 id="reader-presets-title" className="flex items-center gap-2 text-lg font-semibold text-white"><Palette className="h-5 w-5 text-yomi-jade" />Reader layout presets</h2>
+      <h2 id="reader-presets-title" className="flex items-center gap-2 text-lg font-semibold text-white"><Palette className="h-5 w-5 text-yomi-jade" />{t("prefs_presets")}</h2>
       <p className="mt-2 text-sm text-slate-400">Save and reuse combinations of mode, fit, and page spread.</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">{store.settingsProfiles.map((preset) => <div key={preset.id} className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-ink-950/30 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-100">{preset.name}</p><p className="mt-1 truncate text-xs text-slate-400">{preset.readerMode} · {preset.fitMode} · {preset.pageSpread}</p></div><div className="flex gap-2"><button type="button" className="yomi-button yomi-button-secondary min-h-8 px-3" onClick={() => store.applySettingsProfile(preset.id)}>Apply</button><button type="button" className="yomi-icon-button danger h-8 w-8" aria-label={`Delete preset ${preset.name}`} onClick={() => store.deleteSettingsProfile(preset.id)}><Trash2 /></button></div></div>)}</div>
       <div className="mt-5 border-t border-white/10 pt-5">{addingPreset ? <form className="flex max-w-lg gap-2" onSubmit={(event) => { event.preventDefault(); if (!presetName.trim()) return; store.addSettingsProfile(presetName.trim(), { readerMode: store.readerMode, fitMode: store.fitMode, pageSpread: store.pageSpread }); setPresetName(""); setAddingPreset(false); }}><input className="yomi-field min-w-0 flex-1" value={presetName} onChange={(event) => setPresetName(event.target.value)} placeholder="Preset name" aria-label="Preset name" /><button className="yomi-button yomi-button-primary" type="submit">Save</button><button className="yomi-button yomi-button-secondary" type="button" onClick={() => setAddingPreset(false)}>Cancel</button></form> : <button type="button" className="yomi-button yomi-button-secondary" onClick={() => setAddingPreset(true)}><Plus />Save current layout</button>}</div>

@@ -277,10 +277,29 @@ for (const failed of [false,true]) test("system releases and library results use
   });
   state.failed=failed;
   state.running=true;
+  await page.addInitScript(()=>{
+    // Correlate Chrome's acknowledgement with the registration list, including
+    // replacements. Record only the fixed tag and event, never message content.
+    const show=ServiceWorkerRegistration.prototype.showNotification;
+    const close=Notification.prototype.close;
+    const events:string[]=[];
+    Object.assign(window,{alertEvents:events});
+    ServiceWorkerRegistration.prototype.showNotification=async function(title,options){
+      events.push("show "+options?.tag);
+      try{await show.call(this,title,options);events.push("sent "+options?.tag)}
+      catch(error){events.push("failed "+options?.tag);throw error}
+    };
+    Notification.prototype.close=function(){
+      events.push("close "+this.tag);
+      close.call(this);
+    };
+  });
   await page.goto("/updates");
   const alerts=()=>page.evaluate(async()=> (await (await navigator.serviceWorker.ready).getNotifications()).map(n=>[n.tag,n.body]));
   await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Checking your library · 0% · 0 of 1"]);
   state.running=false;
+  await expect.poll(()=>page.evaluate(()=>(window as any).alertEvents.filter((event:string)=>event.endsWith("yomikura.library"))),{timeout:10000})
+    .toEqual(["show yomikura.library","sent yomikura.library","close yomikura.library","show yomikura.library","sent yomikura.library"]);
   if(failed){
     await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Your library check needs attention."]);
     expect(await alerts()).not.toContainEqual(["yomikura.library","Library check finished."]);

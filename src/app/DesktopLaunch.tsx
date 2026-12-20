@@ -1,3 +1,5 @@
+import { promptText } from "../locales/alertPrompts";
+import { useTranslation } from "../hooks/useTranslation";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSettingsStore } from "../stores/useSettingsStore";
@@ -18,11 +20,12 @@ const destinations = new Map([
 
 export default function DesktopLaunch() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { confirm, notify } = useFeedback();
   const { pathname, hash } = useLocation();
   const ready = useSettingsStore((state) => state.hasHydrated);
-  const route = useRef({ navigate, pathname, hash });
-  route.current = { navigate, pathname, hash };
+  const route = useRef({ navigate, pathname, hash, t });
+  route.current = { navigate, pathname, hash, t };
 
   useEffect(() => {
     if (!ready) return;
@@ -51,12 +54,16 @@ export default function DesktopLaunch() {
             };
             if (!target || paused()) return;
             if (document.querySelector("dialog[open],[data-yomi-confirm],[data-yomi-text-request]")) {
-              notify("Finish this dialog before opening activity.");
+              notify(promptText(route.current.t, "alerts_finish"));
               return;
             }
             if (/^\/(reader|settings|manga|read)(\/|$)/.test(route.current.pathname) ||
                 document.querySelector('[aria-modal="true"],input:focus,textarea:focus,[contenteditable]:focus')) {
-              if (!await confirm({title:"Open this notification?", detail:"Leaving this screen may discard unfinished edits.", confirmLabel:"Open",cancelLabel:"Stay here"})) return;
+              const { t } = route.current;
+              if (!await confirm({
+                title: promptText(t, "alerts_openPrompt"), detail: promptText(t, "alerts_leave"),
+                confirmLabel: promptText(t, "alerts_open"), cancelLabel: promptText(t, "reader_stay_here"),
+              })) return;
             }
             if (!paused()) route.current.navigate(target);
             return;

@@ -45,7 +45,7 @@ export function SettingsSearch({ onSelect, inputRef }: { inputRef?: React.Ref<HT
       <input ref={inputRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
         aria-controls={expanded ? listId : undefined} aria-activedescendant={results[active] ? optionId(active) : undefined}
         value={query} onChange={(event) => { setQuery(event.target.value); setActive(-1); }} onKeyDown={keyboard}
-        placeholder={label + "…"} aria-label={label} className="yomi-field w-full !pl-10" />
+        placeholder={t("search") + "…"} aria-label={label} className="yomi-field w-full !pl-10" />
       {expanded && <div className="absolute right-0 top-[calc(100%+8px)] z-40 max-h-[50vh] w-full overflow-auto rounded-xl border border-white/10 bg-ink-850 shadow-2xl">
         <div role="listbox" id={listId} aria-label={listLabel}>
           {results.map((result, index) => (

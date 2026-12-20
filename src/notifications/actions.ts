@@ -1,4 +1,6 @@
-import {useEffect} from "react";
+import { promptText } from "../locales/alertPrompts";
+import {useTranslation} from "../hooks/useTranslation";
+import {useEffect,useRef} from "react";
 import {useLocation,useNavigate} from "react-router-dom";
 import {useFeedback} from "../components/ui/FeedbackProvider";
 import {quickOwner} from "../app/quickDraft";
@@ -6,9 +8,8 @@ import {isTauri} from "../stores/useSettingsStore";
 import {snapshot, type Notice} from "./noticeModel";
 
 export type Action = {name:"pause"|"seen"|"read"; run:(valid:()=>boolean)=>Promise<string|undefined>};
-export const labels={pause:"Pause",seen:"Mark as seen",read:"Read now"};
-export const views={library:"View updates",chapters:"View updates",server:"View downloads",device:"View downloads",
-  backup:"Review backups",sync:"Review sync",test:"Open settings"};
+export const views={library:"alert_viewUpdates",chapters:"alert_viewUpdates",server:"alert_viewDownloads",device:"alert_viewDownloads",
+  backup:"alert_viewBackups",sync:"alert_viewSync",test:"alert_viewSettings"} as const;
 type Intent={task:Action;token:string;expires:number;valid:()=>boolean};
 const pending=new Map<string,Intent>();
 export function retire(slot?:string){
@@ -34,6 +35,9 @@ export async function consume(token:string,action:string){
 
 export function useNotificationActions(){
   const navigate=useNavigate();
+  const {t}=useTranslation();
+  const copy=useRef(t);
+  copy.current=t;
   const {pathname,key}=useLocation();
   const {notify,confirm}=useFeedback();
   useEffect(()=>{
@@ -44,9 +48,9 @@ export function useNotificationActions(){
       const editing=()=>document.querySelector('[aria-modal=true],input:focus,textarea:focus,[contenteditable]:focus');
       const prior=editing();
       const blocked=()=>document.querySelector('dialog[open],[data-yomi-confirm],[data-yomi-text-request],.yomi-privacy-curtain');
-      if(blocked()){notify("Finish the current dialog before opening activity.");return}
+      if(blocked()){notify(promptText(copy.current, "alerts_finish"));return}
       if(action==="read" && (/^\/(reader|settings|manga)(\/|$)/.test(pathname) || prior)){
-        if(!await confirm({title:"Open the saved chapter?",detail:"Leaving this screen may discard unfinished edits.",confirmLabel:"Read now",cancelLabel:"Stay here"}))return;
+        if(!await confirm({title:promptText(copy.current, "alerts_ask"),detail:promptText(copy.current, "alerts_leave"),confirmLabel:promptText(copy.current, "alert_read"),cancelLabel:promptText(copy.current, "reader_stay_here")}))return;
       }
       try{
         const result=await consume(token,action);
@@ -54,9 +58,9 @@ export function useNotificationActions(){
         if(result && /^\/reader\/\d+$/.test(result)){
           const editor=editing();
           if(!blocked() && (!editor || editor===prior) && url===location.href)navigate(result);
-        }else if(result)notify(result,"success");
-        else notify("That activity has changed. Check Updates or Downloads.");
-      }catch{notify("Action unconfirmed. Review activity before trying again.","error")}
+        }else if(result)notify(promptText(copy.current, action==="pause"?"alerts_paused":"alerts_seen"),"success");
+        else notify(promptText(copy.current, "alerts_changed"));
+      }catch{notify(promptText(copy.current, "alerts_failed"),"error")}
     };
     const native=(e:Event)=>void run((e as CustomEvent).detail);
     const web=(e:MessageEvent)=>{

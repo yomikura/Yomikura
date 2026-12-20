@@ -1,6 +1,7 @@
+import english from "../locales/alerts/en.json";
 import {describe,expect,it} from "vitest";
 import {DEFAULT_CHAPTER_NOTICES as clock} from "../stores/chapterNoticePreferences";
-import {canSend,categories,defaults,group,message,parseChoices,percentage,type Category} from "./noticeModel";
+import {canSend,categories,defaults,group,message,parseChoices,percentage} from "./noticeModel";
 
 describe("system notification policy",()=>{
   const enabled={...defaults,enabled:true};
@@ -12,14 +13,14 @@ describe("system notification policy",()=>{
     expect(canSend("test",enabled,clock,false,true)).toBe(true);
     expect(canSend("test",enabled,clock,true,false)).toBe(false);
   });
-  it.each(Object.keys(categories) as Category[])("enforces category and privacy for %s",kind=>{
+  it.each(categories)("enforces category and privacy for %s",kind=>{
     const choices={...enabled,[kind]:true};
     expect(canSend(kind,{...enabled,[kind]:false},clock,false,false)).toBe(false);
     expect(canSend(kind,choices,clock,false,false)).toBe(true);
     expect(canSend(kind,choices,clock,false,true)).toBe(false);
     expect(canSend(kind,{...choices,background:false},clock,false,true)).toBe(true);
     expect(canSend(kind,choices,clock,true,false)).toBe(false);
-    expect(message({kind,percent:52,run:9776,server:true},true)).toBe("Open Yomikura to review activity.");
+    expect(message({kind,percent:52,run:9776,server:true},true,english,"en")).toBe("Open Yomikura to review activity.");
   });
   it("uses a half-open local interval across midnight",()=>{
     const quiet={...clock,quietFrom:"22:00",quietUntil:"06:00"};

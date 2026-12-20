@@ -1,7 +1,9 @@
+import {useTranslation} from "../hooks/useTranslation";
+import type {TranslationKey} from "../locales/translations";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {Bell, BellOff} from "lucide-react";
 import {isTauri,useSettingsStore} from "../stores/useSettingsStore";
-import {categories,choiceKey,parseChoices,preferenceEvent,snapshot,subscribe,type Choices,type Category} from "./noticeModel";
+import {categories,choiceKey,parseChoices,preferenceEvent,snapshot,subscribe,type Choices} from "./noticeModel";
 import {quickOwner} from "../app/quickDraft";
 import {mayEnable,permitted,clearAlerts,permission,sendAlert,type PermissionState} from "./delivery";
 import {quietForChapterNotices} from "../stores/chapterNoticePreferences";
@@ -11,15 +13,17 @@ export default function NotificationSettings(){
   const raw=useSyncExternalStore(subscribe,snapshot);
   const choices=parseChoices(raw);
   const [access,setAccess]=useState<PermissionState>();
-  const [feedback,setFeedback]=useState("");
-  const [busy,setBusy]=useState(false);
+  const {t}=useTranslation();
+  const [feedback,setFeedback]=useState<TranslationKey>();
+  const [pending,setPending]=useState<"notify_checking"|"notify_wait"|"notify_sending">();
+  const busy=!!pending;
   const {experience,updateExperience,mockMode}=useSettingsStore();
   const {chapterNotices:clock,incognito,privacyCurtain}=experience;
   const desktop=isTauri();
   const generation=useRef(0);
   const owner=quickOwner();
   useEffect(()=>{
-    const invalidate=()=>{generation.current++};
+    const invalidate=()=>{generation.current++;setPending(undefined);setFeedback(undefined)};
     const storage=(e:StorageEvent)=>{if(!e.key || e.key===choiceKey || !mayEnable(owner))invalidate()};
     window.addEventListener("storage",storage);
     window.addEventListener(preferenceEvent,invalidate);
@@ -39,26 +43,31 @@ export default function NotificationSettings(){
       const next={...parseChoices(snapshot()),...patch};
       localStorage.setItem(choiceKey,JSON.stringify(next));
       window.dispatchEvent(new Event(preferenceEvent));
-      setFeedback("");
+      setFeedback(undefined);
       void clearAlerts();
-    }catch{setFeedback("This device could not save notification settings.")}
+    }catch{setFeedback("notify_saveError")}
   };
   const enable=async()=>{
     const version=generation.current;
-    if(!mayEnable(owner)){setFeedback("Reopen your active library before enabling notifications.");return}
-    setBusy(true);
+    if(!mayEnable(owner)){setFeedback("notify_reopen");return}
+    setFeedback(undefined);
+    setPending(desktop?"notify_checking":"notify_wait");
     try{
       const status=desktop ? await permission() : await Notification.requestPermission();
+      if(version!==generation.current || raw!==snapshot() || !mayEnable(owner))return;
       setAccess(status);
-      if(version===generation.current && raw===snapshot() && mayEnable(owner) && permitted(status))save({enabled:true});
-    }catch{setFeedback("Permission could not be requested. Check your system settings.")}
-    finally{setBusy(false)}
+      if(permitted(status))save({enabled:true});
+    }catch{if(version===generation.current)setFeedback("notify_requestError")}
+    finally{if(version===generation.current)setPending(undefined)}
   };
   const test=async()=>{
-    setBusy(true);
+    const version=generation.current;
+    setFeedback(undefined);
+    setPending("notify_sending");
     const ok=!quietForChapterNotices(clock,new Date()) && await sendAlert({kind:"test"});
-    setFeedback(ok?"Sent to the system. Focus or Do Not Disturb may hide the banner.":"Could not send. Check quiet hours, permissions and the app connection.");
-    setBusy(false);
+    if(version===generation.current && raw===snapshot() && mayEnable(owner))
+      setFeedback(ok?"notify_sent":"notify_failed");
+    if(version===generation.current)setPending(undefined);
   };
   const blocked=incognito || privacyCurtain;
   const on=choices.enabled && permitted(access);
@@ -76,35 +85,35 @@ export default function NotificationSettings(){
       }}/>
   </label>;
   return <section className="yomi-reader-preferences system-notices" aria-labelledby="system-notifications">
-    <h2 id="system-notifications" tabIndex={-1}><BellIcon aria-hidden="true"/>System notifications</h2>
-    <p>{desktop?"While Yomikura is open, minimized or running in the tray. Quitting stops delivery.":"While a Yomikura tab or installed web app is running. A suspended tab may deliver late. No push service is connected."}</p>
+    <h2 id="system-notifications" tabIndex={-1}><BellIcon aria-hidden="true" data-ringing={!blocked && pending==="notify_sending" || undefined}/>{t("notify_title")}</h2>
+    <p>{desktop?t("notify_desktop"):t("notify_web")}</p>
     <div className="notice-access">
-      <span>{blocked?"Paused for privacy":on?"On for this device":access==="denied"?"Blocked by the system":access==="unavailable"?"Unavailable here":access==="default" && choices.enabled?"Browser permission required":access?"Off for this device":"Checking permission…"}</span>
-      {on && <button className="yomi-button yomi-button-secondary" type="button" disabled={busy || blocked} onClick={()=>void test()}>Send test</button>}
-      {access==="default" && choices.enabled && !desktop && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || blocked} onClick={()=>void enable()}>Allow in browser</button>}
-      {choices.enabled ? <button className="yomi-button yomi-button-secondary" type="button" onClick={()=>save({enabled:false})}>Turn off</button> :
-        <button className="yomi-button yomi-button-primary" type="button" disabled={busy || blocked || !access || access==="denied" || access==="unavailable"} onClick={()=>void enable()}>Enable notifications</button>}
+      <span role="status">{blocked?t("notify_paused"):pending?t(pending):on?t("notify_on"):access==="denied"?t("notify_blocked"):access==="unavailable"?t("notify_unavailable"):access==="default" && choices.enabled?t("notify_permission"):access?t("notify_off"):t("notify_checking")}</span>
+      {on && <button className="yomi-button yomi-button-secondary" type="button" disabled={busy || blocked} onClick={()=>void test()}>{t("notify_test")}</button>}
+      {access==="default" && choices.enabled && !desktop && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || blocked} onClick={()=>void enable()}>{t("notify_allow")}</button>}
+      {choices.enabled ? <button className="yomi-button yomi-button-secondary" type="button" onClick={()=>save({enabled:false})}>{t("notify_disable")}</button> :
+        <button className="yomi-button yomi-button-primary" type="button" disabled={busy || blocked || !access || access==="denied" || access==="unavailable"} onClick={()=>void enable()}>{t("notify_enable")}</button>}
     </div>
-    {access==="denied" || access==="unavailable" ? <p>{desktop?"Check Windows Settings → System → Notifications for the installed Yomikura app.":"Use HTTPS or localhost and allow notifications in your browser’s site permissions. Reload after changing permissions."}</p>:
-      <p>{desktop?"Windows controls sound and banner visibility.":"You can revoke permission at any time in your browser’s site settings."}</p>}
-    {blocked && <p role="status">Notifications are paused while Incognito or the privacy curtain is enabled.</p>}
-    {feedback && <p role="status">{feedback}</p>}
+    {access==="denied" || access==="unavailable" ? <p>{desktop?t("notify_windowsHelp"):t("notify_webHelp")}</p>:
+      <p>{desktop?t("notify_windowsHint"):t("notify_webHint")}</p>}
+    {blocked && <p role="status">{t("notify_privacy")}</p>}
+    {feedback && <p role="status">{t(feedback)}</p>}
     {choices.enabled && <>
-      {option("background","Only when away","Suppress automatic notifications when Yomikura has focus.")}
-      {option("private","Hide activity details","Show a generic message. Book names, files and server details always stay out of alerts.")}
-      {!choices.private && option("artwork","Show cover art","Use a locally available cover for a single book. It may remain in system notification history.")}
-      <h3>Notify me about</h3>
-      <p>Progress updates are silent and replace each other. {choices.private && "Turn off Hide activity details to see percentages."}</p>
+      {option("background",t("notify_background"),t("notify_backgroundHint"))}
+      {option("private",t("notify_private"),t("notify_privateHint"))}
+      {!choices.private && option("artwork",t("notify_art"),t("notify_artHint"))}
+      <h3>{t("notify_topics")}</h3>
+      <p>{t("notify_silent")} {choices.private && t("notify_percent")}</p>
       <div className="notice-topics">
-      {(Object.keys(categories) as Category[]).map(k=>option(k,categories[k], k==="chapters" ?
-        (mockMode?"Connect a library for new chapters.":"Follows your release filters. Also enables in-app chapter notices.") : undefined))}
+      {categories.map(k=>option(k,t(`notify_${k}`), k==="chapters" ?
+        (mockMode?t("notify_demo"):t("notify_follow")) : undefined))}
       </div>
-      <h3>Quiet hours</h3>
+      <h3>{t("notify_quiet")}</h3>
       <div className="yomi-preference-grid">
-        <label className="yomi-preference-choice">Quiet hours start<input type="time" className="yomi-field" value={clock.quietFrom} onChange={e=>time({quietFrom:e.target.value})}/></label>
-        <label className="yomi-preference-choice">Quiet hours end<input type="time" className="yomi-field" value={clock.quietUntil} onChange={e=>time({quietUntil:e.target.value})}/></label>
+        <label className="yomi-preference-choice">{t("notify_from")}<input type="time" className="yomi-field" value={clock.quietFrom} onChange={e=>time({quietFrom:e.target.value})}/></label>
+        <label className="yomi-preference-choice">{t("notify_until")}<input type="time" className="yomi-field" value={clock.quietUntil} onChange={e=>time({quietUntil:e.target.value})}/></label>
       </div>
-      <p>Both times use your local clock and also apply to chapter notices and badges. Equal times turn the schedule off. Check Activity for updates during quiet hours.</p>
+      <p>{t("notify_hours")}</p>
     </>}
   </section>;
 }

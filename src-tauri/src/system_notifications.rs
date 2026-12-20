@@ -21,6 +21,7 @@ pub enum Kind {
 #[derive(Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Extra {
+    language: Option<String>,
     token: Option<uuid::Uuid>,
     action: Option<String>,
     count: Option<u32>,
@@ -28,6 +29,45 @@ pub struct Extra {
     done: Option<u32>,
     total: Option<u32>,
     art: Option<Vec<u8>>,
+}
+
+// Text comes from the same bundled resources as the Web client. A
+// renderer can select a locale, never supply toast XML or action text.
+fn notification_copy(language: Option<&str>) -> &'static std::collections::HashMap<String, String> {
+    use std::sync::OnceLock;
+    macro_rules! locale {
+        ($code:literal) => {{
+            static COPY: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
+            COPY.get_or_init(|| {
+                serde_json::from_str(include_str!(concat!(
+                    "../../src/locales/alerts/",
+                    $code,
+                    ".json"
+                )))
+                .expect("bundled notification copy")
+            })
+        }};
+    }
+    match language {
+        Some("de") => locale!("de"),
+        Some("es") => locale!("es"),
+        Some("fr") => locale!("fr"),
+        Some("it") => locale!("it"),
+        Some("pt") => locale!("pt"),
+        Some("ru") => locale!("ru"),
+        Some("ja") => locale!("ja"),
+        Some("ko") => locale!("ko"),
+        Some("zh") => locale!("zh"),
+        _ => locale!("en"),
+    }
+}
+
+fn escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 impl Kind {
@@ -41,9 +81,9 @@ impl Kind {
             return None;
         }
         match (self, extra.action.as_deref()) {
-            (Self::Chapters, Some("seen")) => Some(("seen", "Mark as seen")),
-            (Self::DownloadProgress, Some("pause")) => Some(("pause", "Pause")),
-            (Self::DownloadDone, Some("read")) => Some(("read", "Read now")),
+            (Self::Chapters, Some("seen")) => Some(("seen", "alert_seen")),
+            (Self::DownloadProgress, Some("pause")) => Some(("pause", "alert_pause")),
+            (Self::DownloadDone, Some("read")) => Some(("read", "alert_read")),
             _ => None,
         }
     }
@@ -77,56 +117,60 @@ impl Kind {
         match self {
             Self::Chapters => (
                 "chapters",
-                "New unread chapters are available.",
+                "alert_chapters",
                 Destination::Notification("updates"),
             ),
             Self::LibraryProgress => (
                 "library",
-                "Checking your library",
+                "alert_libraryProgress",
                 Destination::Notification("updates"),
             ),
             Self::LibraryDone => (
                 "library",
-                "Library check finished.",
+                "alert_libraryDone",
                 Destination::Notification("updates"),
             ),
             Self::LibraryError => (
                 "library",
-                "Your library check needs attention.",
+                "alert_libraryError",
                 Destination::Notification("updates"),
             ),
             Self::DownloadProgress => (
                 download,
                 if server {
-                    "Downloading on the server"
+                    "alert_serverProgress"
                 } else {
-                    "Saving on this device"
+                    "alert_deviceProgress"
                 },
                 target,
             ),
             Self::DownloadDone => (
                 download,
                 if server {
-                    "Download saved on the server."
+                    "alert_serverDone"
                 } else {
-                    "Download saved on this device."
+                    "alert_deviceDone"
                 },
                 target,
             ),
-            Self::DownloadError => (download, "A download needs attention.", target),
+            Self::DownloadError => (
+                download,
+                if server {
+                    "alert_serverError"
+                } else {
+                    "alert_deviceError"
+                },
+                target,
+            ),
             Self::Backup => (
                 "backup",
-                "A backup needs attention.",
+                "alert_backup",
                 Destination::Notification("backupsettings"),
             ),
-            Self::Sync => (
-                "sync",
-                "Your reading progress or tracker needs review.",
-                Destination::Notification("library"),
-            ),
+            Self::Sync => ("sync", "alert_sync", Destination::Notification("library")),
             Self::Test => (
                 "test",
-                "Notifications are ready. Open notification settings.",
+                "alert_test",
                 Destination::Notification("noticesettings"),
             ),
         }
@@ -143,12 +187,14 @@ impl Kind {
         extra: &Extra,
         cover: Option<&str>,
     ) -> String {
-        let (_, text, _) = self.content(server);
+        let copy = notification_copy(extra.language.as_deref());
+        let (_, key, _) = self.content(server);
+        let text = escape(&copy[key]);
         let progress = matches!(self, Self::LibraryProgress | Self::DownloadProgress);
         let body = if discreet && !matches!(self, Self::Test) {
-            "Open Yomikura to review activity."
+            escape(&copy["alert_discreet"])
         } else {
-            text
+            text.clone()
         };
         let bar = if progress && !discreet {
             let value = percent
@@ -166,59 +212,58 @@ impl Kind {
         };
         let view = match self {
             Self::Chapters | Self::LibraryProgress | Self::LibraryDone | Self::LibraryError => {
-                "View updates"
+                "alert_viewUpdates"
             }
-            Self::Backup => "Review backups",
-            Self::Sync => "Review sync",
-            Self::Test => "Open settings",
-            _ => "View downloads",
+            Self::Backup => "alert_viewBackups",
+            Self::Sync => "alert_viewSync",
+            Self::Test => "alert_viewSettings",
+            _ => "alert_viewDownloads",
         };
-        let view = if discreet { "Open Yomikura" } else { view };
+        let view = escape(&copy[if discreet { "alert_open" } else { view }]);
         let secondary = self
             .action(server, discreet, extra)
-            .map(|(id, label)| {
+            .map(|(id, key)| {
+                let label = escape(&copy[key]);
                 format!(
                     r#"<action content="{label}" arguments="{id}" activationType="foreground"/>"#
                 )
             })
             .unwrap_or_default();
-        let mut detail = body.to_string();
+        let mut detail = body.clone();
         let mut artwork = String::new();
         if !discreet {
             if let (Self::Chapters, Some(count), Some(books)) = (self, extra.count, extra.books) {
                 if books > 0 && books <= count && count <= 100 {
-                    detail = if count == 1 {
-                        String::from("1 new chapter in your library.")
+                    let key = if count == 1 {
+                        "alert_single"
+                    } else if books == 1 {
+                        "alert_oneBook"
                     } else {
-                        format!(
-                            "{}{} new {} across {} {}.",
-                            count,
-                            if count == 100 { "+" } else { "" },
-                            if count == 1 { "chapter" } else { "chapters" },
-                            books,
-                            if books == 1 { "book" } else { "books" }
-                        )
+                        "alert_many"
                     };
+                    detail = escape(&copy[key])
+                        .replace(
+                            "{count}",
+                            &format!("{count}{}", if count == 100 { "+" } else { "" }),
+                        )
+                        .replace("{books}", &books.to_string());
                 }
             }
             if let (true, Some(done), Some(total)) = (progress, extra.done, extra.total) {
                 if total > 0 && done <= total {
-                    detail = format!(
-                        "{body} · {done} of {total} {}",
-                        if matches!(self, Self::LibraryProgress) {
-                            "titles"
-                        } else {
-                            "pages"
-                        }
-                    );
+                    let key = if matches!(self, Self::LibraryProgress) {
+                        "alert_titles"
+                    } else {
+                        "alert_pages"
+                    };
+                    let tally = escape(&copy[key])
+                        .replace("{done}", &done.to_string())
+                        .replace("{total}", &total.to_string());
+                    detail = format!("{body} · {tally}");
                 }
             }
             if let Some(url) = cover {
-                let safe = url
-                    .replace('&', "&amp;")
-                    .replace('"', "&quot;")
-                    .replace('<', "&lt;")
-                    .replace('>', "&gt;");
+                let safe = escape(url);
                 artwork = format!(r#"<image placement="appLogoOverride" src="{safe}"/>"#);
             }
         }
@@ -570,6 +615,58 @@ pub fn clear(slot: Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn localized_toasts_keep_fixed_actions_and_private_text() {
+        for language in ["en", "de", "fr", "es", "it", "pt", "ru", "ja", "ko", "zh"] {
+            let copy = notification_copy(Some(language));
+            let extra = Extra {
+                language: Some(language.to_owned()),
+                token: Some(uuid::Uuid::new_v4()),
+                action: Some("pause".into()),
+                done: Some(4),
+                total: Some(9),
+                ..Default::default()
+            };
+            let kind = Kind::DownloadProgress;
+            let xml = kind.rich_xml(false, false, Some(44), &extra, None);
+            assert!(xml.contains(&escape(&copy["alert_pause"])));
+            assert!(xml.contains(&escape(&copy["alert_viewDownloads"])));
+            assert!(xml.contains(r#"arguments="pause""#));
+            assert!(xml.contains(r#"value="0.44""#));
+            assert!(!xml.contains("{done}"));
+            for (action, kind) in [("seen", Kind::Chapters), ("read", Kind::DownloadDone)] {
+                let offer = Extra {
+                    language: Some(language.to_owned()),
+                    token: extra.token,
+                    action: Some(action.into()),
+                    count: Some(12),
+                    books: Some(5),
+                    ..Default::default()
+                };
+                let visible = kind.rich_xml(false, false, None, &offer, None);
+                assert!(visible.contains(&format!(r#"arguments="{action}""#)));
+                assert!(!visible.contains("{count}") && !visible.contains("{books}"));
+                let hidden = kind.rich_xml(false, true, None, &offer, Some("file:///secret"));
+                assert!(hidden.contains(&escape(&copy["alert_discreet"])));
+                assert!(hidden.contains(&escape(&copy["alert_open"])));
+                assert!(
+                    !hidden.contains("secret")
+                        && !hidden.contains("12")
+                        && !hidden.contains(&format!(r#"arguments="{action}""#))
+                );
+            }
+        }
+        let forged = Extra {
+            language: Some("<bad/>".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            Kind::Backup.rich_xml(false, false, None, &forged, None),
+            Kind::Backup.xml(false, false, None)
+        );
+        assert_eq!(escape("<a&b\"/>"), "&lt;a&amp;b&quot;/&gt;");
+    }
+
     #[test]
     fn action_contract() {
         let extra = Extra {

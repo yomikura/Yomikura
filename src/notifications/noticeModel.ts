@@ -2,18 +2,8 @@ import type {Action} from "./actions";
 import type {ProgressBackend} from "../api/suwayomi/backendIdentity";
 import {quietForChapterNotices, type ChapterNoticePreferences} from "../stores/chapterNoticePreferences";
 
-export const categories = {
-  chapters:"New chapter releases",
-  libraryProgress:"Library check progress",
-  libraryDone:"Library check results",
-  libraryError:"Library check failures",
-  downloadProgress:"Download progress",
-  downloadDone:"Completed downloads",
-  downloadError:"Download failures",
-  backup:"Backup failures",
-  sync:"Sync needs attention",
-} as const;
-export type Category = keyof typeof categories;
+export const categories = ["chapters","libraryProgress","libraryDone","libraryError","downloadProgress","downloadDone","downloadError","backup","sync"] as const;
+export type Category = typeof categories[number];
 export type Kind = Category | "test";
 export type Choices = Record<Category,boolean> & {enabled:boolean; background:boolean; private:boolean; artwork:boolean};
 export const defaults:Choices = {enabled:false, background:true, private:true,artwork:false,
@@ -40,27 +30,32 @@ export function percentage(done:number, total:number) {
   return Number.isFinite(done) && Number.isFinite(total) && total>0 && done>=0
     ? Math.min(100, Math.floor(done/total*100)) : undefined;
 }
-export function message(event:Notice, hide:boolean) {
-  const pc=event.percent;
-  const progress=pc!=null && Number.isInteger(pc) && pc>=0 && pc<=100 ? " · "+pc+"%" : "";
-  if(event.kind==="test") return "Notifications are ready. Open notification settings.";
-  if(hide) return "Open Yomikura to review activity.";
-  if(event.kind==="chapters" && event.count && event.books){
-    if(event.count===1)return "1 new chapter in your library.";
-    return event.count+(event.count===100?"+":"")+" new chapters across "+event.books+(event.books===1?" book.":" books.");
+type AlertCopy = typeof import("../locales/alerts/en.json");
+export function message(event:Notice, hide:boolean, copy:AlertCopy, language:string) {
+  if(event.kind==="test")return copy.alert_test;
+  if(hide)return copy.alert_discreet;
+  const {count,books,done,total,percent,kind,server}=event;
+  if(kind==="chapters"){
+    if(!count || !books || !Number.isInteger(count) || !Number.isInteger(books) ||
+      books<1 || count<books || count>100)return copy.alert_chapters;
+    if(count===1)return copy.alert_single;
+    return (books===1?copy.alert_oneBook:copy.alert_many)
+      .replace("{count}",count.toLocaleString(language)+(count===100?"+":""))
+      .replace("{books}",books.toLocaleString(language));
   }
-  const tally=event.total && event.done!=null ? " · "+event.done+" of "+event.total : "";
-  switch(event.kind){
-    case "chapters": return "New unread chapters are available.";
-    case "libraryProgress": return "Checking your library"+progress+tally;
-    case "libraryDone": return "Library check finished.";
-    case "libraryError": return "Your library check needs attention.";
-    case "downloadProgress": return (event.server ? "Downloading on the server" : "Saving on this device")+progress+tally+(tally?" pages":"");
-    case "downloadDone": return event.server ? "Download saved on the server." : "Download saved on this device.";
-    case "downloadError": return event.server ? "A server download needs attention." : "A device download needs attention.";
-    case "backup": return "A backup needs attention.";
-    case "sync": return "Your reading progress or tracker needs review.";
+  if(kind==="downloadProgress" || kind==="libraryProgress"){
+    const title=kind==="libraryProgress"?copy.alert_libraryProgress:server?copy.alert_serverProgress:copy.alert_deviceProgress;
+    const parts=[title];
+    if(percent!=null && Number.isInteger(percent) && percent>=0 && percent<=100)
+      parts.push(new Intl.NumberFormat(language,{style:"percent"}).format(percent/100));
+    if(total && done!=null && Number.isSafeInteger(done) && Number.isSafeInteger(total) && done>=0 && done<=total)
+      parts.push((kind==="libraryProgress"?copy.alert_titles:copy.alert_pages)
+        .replace("{done}",done.toLocaleString(language)).replace("{total}",total.toLocaleString(language)));
+    return parts.join(" · ");
   }
+  if(kind==="downloadDone")return server?copy.alert_serverDone:copy.alert_deviceDone;
+  if(kind==="downloadError")return server?copy.alert_serverError:copy.alert_deviceError;
+  return copy[`alert_${kind}`];
 }
 export function canSend(kind:Kind, choices:Choices, clock:ChapterNoticePreferences,
   privacy:boolean, focused:boolean, now=new Date()) {

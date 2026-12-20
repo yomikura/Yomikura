@@ -116,7 +116,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 53 * 1024,
+  readingTranslationPerLanguageBytes: 61 * 1024, // localized permission controls and verified alert text
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -225,10 +225,10 @@ try {
   if (activity.length !== 4 || !activityJs || !activityCss || activityJs > 6.5 * 1024 || activityCss > 3 * 1024)
     failures.push("Activity and transfer assets must be separate and fit 6.5 KiB JS and 3 KiB CSS");
   console.log("Activity and transfers:", activityJs, "JS bytes,", activityCss, "CSS bytes");
-  const notifications = sizes.filter(({file}) => /^(NotificationMonitor|NotificationSettings|noticeModel|delivery)-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const notifications = sizes.filter(({file}) => /^(alertPrompts|NotificationMonitor|NotificationSettings|noticeModel|delivery)-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const alertsJs = notifications.filter(({file}) => file.endsWith(".js")).reduce((sum,item)=>sum+item.bytes,0);
   const alertsCss = notifications.filter(({file}) => file.endsWith(".css")).reduce((sum,item)=>sum+item.bytes,0);
-  if (notifications.length !== 5 || !alertsJs || !alertsCss || alertsJs > 26 * 1024 || alertsCss > 1536)
+  if (notifications.length !== 6 || !alertsJs || !alertsCss || alertsJs > 26 * 1024 || alertsCss > 1536)
     failures.push("Notification assets must be separate and fit 26 KiB JS and 1.5 KiB CSS");
   console.log("System notifications:", alertsJs, "JS bytes,", alertsCss, "CSS bytes");
   const releaseChunks = sizes.filter(({file})=>/^ReleaseReview-[\w-]+\.(js|css)$/.test(path.basename(file)));

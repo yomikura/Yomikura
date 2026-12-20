@@ -9,3 +9,16 @@
 
 .notice-topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));column-gap:28px}
 .notice-topics>label:first-child{grid-column:1/-1}
+
+@media (prefers-reduced-motion:no-preference){
+  :root:not(.reduce-motion) .system-notices [data-ringing] {
+    transform-origin:50% 15%;
+    animation:notice-ring .65s ease-out 2;
+  }
+}
+@keyframes notice-ring {
+  20% {transform:rotate(13deg)}
+  40% {transform:rotate(-10deg)}
+  60% {transform:rotate(5deg)}
+  80% {transform:rotate(-3deg)}
+}

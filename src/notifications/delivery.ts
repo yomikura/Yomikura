@@ -1,4 +1,5 @@
-import {arm,retire,labels,views} from "./actions";
+import {extraReadingCopy,prepareReadingCopy,supportedLanguage} from "../locales/translations";
+import {arm,retire,views} from "./actions";
 import {miniature} from "./miniature";
 import {isTauri, useSettingsStore} from "../stores/useSettingsStore";
 import {canSend,group,message,parseChoices,snapshot,type Notice,type Choices} from "./noticeModel";
@@ -76,7 +77,7 @@ export function sendAlert(event:Notice,owner=quickOwner()) {
   if(!valid())return Promise.resolve(false);
   const deliver=async()=>{
     if(!valid() || !permitted(await permission()))return false;
-    const prefs=parseChoices(initial), slot=group(event), body=message(event,prefs.private);
+    const prefs=parseChoices(initial), slot=group(event);
     const progress=event.kind.endsWith("Progress");
     const now=Date.now();
     const tag=prefix+slot;
@@ -97,7 +98,9 @@ export function sendAlert(event:Notice,owner=quickOwner()) {
     if(isTauri()){
       const {invoke}=await import("@tauri-apps/api/core");
       if(!valid())return false;
-      const extra=token || art || event.count || event.total ? {
+      const language=supportedLanguage(useSettingsStore.getState().language);
+      const extra=token || art || event.count || event.total || language!=="en" ? {
+        ...(language!=="en" && {language}),
         token,action:task?.name,art, count:event.count,books:event.books,done:event.done,total:event.total
       }:undefined;
       await invoke("show_system_notification",{...(extra?{extra}:{}),kind:event.kind, server:!!event.server, percent:event.percent??null,
@@ -105,6 +108,13 @@ export function sendAlert(event:Notice,owner=quickOwner()) {
     }else{
       const reg=await registration();
       if(!reg || !valid())return false;
+      // Complete any lazy import before asking the worker which window
+      // is active. There must be no extra await before showNotification.
+      const language=supportedLanguage(useSettingsStore.getState().language);
+      await prepareReadingCopy(language);
+      const copy=extraReadingCopy(language);
+      if(!valid() || !copy?.alert_open)return false;
+      const messages=copy as typeof import("../locales/alerts/en.json");
       let clientId:string|undefined;
       {
         // A second window may be reading the same library in the foreground.
@@ -121,8 +131,9 @@ export function sendAlert(event:Notice,owner=quickOwner()) {
         channel.port1.close();
         if(away===null || (!away && prefs.background && event.kind!=="test") || !valid())return false;
       }
-      const actions=[{action:"view",title:prefs.private?"Open Yomikura":views[slot as keyof typeof views]}];
-      if(task && clientId)actions.unshift({action:task.name,title:labels[task.name]});
+      const body=message(event,prefs.private,messages,language);
+      const actions=[{action:"view",title:prefs.private?messages.alert_open:messages[views[slot as keyof typeof views]]}];
+      if(task && clientId)actions.unshift({action:task.name,title:messages[`alert_${task.name}`]});
       const max=(Notification as typeof Notification & {maxActions?:number}).maxActions??0;
       const options:NotificationOptions & {renotify:boolean; actions:typeof actions}={
         body,tag,icon:new URL("yomikura-logo.png",reg.scope).href,

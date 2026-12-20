@@ -79,7 +79,7 @@ import "./settings.css";
 
 const icons = { appearance: Palette, reader: BookOpen, library: Library, statistics: ChartNoAxesColumn, browse: Compass,
   privacy: LockKeyhole, offline: HardDrive, backup: Archive, connection: Server, advanced: SlidersHorizontal, about: Info };
-const groups: Partial<Record<SettingsSection, string>> = { appearance: "Personalize", library: "Your collection", offline: "Data & system" };
+const groups: Partial<Record<SettingsSection, "alerts_personal"|"alerts_collection"|"alerts_data">> = { appearance:"alerts_personal", library:"alerts_collection", offline:"alerts_data" };
 
 function SettingsPage({ windowed = false }: { windowed?: boolean }) {
   const { t } = useTranslation();
@@ -492,7 +492,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
           {SETTINGS_TABS.map(tab => {
             const Icon = icons[tab];
             return <div key={tab}>
-              {groups[tab] && <div className="prefs-caption">{groups[tab]}</div>}
+              {groups[tab] && <div className="prefs-caption">{t(groups[tab]!)}</div>}
               <button type="button" id={"settings-tab-" + tab} aria-current={activeTab === tab ? "page" : undefined}
                 onClick={() => openSetting({ section: tab, label: t(SETTINGS_TAB_TRANSLATIONS[tab]) })}>
                 <Icon aria-hidden="true" />{t(SETTINGS_TAB_TRANSLATIONS[tab])}
@@ -507,7 +507,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
         <h2 ref={heading} tabIndex={-1}>{t(SETTINGS_TAB_TRANSLATIONS[activeTab])}</h2>
         {["reader","library","offline","advanced","backup","privacy"].includes(activeTab) &&
           <SettingsIndex key={activeTab} content={content} section={activeTab}/>}
-        <button className="prefs-mobile yomi-icon-button" aria-label="Find a setting" onClick={() => openIndex(true)}><Search /></button>
+        <button className="prefs-mobile yomi-icon-button" aria-label={t("prefs_find")} onClick={() => openIndex(true)}><Search /></button>
         <button type="button" className="yomi-icon-button" aria-label={t("close")} onClick={close}><X aria-hidden="true" /></button>
       </header>
       <div ref={content} className="yomi-settings-content">

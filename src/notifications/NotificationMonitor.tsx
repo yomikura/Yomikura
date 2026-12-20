@@ -25,7 +25,8 @@ export default function NotificationMonitor(){
   const prefs=useMemo(()=>parseChoices(raw),[raw]);
   const profile=useSettingsStore(s=>s.activeProfileId);
   const ready=useSettingsStore(s=>s.hasHydrated && !s.experience.incognito && !s.experience.privacyCurtain);
-  const online=useSettingsStore(s=>s.connectionStatus==="connected");
+  const connection=useSettingsStore(s=>s.connectionStatus);
+  const online=connection==="connected";
   const client=useQueryClient();
   const live=!!backend?.libraryId && !backend.isDemo && online;
   const [authorized,authorize]=useState(false);
@@ -38,6 +39,11 @@ export default function NotificationMonitor(){
     return ()=>{active=false;window.removeEventListener("focus",check)};
   },[ready,prefs.enabled]);
   const enabled=ready && prefs.enabled && authorized;
+  // The shell may briefly test the connection after we already saw a run.
+  // Retain its start only inside the same enabled library and preference scope.
+  const observingConnection=online || connection==="testing";
+  const run=useMemo(()=>({start:undefined as number|undefined,stopped:false,running:false}),
+    [backend,profile,prefs,enabled,observingConnection]);
   const checks=enabled && live && (prefs.libraryDone || prefs.libraryError || prefs.libraryProgress || prefs.chapters);
   const key=["library-update-status",backend?.key,backend?.libraryId];
   // Reuse the same queries as Activity and Updates. No idle interval here.
@@ -58,37 +64,45 @@ export default function NotificationMonitor(){
     const sdk=createGraphqlClient(backend.serverBaseUrl+"/api/graphql",{libraryId:backend.libraryId??null},backend.isDemo?"demo":"live");
     const signal=()=>AbortSignal.any([abort.signal,AbortSignal.timeout(15000)]);
     const transfers=prefs.downloadProgress || prefs.downloadDone || prefs.downloadError;
-    let wasRunning=false, stopped=false;
-    let lastCheck:number|undefined;
+    // A direct refresh can finish before its first status poll. Only
+    // that explicit request may accept a first, already-finished status.
+    let requested=false;
+    let verifying:number|undefined;
+    const sameRun=(start:number)=>current() && !run.stopped && !run.running && run.start===start;
     const checkResult=async(start?:number)=>{
-      if(!current() || stopped || !start || (!prefs.libraryError && !prefs.libraryDone))return;
+      if(!start || !sameRun(start) || (!prefs.libraryError && !prefs.libraryDone))return;
+      verifying=start;
       try {
         const report=(await sdk.GetLibraryUpdateResults(undefined,undefined,signal())).libraryUpdateStatus;
-        if(report.jobsInfo.isRunning)return;
+        if(!sameRun(start) || report.jobsInfo.isRunning)return;
         const status=await sdk.GetLibraryUpdateStatus(undefined,undefined,signal());
         if(status.libraryUpdateStatus.jobsInfo.isRunning || libraryCheckStartedAt(status.lastUpdateTimestamp?.timestamp)!==start)return;
         await assertLibrarySession(backend.serverBaseUrl,backend.libraryId);
-        if(!current() || stopped)return;
+        if(!sameRun(start))return;
         emit({kind:report.mangaUpdates.some(row=>row.status==="FAILED")?"libraryError":"libraryDone"});
-      } catch {if(current())emit({kind:"libraryError"})}
+      } catch {if(sameRun(start))emit({kind:"libraryError"})}
+      finally{if(verifying===start)verifying=undefined}
     };
     const library=(data:Awaited<ReturnType<typeof sdk.GetLibraryUpdateStatus>>)=>{
       if(!checks || !current())return;
       const info=data?.libraryUpdateStatus?.jobsInfo;
       if(!info)return;
+      const start=libraryCheckStartedAt(data.lastUpdateTimestamp?.timestamp);
+      // A different run can have both started and finished between polls.
+      if(verifying && verifying!==start)run.start=undefined;
       if(info.isRunning){
-        const start=libraryCheckStartedAt(data.lastUpdateTimestamp?.timestamp);
-        if(stopped && start!==lastCheck)stopped=false;
-        lastCheck=start;
-        if(stopped)return;
-        wasRunning=true;
+        requested=false;
+        if(start!==run.start)run.stopped=false;
+        run.start=start;
+        if(run.stopped)return;
+        run.running=true;
         emit({kind:"libraryProgress",done:info.finishedJobs,total:info.totalJobs,percent:percentage(info.finishedJobs,info.totalJobs)});
-      }else if(wasRunning){
-        wasRunning=false;
+      }else if(run.running){
+        run.running=false;
         void clearAlerts("library",true);
-        if(!stopped && info.totalJobs>0 && info.totalJobs===info.finishedJobs)
-          void checkResult(libraryCheckStartedAt(data.lastUpdateTimestamp?.timestamp));
-        stopped=false;
+        if(requested)run.start=start;
+        requested=false;
+        if(info.totalJobs>0 && info.totalJobs===info.finishedJobs)void checkResult(start);
       }
     };
     let timer:number|undefined;
@@ -153,15 +167,15 @@ export default function NotificationMonitor(){
     };
     // The query may already have resolved before the lazy observer mounted.
     const initial=client.getQueryData<Awaited<ReturnType<typeof sdk.GetLibraryUpdateStatus>>>(key);
-    if(initial?.libraryUpdateStatus?.jobsInfo.isRunning)library(initial);
+    if(initial && (initial.libraryUpdateStatus?.jobsInfo.isRunning || run.running))library(initial);
     const pending=client.getQueryData<GetDownloadStatusQuery>(serverKey);
     if(pending?.downloadStatus?.state==="STARTED")queue(pending);
     const unsub=client.getQueryCache().subscribe(e=>{
       if(e.type!=="updated" || !current())return;
       const [kind,k,id]=e.query.queryKey;
       if(k!==backend.key || id!==backend.libraryId)return;
-      if(e.action.type==="error" && kind==="library-update-status" && wasRunning && !stopped){
-        wasRunning=false;
+      if(e.action.type==="error" && kind==="library-update-status" && checks && run.running && !run.stopped){
+        run.running=false;
         void clearAlerts("library",true);
         emit({kind:"libraryError"});
       }
@@ -207,8 +221,8 @@ export default function NotificationMonitor(){
     const receive=(e:Event)=>{
       const {backend:source,kind,id,server,...detail}=(e as CustomEvent<Signal>).detail;
       if(!current() || !source || source.key!==backend.key || source.libraryId!==backend.libraryId)return;
-      if(kind==="watchLibrary"){wasRunning=true;stopped=false;return}
-      if(kind==="closeLibrary"){stopped=true;void clearAlerts("library",true);return}
+      if(kind==="watchLibrary"){requested=true;run.start=undefined;run.running=true;run.stopped=false;return}
+      if(kind==="closeLibrary"){requested=false;run.stopped=true;run.running=false;void clearAlerts("library",true);return}
       if(kind==="closeDevice"){void clearAlerts("device",true);return}
       if(kind==="watchServer"){if(id!=null && live && transfers){watched.add(id);observing=true;watch()}return}
       if(kind==="downloadDone" || kind==="downloadError"){
@@ -246,10 +260,13 @@ export default function NotificationMonitor(){
     window.addEventListener("storage",reflectPrivacy);
     window.addEventListener(signalName,receive);
     return ()=>{
+      // A transient probe aborts this request. Recheck its result after
+      // reconnecting only if no newer run, cancellation or scope replaced it.
+      if(verifying && sameRun(verifying))run.running=true;
       abort.abort();unsub();devices();clearTimeout(timer);
       window.removeEventListener(signalName,receive);window.removeEventListener("storage",reflectPrivacy);
     };
-  },[backend,client,enabled,checks,live,profile,prefs]);
+  },[backend,client,enabled,checks,live,profile,prefs,run]);
   useEffect(()=>{
     if(prefs.enabled && !ready)void clearAlerts();
     return ()=>{if(prefs.enabled)void clearAlerts()};
