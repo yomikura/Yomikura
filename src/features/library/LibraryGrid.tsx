@@ -1,6 +1,7 @@
+import {useTranslation} from "../../hooks/useTranslation";
 import { unfinishedBarWidth } from "../manga/chapterProgressLabel";
 import { resolveBackendUrl } from "../../api/suwayomi/pageUrls";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { BookLink } from "../../app/BookNavigation";
 import { Check, Play } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -56,12 +57,13 @@ interface LibraryGridProps {
 
 export function LibraryGrid({ mangas, reading, offlineChapterIds, serverBaseUrl, isSelectMode = false, selectedMangaIds = new Set(), onToggleSelectManga, filtered, onClearFilters }: LibraryGridProps) {
   const { coverDensity, experience: { hideUnreadBadge } } = useSettingsStore();
+  const {t,language}=useTranslation();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(900);
   const [containerWidth, setContainerWidth] = useState(800);
-  const [keyboardAccess, setKeyboardAccess] = useState(false);
+  const [jump, setJump] = useState<{index:number;reverse:boolean}>();
 
   useEffect(() => {
     const el = containerRef.current;
@@ -82,14 +84,43 @@ export function LibraryGrid({ mangas, reading, offlineChapterIds, serverBaseUrl,
 
   const { columns, rowHeight, gap } = libraryGridLayout(containerWidth, coverDensity);
   const totalRows = Math.ceil(mangas.length / columns);
-  const startRow = keyboardAccess ? 0 : Math.min(Math.max(0, totalRows - 1), Math.max(0, Math.floor(scrollTop / rowHeight) - 2));
-  const endRow = keyboardAccess ? totalRows : Math.min(totalRows, Math.ceil((scrollTop + containerHeight) / rowHeight) + 2);
+  const top = jump ? Math.floor(jump.index / columns) * rowHeight : scrollTop;
+  const startRow = Math.min(Math.max(0, totalRows - 1), Math.max(0, Math.floor(top / rowHeight) - 2));
+  const endRow = Math.min(totalRows, Math.ceil((top + containerHeight) / rowHeight) + 2);
   const visibleMangas = mangas.slice(startRow * columns, endRow * columns);
+
+  // Keep Tab native inside the rendered range, including the separate
+  // Resume button. Mount just the destination rows for longer jumps.
+  useLayoutEffect(() => {
+    if (!jump) return;
+    const card = containerRef.current?.querySelectorAll<HTMLElement>(".yomi-book")[jump.index-startRow*columns];
+    if (card) {
+      const target = jump.reverse && !isSelectMode ? card.parentElement?.querySelector<HTMLElement>(".yomi-card-resume") ?? card : card;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center",behavior:"instant"});
+      const el=containerRef.current!;
+      const parent=findScrollParent(el);
+      setScrollTop(Math.max(0,(parent instanceof Window ? 0 : parent.getBoundingClientRect().top)-el.getBoundingClientRect().top));
+    }
+    setJump(undefined);
+  },[jump,startRow,columns]);
 
   if (!mangas.length) return <LibraryEmptyState filtered={filtered} onClearFilters={onClearFilters} />;
 
   return (
-    <div ref={containerRef} className="yomi-bookshelf" aria-label="Library books" onFocusCapture={(event) => { if (event.target.matches(":focus-visible")) setKeyboardAccess(true); }}>
+    <div ref={containerRef} className="yomi-bookshelf" role="group" aria-label={t("lib_books")} onKeyDown={event=>{
+      if(event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented)return;
+      let index:number;
+      if(event.key==="Home" || event.key==="End") index=event.key==="Home"?0:mangas.length-1;
+      else if(event.key==="Tab"){
+        const items=event.currentTarget.querySelectorAll("a,button:enabled");
+        if(event.target!==items[event.shiftKey?0:items.length-1])return;
+        index=(event.shiftKey?startRow:endRow)*columns-(event.shiftKey?1:0);
+        if(index<0 || index>=mangas.length)return;
+      }else return;
+      event.preventDefault();
+      setJump({index,reverse:event.key==="Tab" && event.shiftKey});
+    }}>
       <div style={{ height: startRow * rowHeight }} aria-hidden="true" />
       <div className="yomi-book-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap }}>
         {visibleMangas.map((manga) => {
@@ -99,19 +130,19 @@ export function LibraryGrid({ mangas, reading, offlineChapterIds, serverBaseUrl,
           const position = activity?.position;
           const resume = activity && (!offlineChapterIds || offlineChapterIds.has(activity.chapterId));
           const title = manga.title.replace(/^\[Demo\]\s*/, "");
-          const resumeLabel = activity?.isRead ? `Reopen last chapter of ${title}` : `Resume ${title}`;
+          const resumeLabel = t(activity?.isRead?"lib_reopen":"lib_resume",{title});
           const body = <>
             <div className={`yomi-book-cover ${selected ? "is-selected" : ""}`}>
               <LibraryCover bookId={Number(manga.id)} src={imageUrl} alt="" loading="lazy" decoding="async" />
-              {position && <div className="yomi-card-chapter-progress" role="progressbar" aria-label={`Current chapter progress for ${title}`}
-                aria-valuemin={0} aria-valuemax={position.total} aria-valuenow={position.page} aria-valuetext={`Page ${position.page} of ${position.total}`}>
+              {position && <div className="yomi-card-chapter-progress" role="progressbar" aria-label={t("lib_progress",{title})}
+                aria-valuemin={0} aria-valuemax={position.total} aria-valuenow={position.page} aria-valuetext={t("page_position",{page:position.page,total:position.total})}>
                 <span style={{ width: `${unfinishedBarWidth(position.page, position.total)}%` }} />
               </div>}
-              {isSelectMode ? <span className={`yomi-book-selection ${selected ? "is-selected" : ""}`}><Check aria-hidden="true" /></span> : !hideUnreadBadge && manga.unreadCount > 0 && <span className="yomi-unread-badge" id={"unread-" + manga.id} aria-label={`${manga.unreadCount} unread chapters`}>{manga.unreadCount}</span>}
+              {isSelectMode ? <span className={`yomi-book-selection ${selected ? "is-selected" : ""}`}><Check aria-hidden="true" /></span> : !hideUnreadBadge && manga.unreadCount > 0 && <span className="yomi-unread-badge" id={"unread-" + manga.id} aria-label={t("lib_unread",{count:manga.unreadCount})}>{manga.unreadCount.toLocaleString(language)}</span>}
             </div>
             <div className="yomi-book-caption">
-              <h2 data-tooltip={manga.title}>{title}</h2>
-              <small>{position ? `Page ${position.page} of ${position.total}` : activity?.isRead ? "Chapter read" : manga.unreadCount ? `${manga.unreadCount} unread` : ""}</small>
+              <h2 dir="auto" data-tooltip={manga.title}>{title}</h2>
+              <small>{position ? t("page_position",{page:position.page,total:position.total}) : activity?.isRead ? t("lib_finished") : manga.unreadCount ? t("lib_unread",{count:manga.unreadCount}) : ""}</small>
             </div>
           </>;
           return isSelectMode ? <button key={manga.id} type="button" aria-label={manga.title} aria-pressed={selected} onClick={(event) => onToggleSelectManga?.(manga.id, event.shiftKey)} onKeyDown={(event) => { if (rangeKey(event)) onToggleSelectManga?.(manga.id, true); }} className="yomi-book">{body}</button> : (

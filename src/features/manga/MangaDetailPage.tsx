@@ -387,23 +387,23 @@ export default function MangaDetailPage() {
               <div className="folio-copy">
               <div className="yomi-book-identity">
                 {mockMode && <div className="folio-credit">Yomikura Original</div>}
-                <h1 id="book-title" data-short={manga.title.length > 60 && !fullTitle || undefined} className="max-w-3xl [overflow-wrap:anywhere] text-3xl font-semibold tracking-[-0.035em] lg:text-4xl">
+                <h1 dir="auto" id="book-title" data-short={manga.title.length > 60 && !fullTitle || undefined} className="max-w-3xl [overflow-wrap:anywhere] text-3xl font-semibold tracking-[-0.035em] lg:text-4xl">
                   <BookTitle title={manga.title} />
                 </h1>
-                {manga.title.length > 60 && <button type="button" className="folio-title-toggle" aria-expanded={fullTitle} aria-controls="book-title" onClick={() => setFullTitle(!fullTitle)}>{fullTitle ? t("show_less") : "Show full title"}</button>}
+                {manga.title.length > 60 && <button type="button" className="folio-title-toggle" aria-expanded={fullTitle} aria-controls="book-title" onClick={() => setFullTitle(!fullTitle)}>{fullTitle ? t("show_less") : t("lib_show_title")}</button>}
 
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium text-slate-300">
-                  {manga.author && <Link className="yomi-text-link" to={metadataSearchLink("creator", manga.author)}>{manga.author}</Link>}
+                  {manga.author && <Link className="yomi-text-link" to={metadataSearchLink("creator", manga.author)}><bdi>{manga.author}</bdi></Link>}
                   {manga.artist && manga.artist.trim().toLocaleLowerCase() !== manga.author?.trim().toLocaleLowerCase() &&
-                    <Link className="yomi-text-link" to={metadataSearchLink("creator", manga.artist)}>Art: {manga.artist}</Link>}
+                    <Link className="yomi-text-link" to={metadataSearchLink("creator", manga.artist)}>{t("lib_art")}: <bdi>{manga.artist}</bdi></Link>}
                   {manga.status && manga.status !== "UNKNOWN" && (
                     <span className="rounded bg-white/10 px-2 py-0.5 text-xs text-slate-200">
                       {manga.status.replace(/_/g, " ")}
                     </span>
                   )}
                   {manga.source?.name && (manga.sourceId != null
-                    ? <Link className="yomi-text-link" to={metadataSearchLink("source", String(manga.sourceId))}>{manga.source.name}</Link>
-                    : <span>{manga.source.name}</span>)}
+                    ? <Link className="yomi-text-link" to={metadataSearchLink("source", String(manga.sourceId))}><bdi>{manga.source.name}</bdi></Link>
+                    : <span><bdi>{manga.source.name}</bdi></span>)}
                 </div>
 
               </div>
@@ -479,7 +479,7 @@ export default function MangaDetailPage() {
             {(manga.description || !!manga.genre?.length || showTags) && <div className="yomi-book-synopsis">
               {manga.description && <>
                 <h2>About the story</h2>
-                <p id="book-synopsis" className={`whitespace-pre-line ${synopsisOpen || manga.description.length <= 280 ? "" : "line-clamp-3"}`}>{manga.description}</p>
+                <p dir="auto" id="book-synopsis" className={`whitespace-pre-line ${synopsisOpen || manga.description.length <= 280 ? "" : "line-clamp-3"}`}>{manga.description}</p>
                 {manga.description.length > 280 && <button className="yomi-text-link mt-2 text-xs" aria-controls="book-synopsis" aria-expanded={synopsisOpen}
                   onClick={() => setSynopsisOpen(!synopsisOpen)}>{t(synopsisOpen ? "show_less" : "read_synopsis")}</button>}
               </>}

@@ -1,3 +1,4 @@
+import {useTranslation} from "../../hooks/useTranslation";
 import { ReadingAvailability } from "./ReadingAvailability";
 import type { CachedChapter } from "../../api/suwayomi/offlineCache";
 import { unfinishedBarWidth } from "../manga/chapterProgressLabel";
@@ -37,6 +38,7 @@ function timestamp(value: unknown) {
 }
 
 export function ContinueReading({ compact, toggle, books, offline = false, cachedChapterIds, copies = [] }: { compact: boolean; toggle: () => void; books: { id: number | string; title: string; thumbnailUrl?: string | null }[]; offline?: boolean; copies?: CachedChapter[]; cachedChapterIds?: ReadonlySet<number> }) {
+  const {t}=useTranslation();
   const art = useRef<HTMLCanvasElement>(null);
   const { serverBaseUrl, mockMode, chapterPolicies, experience } = useSettingsStore();
   const backend = progressBackend(serverBaseUrl, mockMode);
@@ -77,9 +79,9 @@ export function ContinueReading({ compact, toggle, books, offline = false, cache
   const title = item.title.replace(/^\[Demo\]\s*/, "");
   const details = `/manga/${item.mangaId}`;
   const total = item.pageCount && item.pageCount >= page ? item.pageCount : undefined;
-  return <section className="yomi-continue" aria-label="Continue reading">
+  return <section className="yomi-continue" aria-label={t("continue_reading")}>
     <div className="yomi-continue-card" data-compact={compact || undefined} data-demo={mockMode || undefined}>
-      <Link key={JSON.stringify([item.mangaId, cover])} className="yomi-continue-cover" to={details} aria-label={`View ${title}`}>
+      <Link key={JSON.stringify([item.mangaId, cover])} className="yomi-continue-cover" to={details} aria-label={t("lib_open",{title})}>
         {/* Paint only the image LibraryCover has already resolved, including private and cached covers. */}
         <canvas ref={art} width={640} height={960} className="yomi-backdrop" aria-hidden="true" />
         <LibraryCover bookId={item.mangaId} src={cover} alt="" onLoad={({ currentTarget: image }) => {
@@ -91,21 +93,21 @@ export function ContinueReading({ compact, toggle, books, offline = false, cache
         }} />
       </Link>
       <div className="yomi-continue-copy">
-        <h2><Bookmark aria-hidden="true" />{needsConnection ? "Last read" : "Continue reading"}</h2>
-        <Link to={details} title={title}>{title}</Link>
-        <p><span title={item.chapterName}>{item.chapterName}</span><span>Page {page}{total && ` of ${total}`}</span></p>
+        <h2><Bookmark aria-hidden="true" />{needsConnection ? t("sample_last") : t("continue_reading")}</h2>
+        <Link to={details} title={title} dir="auto">{title}</Link>
+        <p><span dir="auto" title={item.chapterName}>{item.chapterName}</span><span>{total?t("page_position",{page,total}):t("page_number",{page})}</span></p>
         {total && <div className="yomi-progress-line" aria-hidden="true"><span style={{ width: `${unfinishedBarWidth(page, total)}%` }} /></div>}
         {!compact && !needsConnection && <ReadingAvailability backend={backend} copies={copies}
           mangaId={item.mangaId} title={item.title} chapter={{ id: item.chapterId, name: item.chapterName, pageCount: item.pageCount }} />}
-        {needsConnection && <p className="yomi-continue-availability">This chapter isn’t saved on this device. Reconnect to continue here.</p>}
+        {needsConnection && <p className="yomi-continue-availability">{t("lib_offline")}</p>}
       </div>
       <div className="yomi-continue-actions">
         <Link className="yomi-button yomi-button-primary" to={needsConnection ? "/downloads" : `/reader/${item.chapterId}`}>
-          {needsConnection ? "Read saved chapters" : page > 1 ? "Resume" : "Read"}<ArrowRight aria-hidden="true" />
+          {needsConnection ? t("lib_saved") : page > 1 ? t("resume_reading") : t("dq_read")}<ArrowRight aria-hidden="true" />
         </Link>
-        <Link to="/history">View history</Link>
+        <Link to="/history">{t("lib_history")}</Link>
       </div>
-      <button type="button" aria-label={(compact ? "Expand" : "Collapse") + " Continue reading"} aria-expanded={!compact} onClick={toggle}><ChevronDown aria-hidden="true" /></button>
+      <button type="button" aria-label={t(compact?"lib_expand":"lib_collapse")} aria-expanded={!compact} onClick={toggle}><ChevronDown aria-hidden="true" /></button>
     </div>
   </section>;
 }

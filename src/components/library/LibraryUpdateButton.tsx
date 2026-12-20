@@ -6,17 +6,10 @@ import { createGraphqlClient } from "../../api/graphql/client";
 import { useLibraryUpdate } from "../../hooks/useLibraryUpdate";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
 
-function formatIntervalHours(hours: number): string {
-  if (hours <= 0) return "disabled";
-  if (hours < 1) return `${Math.round(hours * 60)} min`;
-  if (hours === 1) return "1 hour";
-  return `${hours} hours`;
-}
-
 export function LibraryUpdateButton({ showLastCheck = false, compact = false, primary = false, global = false }: {
   global?: boolean; showLastCheck?: boolean; compact?: boolean; primary?: boolean;
 }) {
-  const {t} = useTranslation();
+  const {t,language} = useTranslation();
   const backend = useProgressBackend();
   const { isRunning, isStarting, isStopping, finishedJobs, totalJobs, startedAt, startUpdate, canUpdate, stopUpdate, error, statusError, retryStatus, statusLoading } =
     useLibraryUpdate();
@@ -33,18 +26,17 @@ export function LibraryUpdateButton({ showLastCheck = false, compact = false, pr
   });
 
   const intervalHours = settingsData?.settings?.globalUpdateInterval ?? 0;
-  const intervalLabel = formatIntervalHours(intervalHours);
+  const intervalLabel = intervalHours>0 ? new Intl.NumberFormat(language,{
+    style:"unit", unit:intervalHours<1?"minute":"hour",unitDisplay:"long",
+  }).format(intervalHours<1?Math.round(intervalHours*60):intervalHours) : "";
 
   const label = isRunning
     ? totalJobs > 0
-      ? `Updating ${finishedJobs}/${totalJobs}`
-      : "Updating library…"
-    : isStarting ? "Requesting update…" : statusLoading ? "Checking status…" : global ? "Check entire library" : t("check_arrivals");
+      ? t("lib_checking",{count:finishedJobs,total:totalJobs})
+      : t("lib_updating")
+    : isStarting ? t("lib_requesting") : statusLoading ? t("lib_checking_status") : global ? t("lib_check_all") : t("check_arrivals");
 
-  const title =
-    intervalHours > 0
-      ? `Fetch new chapters from all library sources. Suwayomi also auto-checks every ${intervalLabel}.`
-      : "Check the books in your library for new chapters.";
+  const title = t("check_chapters") + (intervalLabel ? " "+t("lib_interval",{time:intervalLabel}) : "");
 
   return (
     <div className="flex flex-wrap items-center gap-2"><button
@@ -62,11 +54,11 @@ export function LibraryUpdateButton({ showLastCheck = false, compact = false, pr
         <RefreshCw className="h-3.5 w-3.5" />
       )}
       {(!compact || isStarting || isRunning) && <span>{label}</span>}
-    </button>{isRunning && <button type="button" className="yomi-button yomi-button-secondary" disabled={isStopping} onClick={stopUpdate}>{isStopping ? "Stopping…" : "Stop updates"}</button>}
-    {statusError && <button type="button" className="yomi-text-link text-xs" onClick={retryStatus}>Retry update status</button>}
-    {error && <span className="text-xs text-red-400" role="alert">The library couldn’t confirm that request. Check its status and try again.</span>}
+    </button>{isRunning && <button type="button" className="yomi-button yomi-button-secondary" disabled={isStopping} onClick={stopUpdate}>{isStopping ? t("lib_stopping") : t("lib_stop")}</button>}
+    {statusError && <button type="button" className="yomi-text-link text-xs" onClick={retryStatus}>{t("lib_status_retry")}</button>}
+    {error && <span className="text-xs text-red-400" role="alert">{t("lib_refresh_error")}</span>}
     {showLastCheck && startedAt && <p className="!my-0 text-xs text-slate-400" role="status">
-      Last check started{" "}<time dateTime={new Date(startedAt).toISOString()}>{new Date(startedAt).toLocaleString()}</time>
+      {t("lib_last")}{" "}<time dateTime={new Date(startedAt).toISOString()}>{new Date(startedAt).toLocaleString(language)}</time>
     </p>}</div>
   );
 }

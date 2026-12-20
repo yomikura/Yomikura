@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react
 
 interface Props {
   label: string;
+  buttonRef?: React.RefObject<HTMLButtonElement>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactNode;
@@ -10,10 +11,11 @@ interface Props {
   tooltip?: string;
 }
 
-export function LibraryToolbarPanel({ label, open, onOpenChange, trigger, children, panelClass = "", tooltip }: Props) {
+export function LibraryToolbarPanel({ buttonRef, label, open, onOpenChange, trigger, children, panelClass = "", tooltip }: Props) {
   const id = useId();
   const anchor = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const fallback = useRef<HTMLButtonElement>(null);
+  const button = buttonRef ?? fallback;
   const panel = useRef<HTMLDivElement>(null);
   const changeOpen = useRef(onOpenChange);
   changeOpen.current = onOpenChange;

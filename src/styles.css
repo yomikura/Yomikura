@@ -757,8 +757,8 @@ button:disabled { cursor: not-allowed; }
 .yomi-library-filter-states, .yomi-library-book-filters, .yomi-display-choices, .yomi-toolbar-actions { display: grid; align-content: start; gap: 10px; padding: 14px; }
 .yomi-library-book-filters { border-inline-start: 1px solid var(--line); font-size: 12px; }
 .yomi-toolbar-panel legend { margin-bottom: 5px; font-size: 11px; color: var(--text-muted); }
-.yomi-toolbar-segment { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-950); }
-.yomi-toolbar-segment button { flex: 1; min-width: 0; min-height: 33px; padding-inline: 4px; border-radius: 6px; color: var(--text-muted); font-size: 12px; transition: background-color 150ms ease, color 150ms ease; }
+.yomi-toolbar-segment { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--ink-950); }
+.yomi-toolbar-segment button { flex: 1 1 min-content; min-width: min-content; min-height: 33px; padding-inline: 4px; border-radius: 6px; color: var(--text-muted); font-size: 12px; transition: background-color 150ms ease, color 150ms ease; }
 .yomi-toolbar-segment button:hover { background: var(--ink-850); color: var(--text-strong); }
 .yomi-toolbar-segment button[aria-pressed="true"] { background: rgba(var(--yomi-signature), .22); color: var(--text-strong); }
 .yomi-filter-sort-setting { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 11px; }

@@ -75,8 +75,9 @@ test("keyboard access can continue beyond the virtualized rows", async ({ page, 
   await libraryFixture(page, 200, baseURL!);
   await page.getByRole("link", { name: "Book 001", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Book 200", exact: true })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Book 002", exact: true })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("link", { name: "Book 200", exact: true })).toBeFocused();
 });
 test("light theme and reduced motion retain the reading-room controls", async ({ page, baseURL }) => {
   await libraryFixture(page, 20, baseURL!, "light");
@@ -576,4 +577,31 @@ test("Library returns to the prior collection offset independently of the other 
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(1200);
   await collection.click();
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(650);
+});
+
+test("keyboard navigation keeps large shelves bounded", async ({ page, baseURL }) => {
+  await page.setViewportSize({width:1024,height:768});
+  await libraryFixture(page, 2500, baseURL!);
+  const shelf=page.locator(".yomi-book-grid");
+  const first=page.getByRole("link",{name:"Book 001",exact:true});
+  const started=await page.evaluate(()=>performance.now());
+  await first.focus();
+  await page.keyboard.press("Tab");
+  const mounted=await shelf.locator(".yomi-book").count();
+  console.log({mounted,elapsed:Math.round(await page.evaluate(()=>performance.now())-started)});
+  expect(mounted).toBeLessThan(100);
+  const focused=()=>page.evaluate(()=>document.activeElement?.getAttribute("aria-label"));
+  await expect.poll(focused).toBe("Book 002");
+  const sorted=Array.from({length:2500},(_,i)=>"Book "+String(i+1).padStart(3,"0")).sort((a,b)=>a.localeCompare(b));
+  for(let i=3;i<=45;i++){
+    await page.keyboard.press("Tab");
+    expect(await focused()).toBe(sorted[i-1]);
+  }
+  await page.keyboard.press("End");
+  await expect.poll(focused).toBe(sorted.at(-1));
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(focused).toBe(sorted.at(-2));
+  await page.keyboard.press("Home");
+  await expect(first).toBeFocused();
+  expect(await shelf.locator(".yomi-book").count()).toBeLessThan(100);
 });

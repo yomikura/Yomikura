@@ -12,6 +12,7 @@ import { buildSuwayomiPageUrl, resolveBackendUrl } from "../../api/suwayomi/page
 import { assertExportBackend, downloadExport, nativeExport, rasterizeNativeSvg, readExportPage, safeExportName } from "./readerExport";
 import type { ArchivePage } from "./pageArchive";
 
+const downloadIcon = <Download aria-hidden="true" />;
 const ReaderImagePreview = lazy(() => import("./ReaderImagePreview"));
 
 export function pageImageFilename(title: string, page: number, mime: string) {
@@ -132,12 +133,12 @@ export function ReaderPageTools({ move, rtl, syncControls,ownerProfile, spread, 
         </button></>}
       {spread ? <>
         {spread.map(p => <button role="menuitem" type="button" key={p.page} disabled={busy} onClick={() => void save(false,false,p)}>
-          <Download aria-hidden="true" />Save page {p.page}</button>)}
+          {downloadIcon}{t("reader_save_page")} {p.page.toLocaleString(language)}</button>)}
         <button role="menuitem" type="button" disabled={busy} onClick={() => void save(false,false,undefined,true)}>
-          <Download aria-hidden="true" />Save spread as PNG</button>
-      </> : <button role="menuitem" type="button" disabled={!url || busy} onClick={() => void save(false)}><Download aria-hidden="true" />{t("reader_save_page")}</button>}
-      <button role="menuitem" type="button" disabled={!chapter.pages.length || busy} onClick={() => void save(true)}><Download aria-hidden="true" />{t("reader_export_cbz")}</button>
-      <button role="menuitem" type="button" disabled={!chapter.pages.length || busy} onClick={() => void save(true, true)}><Download aria-hidden="true" />{t("reader_export_cbz_details")}</button>
+          {downloadIcon}{t("lib_spread")}</button>
+      </> : <button role="menuitem" type="button" disabled={!url || busy} onClick={() => void save(false)}>{downloadIcon}{t("reader_save_page")}</button>}
+      <button role="menuitem" type="button" disabled={!chapter.pages.length || busy} onClick={() => void save(true)}>{downloadIcon}{t("reader_export_cbz")}</button>
+      <button role="menuitem" type="button" disabled={!chapter.pages.length || busy} onClick={() => void save(true, true)}>{downloadIcon}{t("reader_export_cbz_details")}</button>
       {busy && <><span role="status" className="yomi-reader-menu-label">{progress && t(progress.key, progress.values)}</span><button role="menuitem" type="button" onClick={() => controller.current?.abort()}>{t(progress?.key === "reader_opening_page" ? "reader_cancel_opening" : "reader_cancel_export")}</button></>}
       <button role="menuitem" type="button" disabled={busy} onClick={() => { onRotate(); onClose(); }}><RotateCw aria-hidden="true" />{t("reader_rotate_clockwise")}</button>
       <button role="menuitem" type="button" disabled={!url || busy} onClick={() => void openImage()}><Image aria-hidden="true" />{t("reader_open_page_image")}</button>

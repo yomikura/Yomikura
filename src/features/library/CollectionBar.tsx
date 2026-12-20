@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import {useTranslation} from "../../hooks/useTranslation";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useModalFocus } from "../../hooks/useModalFocus";
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function CollectionBar({ views, active, counts, select }: Props) {
+  const {t,language}=useTranslation();
   const strip = useRef<HTMLDivElement>(null);
   const previous = useRef<string>();
   const drag = useRef<{x: number; left: number; moved: boolean}>();
@@ -94,8 +96,8 @@ export function CollectionBar({ views, active, counts, select }: Props) {
   });
 
   return <div className="yomi-shelf-collection">
-    <button aria-label="Previous collection" data-tooltip="" onClick={() => shift(-1)}><ChevronDown /></button>
-    <div className="collection-strip" ref={strip} role="group" aria-label="Library views"
+    <button aria-label={t("lib_prev")} data-tooltip="" onClick={() => shift(-1)}><ChevronDown /></button>
+    <div className="collection-strip" ref={strip} role="group" aria-label={t("lib_views")}
       onKeyDown={e => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
         e.preventDefault();
@@ -120,18 +122,20 @@ export function CollectionBar({ views, active, counts, select }: Props) {
         {views.map(({id,name}) => <button key={id} aria-label={name} data-tooltip={name}
           tabIndex={copy || (index < 0 ? id !== "" : id !== active) ? -1 : 0}
           data-current={active === id || undefined} aria-pressed={copy ? undefined : active === id} onClick={() => select(id || null)}>
-          <span>{name}</span><small>{counts[id]}</small>
+          <span dir="auto">{name}</span><small>{counts[id]?.toLocaleString(language)}</small>
         </button>)}
       </div>)}
     </div>
-    <button aria-label="Next collection" data-tooltip="" onClick={() => shift(1)}><ChevronDown /></button>
+    <button aria-label={t("lib_next")} data-tooltip="" onClick={() => shift(1)}><ChevronDown /></button>
   </div>;
 }
 
 export function CollectionPicker({views, active, counts, select, manage}: Props & {manage?: () => void}) {
+  const {t,language}=useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const description=useId();
   const close = () => { setOpen(false); setQuery(""); };
   const modal = useModalFocus(open, close, input);
   useLayoutEffect(() => {
@@ -151,14 +155,15 @@ export function CollectionPicker({views, active, counts, select, manage}: Props 
   const results = views.filter(v => v.name.toLowerCase().includes(query.trim().toLowerCase()));
   const current = views.find(v => v.id === active);
   return <>
-    <button className="shelf-picker" role="combobox" aria-label="Collection" aria-haspopup="dialog" aria-expanded={open}
-      aria-controls={open ? "collection-menu" : undefined} data-value={active} onClick={() => setOpen(true)}
+    <button className="shelf-picker" role="combobox" aria-label={t("lib_collection")} aria-haspopup="dialog" aria-expanded={open}
+      aria-describedby={description} aria-controls={open ? "collection-menu" : undefined} data-value={active} onClick={() => setOpen(true)}
       onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }}>
-      <i aria-hidden="true" /><span>Collections</span><ChevronDown /><span className="sr-only">{current?.name}</span>
+      <i aria-hidden="true" /><span>{t("restore_categories")}</span><ChevronDown /><span id={description} className="sr-only" dir="auto">{current?.name}</span>
     </button>
     {open && createPortal(<div className="collection-shade" onClick={e => { if (e.target === e.currentTarget) close(); }}>
-      <div {...modal} id="collection-menu" role="dialog" aria-modal="true" aria-label="Collections" className="collection-menu"
+      <div {...modal} id="collection-menu" role="dialog" aria-modal="true" aria-label={t("restore_categories")} className="collection-menu"
         onKeyDown={e => {
+          if(e.nativeEvent.isComposing)return;
           modal.onKeyDown(e);
           if (e.defaultPrevented || !["ArrowDown","ArrowUp","Home","End","Enter"].includes(e.key)) return;
           const options = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=option]:enabled'));
@@ -169,21 +174,22 @@ export function CollectionPicker({views, active, counts, select, manage}: Props 
           e.preventDefault();
           const from = pos < 0 ? options.findIndex(el => el.dataset.value === active) : pos;
           const n = options.length;
+          if(from<0 && e.key==="ArrowUp"){options[n-1]?.focus();return}
           options[e.key === "Home" ? 0 : e.key === "End" ? n-1 : (from + (e.key === "ArrowUp" ? -1 : 1) + n) % n]?.focus();
         }}>
-        <header><h2>Collections</h2><button aria-label="Close collections" onClick={close}><X /></button></header>
-        <input ref={input} value={query} onChange={e => setQuery(e.target.value)} type="search" className="yomi-field" placeholder="Find a collection…" aria-label="Find a collection" />
-        <div role="listbox" aria-label="Collection">
-          {[...new Set(results.map(v=>v.group))].map(group => <div role="group" aria-label={group ?? "Library"} key={group ?? ""}>
+        <header><h2>{t("restore_categories")}</h2><button aria-label={t("lib_close")} onClick={close}><X /></button></header>
+        <input ref={input} value={query} onChange={e => setQuery(e.target.value)} type="search" className="yomi-field" dir="auto" placeholder={t("lib_find")+"…"} aria-label={t("lib_find")} />
+        <div role="listbox" aria-label={t("lib_collection")}>
+          {[...new Set(results.map(v=>v.group))].map(group => <div role="group" aria-label={group ?? t("library")} key={group ?? ""}>
             {group && <h3>{group}</h3>}
             {results.filter(v=>v.group===group).map(v=><button key={v.id} role="option" data-value={v.id} aria-label={v.name}
               disabled={v.disabled} aria-selected={active===v.id} onClick={() => { close(); select(v.id || null); }}>
-              {v.name}<span>{counts[v.id]}</span>
+              <bdi>{v.name}</bdi><span>{counts[v.id]?.toLocaleString(language)}</span>
             </button>)}
           </div>)}
-          {!results.length && <p>No matching collections</p>}
         </div>
-        {manage && <button className="shelf-create" onClick={() => { close(); manage(); }}><Plus />New collection</button>}
+        {!results.length && <p role="status">{t("lib_none")}</p>}
+        {manage && <button className="shelf-create" onClick={() => { close(); manage(); }}><Plus />{t("lib_new")}</button>}
       </div>
     </div>,document.querySelector(".yomi-privacy-content") ?? document.body)}
   </>;

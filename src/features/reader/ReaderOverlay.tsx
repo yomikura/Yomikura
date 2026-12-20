@@ -303,7 +303,7 @@ export function ReaderOverlay({
           </Link>
           <button type="button" className="yomi-reader-title" data-tooltip={t("view_chapters")} aria-expanded={activeSubTab === "chapters"}
             aria-controls={activeSubTab === "chapters" ? panelId : undefined} onClick={(event) => togglePanel("chapters", event.currentTarget)}>
-            <span><span>{mangaTitle}</span><strong>{chapterName}</strong></span><ChevronDown aria-hidden="true" />
+            <span><span dir="auto">{mangaTitle}</span><strong dir="auto">{chapterName}</strong></span><ChevronDown aria-hidden="true" />
           </button>
         </div>
         <div className="yomi-reader-header-tools">

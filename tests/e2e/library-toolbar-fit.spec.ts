@@ -10,7 +10,7 @@ for(const [width,height] of [[1024,768],[1280,640],[1440,900]]){
     }}));});
     await page.goto("/library");
     await expect(page.locator(".yomi-book").first()).toBeVisible();
-    for(const name of ["Display","Filters","Library actions"]){
+    for(const name of width===1280?["Display","Filters","Library actions"]:["Ansicht","Filter","Bibliotheksaktionen"]){
       const trigger=page.getByRole("button",{name,exact:true});
       await trigger.press("Enter");
       const panel=page.getByRole("region",{name,exact:true});
@@ -20,7 +20,7 @@ for(const [width,height] of [[1024,768],[1280,640],[1440,900]]){
         return !!box && box.y>=0 && box.x>=0 && box.y+box.height<=height && box.x+box.width<=width;
       };
       await expect.poll(inside).toBe(true);
-      if(name==="Display"){
+      if(name==="Display" || name==="Ansicht"){
         const remember=panel.getByRole("checkbox",{name:/Sammlung merken|Remember last/});
         await remember.focus();
         await page.keyboard.press("Space");

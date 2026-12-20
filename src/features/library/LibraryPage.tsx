@@ -146,9 +146,10 @@ export default function LibraryPage() {
   const changeSortMode = (mode: typeof librarySortMode) => changeSort(mode,sortDescending);
   const changeSortDirection = (descending: boolean) => changeSort(sortMode,descending);
   const clearDetails = () => changeMetadata({ creator: "", genre: "", source: "", tracking: "" });
-  const focusFilters = () => document.querySelector<HTMLButtonElement>(".yomi-shelf-controls [aria-label=Filters]")?.focus({ preventScroll: true });
+  const filterTrigger=useRef<HTMLButtonElement>(null);
+  const focusFilters = () => filterTrigger.current?.focus({preventScroll:true});
   function filterButton(field: string, label: string, remove: () => void) {
-    return <button key={field} type="button" aria-label={"Remove filter " + label} data-tooltip={label}
+    return <button key={field} type="button" aria-label={t("lib_remove",{name:label})} data-tooltip={label}
       onClick={event => {
         const button = event.currentTarget;
         const adjacent = button.nextElementSibling ?? button.previousElementSibling;
@@ -231,7 +232,7 @@ export default function LibraryPage() {
   const isOfflineMode = isMetadataSnapshot(libData) || !!(libError && cachedChapters.length > 0);
   const openBulkCategories = () => {
     if (isOfflineMode || !libData || !catData || isMetadataSnapshot(catData)) {
-      notify("Reconnect to load your current collections before editing them.", "info");
+      notify(t("lib_edit"), "info");
       return;
     }
     const ids = new Set(visibleSelection.map(Number));
@@ -241,7 +242,7 @@ export default function LibraryPage() {
       categoryIds: book.categories.nodes.map((category) => category.id),
     }));
     if (!books.length || books.length !== ids.size) {
-      notify("Select titles that are still in your library before editing collections.", "info");
+      notify(t("lib_changed"), "info");
       return;
     }
     setBulkCategories({
@@ -474,7 +475,7 @@ export default function LibraryPage() {
         const { downloadStatus } = await sdk.GetDownloadStatus();
         for (const job of downloadStatus.queue) pending.add(job.chapter.id);
       } catch {
-        notify("Couldn’t check the download queue. No requests sent.", "error");
+        notify(t("lib_queue"), "error");
         return;
       }
     }
@@ -507,8 +508,8 @@ export default function LibraryPage() {
       } finally { advance(); }
     }
     if (!isSelectedLibrary(backend)) return;
-    if (failures) notify("Couldn’t finish requesting downloads for " + failures + " title(s). Check Downloads before retrying.", "error");
-    else notify(requested ? "Download requests sent. Check Downloads for progress." : "No eligible unread chapters to download.", "info");
+    if (failures) notify(t(failures===1?"lib_partial_one":"lib_partial",{count:failures}), "error");
+    else notify(requested ? t("lib_sent") : t("lib_empty"), "info");
   };
 
   const bulkMarkReadStatus = async (isRead: boolean, advance:()=>void) => {
@@ -538,7 +539,7 @@ export default function LibraryPage() {
     }
     
     await invalidateChapterState(queryClient);
-    if (failed) notify(`Progress changes could not be saved for ${failed} title${failed === 1 ? "" : "s"}. Check storage and the server connection, then retry.`, "error");
+    if (failed) notify(t(failed===1?"lib_failed_one":"lib_failed",{count:failed}), "error");
   };
 
   // Keep independent shelf positions across primary navigation. NavigationScroll handles
@@ -571,16 +572,16 @@ export default function LibraryPage() {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-ink-950 p-6 text-center text-slate-300">
         <ServerCrash className="mb-4 h-12 w-12 text-slate-600" />
-        <p className="text-lg font-medium">Connect your library</p>
+        <p className="text-lg font-medium">{t("shell_connect_library")}</p>
         <p className="mt-2 max-w-md text-sm text-slate-500">
-          Set up a connection in Settings to bring your books into Yomikura.
+          {t("lib_connect")}
         </p>
         <SettingsLink
           to="/settings/connection"
           className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-yomi-jade px-4 text-sm font-semibold text-ink-950 transition hover:bg-yomi-jade/90"
         >
           <Settings className="h-4 w-4" />
-          Open settings
+          {t("settings")}
         </SettingsLink>
       </div>
     );
@@ -607,7 +608,7 @@ export default function LibraryPage() {
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-white/10 px-4 text-sm font-semibold text-red-200 transition hover:bg-white/5"
           >
             <Settings className="h-4 w-4" />
-            Server settings
+            {t("connection_settings")}
           </SettingsLink>
         </div>
       </div>
@@ -623,12 +624,12 @@ export default function LibraryPage() {
       backend?.libraryId && !filtersApplied && !isSelectMode && !isCategoryDialogOpen && !bulkCategories &&
       (!count || libraryViewMode === "grid")) {
     const book = inventory[0];
-    return <Suspense fallback={<div className="yomi-launch" role="status">Opening library…</div>}>
+    return <Suspense fallback={<div className="yomi-launch" role="status">{t("wait_library")}</div>}>
       <LibraryRefresh />
       <FirstShelf key={shelfKey} book={book} reading={book && cardReading?.get(book.id)} tools={() => setView({ toolsFor: shelfKey })} />
     </Suspense>;
   }
-  const search = <label className="yomi-search"><Search aria-hidden="true" /><input type="search" aria-label={t("search_library")} placeholder={isOfflineMode ? "Search titles…" : "Search title or creator…"} value={searchQuery} onChange={(event) => setView({ searchQuery: event.target.value })} /></label>;
+  const search = <label className="yomi-search"><Search aria-hidden="true" /><input type="search" dir="auto" aria-label={t("search_library")} placeholder={isOfflineMode ? t("lib_titles") : t("lib_query")} value={searchQuery} onChange={(event) => setView({ searchQuery: event.target.value })} /></label>;
   const countLabel = filtersApplied ? count === 1 ? "library_shown_one" : "library_shown_many"
     : downloadedFallback ? count === 1 ? "library_saved_one" : "library_saved_many"
     : count === 1 ? "library_collection_one" : "library_collection_many";
@@ -645,7 +646,7 @@ export default function LibraryPage() {
         <Link className="yomi-button yomi-button-primary" to="/browse/sources" aria-label={t("add_books")}><Plus aria-hidden="true" /><span>{t("add_books")}</span></Link>
       </header>
       {!isSelectMode && !String(activeCategoryId).startsWith("smart:") && !searchQuery && !metadataActive && !activeFilterCount && !experience.incognito && <ContinueReading copies={cachedChapters} key={shelfKey} compact={compact} toggle={() => setView({ compact: !compact })} offline={isOfflineMode} cachedChapterIds={cachedChapterIds} books={downloadedFallback ? mangas : libData?.mangas.nodes ?? []} />}
-      <LibraryFilters
+      <LibraryFilters filterTrigger={filterTrigger}
         search={search} count={count}
         bookDetails={<LibraryMetadataFilters value={metadata} books={libData?.mangas.nodes} onChange={changeMetadata} offline={isOfflineMode} />}
         detailFilters={detailFilters}
@@ -672,7 +673,7 @@ export default function LibraryPage() {
         categories={categories}
         activeCategoryId={activeCategoryId}
         onCategorySelect={selectShelf}
-        onManageCategories={() => isOfflineMode ? notify("Reconnect to change your collections. Your saved collections remain available.", "info") : setIsCategoryDialogOpen(true)}
+        onManageCategories={() => isOfflineMode ? notify(t("lib_edit"), "info") : setIsCategoryDialogOpen(true)}
         isSelectMode={isSelectMode}
         selectedCount={visibleSelection.length}
         hiddenSelectionCount={selectedMangaIds.size - visibleSelection.length}
@@ -692,12 +693,12 @@ export default function LibraryPage() {
 
 
       {!isSelectMode && (activeFilterCount > 0 || metadataActive) &&
-        <div className="room-filter-list" role="group" aria-label="Active library filters">
-          {libraryFilterChoices.map(([field, label, include, exclude]) => {
+        <div className="room-filter-list" role="group" aria-label={t("lib_active")}>
+          {libraryFilterChoices(t).map(([field, label, include, exclude]) => {
             const choice = filterChoices[field];
             if (choice === "any") return null;
             const text = field === "unread" ? choice === "include" ? include : exclude
-              : choice === "include" ? label : "Exclude " + label;
+              : choice === "include" ? label : t("lib_exclude",{name:label});
             return filterButton(field, text, () => changeFilters({ ...filterChoices, [field]: "any" }));
           })}
           {Object.entries(metadata).map(([field, value]) => {
@@ -705,14 +706,14 @@ export default function LibraryPage() {
             const text = field === "source"
               ? libData?.mangas.nodes.find(book => String(book.sourceId) === value)?.source?.name ?? value
               : value;
-            return filterButton(field, field[0].toUpperCase() + field.slice(1) + " · " + text, () => changeMetadata({ [field]: "" }));
+            return filterButton(field, t(({creator:"lib_creator",source:"lib_source",genre:"lib_genre",tracking:"lib_tracking"} as const)[field as keyof typeof metadata]) + " · " + text, () => changeMetadata({ [field]: "" }));
           })}
           {count > 0 && activeFilterCount + detailFilters > 1 &&
             <button className="yomi-text-link" onClick={() => {
               focusFilters();
               if (activeFilterCount) changeFilters({ ...EMPTY_LIBRARY_FILTERS });
               if (metadataActive) clearDetails();
-            }}>Clear all filters</button>}
+            }}>{t("lib_reset")}</button>}
         </div>}
 
       {/* Main Grid Area */}
@@ -726,7 +727,7 @@ export default function LibraryPage() {
               }}
               className="yomi-text-link"
             >
-              Reconnect to this server
+              {t("lib_reconnect")}
             </button>
           </div>
         )}
@@ -738,10 +739,10 @@ export default function LibraryPage() {
           <button className="yomi-button yomi-button-secondary" onClick={clearLibraryFilters}>{t("clear_filters")}</button>
         : needsBookmarks && isOfflineMode ? (
           <div className="yomi-route-empty">
-            <h2>Connect to check bookmarks</h2>
-            <button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, bookmarked: "any" })}>Clear bookmark filter</button>
+            <h2>{t("lib_marks")}</h2>
+            <button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, bookmarked: "any" })}>{t("lib_unmark")}</button>
           </div>
-        ) : isOfflineMode && filterChoices.completed !== "any" ? <div className="yomi-route-empty"><h2>Connect to check publication status</h2><p>Saved chapters don’t include a book’s current publication status.</p><button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, completed: "any" })}>Clear publication filter</button></div> : needsBookmarks && bookmarks.isError ? <div className="yomi-route-empty"><h2>Bookmarks couldn’t be checked</h2><p>Your filter is kept. Reconnect and try again.</p><button className={secondaryButton} onClick={() => void bookmarks.refetch()}>Retry bookmarks</button></div> : isLoading || needsBookmarks && bookmarks.isPending ? (
+        ) : isOfflineMode && filterChoices.completed !== "any" ? <div className="yomi-route-empty"><h2>{t("lib_pub")}</h2><button className={secondaryButton} onClick={() => changeFilters({ ...filterChoices, completed: "any" })}>{t("lib_unpub")}</button></div> : needsBookmarks && bookmarks.isError ? <div className="yomi-route-empty"><h2>{t("lib_mark_failed")}</h2><p>{t("lib_kept")}</p><button className={secondaryButton} onClick={() => void bookmarks.refetch()}>{t("lib_retry")}</button></div> : isLoading || needsBookmarks && bookmarks.isPending ? (
           !isLoading ? <Waiting message="wait_refresh" shape="shelf"/> :
           <div className="yomi-launch yomi-library-loading" role="status" aria-label={t("wait_library")}>
             <img src="yomikura-logo.png" alt="" />
@@ -756,38 +757,38 @@ export default function LibraryPage() {
       {isSelectMode && (
         <div className="shelf-bulk">
           <div className="shelf-bulk-actions">
-            <ThemedSelect className="yomi-field" aria-label="Unread chapters per book" value={downloadLimit} onValueChange={setDownloadLimit}>
-              <option value="0">All unread</option><option value="1">Next unread</option>
-              <option value="3">Next 3 unread</option><option value="5">Next 5 unread</option>
-              <option value="10">Next 10 unread</option>
+            <ThemedSelect className="yomi-field" aria-label={t("lib_per")} value={downloadLimit} onValueChange={setDownloadLimit}>
+              <option value="0">{t("lib_every")}</option><option value="1">{t("sample_next")}</option>
+              <option value="3">{t("turn_unread",{count:3})}</option><option value="5">{t("turn_unread",{count:5})}</option>
+              <option value="10">{t("turn_unread",{count:10})}</option>
             </ThemedSelect>
             <button
               onClick={()=>void runBatch(true,bulkDownloadSelected)}
               disabled={batch?.owner===shelfKey || isOfflineMode || !visibleSelection.length}
               className={secondaryButton}
             >
-              Download
+              {t("chapter_download_action")}
             </button>
             <button
               onClick={openBulkCategories}
               disabled={!visibleSelection.length}
               className={secondaryButton}
             >
-              Categories
+              {t("lib_categories")}
             </button>
             <button
               onClick={() => void runBatch(false,advance=>bulkMarkReadStatus(true,advance))}
               disabled={batch?.owner===shelfKey || !visibleSelection.length}
               className={secondaryButton}
             >
-              Mark Read
+              {t("mark_read")}
             </button>
             <button
               onClick={() => void runBatch(false,advance=>bulkMarkReadStatus(false,advance))}
               disabled={batch?.owner===shelfKey || !visibleSelection.length}
               className={secondaryButton}
             >
-              Mark Unread
+              {t("mark_unread")}
             </button>
           </div>
         </div>

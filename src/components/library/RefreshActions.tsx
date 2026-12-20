@@ -16,12 +16,13 @@ function enabled() {
 }
 
 export function PullPreference() {
+  const {t}=useTranslation();
   const { notify } = useFeedback();
   const [on, set] = useState(enabled);
   return <label className="pull-setting"><input type="checkbox" checked={on} onChange={() => {
     try { localStorage.setItem(preference, on ? "off" : "on"); set(!on); }
-    catch { notify("Couldn’t save the gesture preference.", "error"); }
-  }} />Pull to refresh</label>;
+    catch { notify(t("lib_pullerror"), "error"); }
+  }} />{t("lib_pull")}</label>;
 }
 
 interface Props {
@@ -50,13 +51,13 @@ export function PullRefresh(props: Props) {
     bubble.current!.removeAttribute("data-pulling");
     if (busy.current || !backend || !isSelectedLibrary(backend)) return;
     const { blocked, action } = props;
-    if (!connected) return notify("Reconnect to refresh.", "info");
+    if (!connected) return notify(t("lib_reconnect"), "info");
     if (blocked) return notify(blocked, "info");
     busy.current = true;
     setPending(true);
     try { await action(); }
     catch {
-      if (isSelectedLibrary(backend)) notify("Couldn’t confirm the refresh. Try again.", "error");
+      if (isSelectedLibrary(backend)) notify(t("lib_refresh_error"), "error");
     } finally { busy.current = false; setPending(false); }
   }
 
@@ -168,26 +169,27 @@ export function LibraryRefresh({ active = null, categories = [], filtered = fals
   filtered?: boolean;
   button?: boolean;
 }) {
+  const {t}=useTranslation();
   const update = useLibraryUpdate();
   const { confirm, notify } = useFeedback();
   const category = categories.find(c => String(c.id) === String(active));
   const ambiguous = filtered || active !== null && !category;
-  const label = category ? "Check collection · " + category.name : ambiguous ? "Choose update scope" : "Check library";
+  const label = category ? t("lib_check_set")+" · "+category.name : ambiguous ? t("lib_scope") : t("lib_check");
   const guard = useRef("");
   const scope = JSON.stringify([active, category?.name, ambiguous, update.backend]);
   useEffect(() => { guard.current = scope; return () => { guard.current = ""; }; }, [scope]);
   return <PullRefresh label={label} scope={scope} button={button}
-    blocked={active !== null && !category && !String(active).startsWith("smart:") ? "Collection unavailable." : update.isRunning ? "A library check is already running." : !update.canUpdate ? "Library status unavailable." : undefined}
+    blocked={active !== null && !category && !String(active).startsWith("smart:") ? t("lib_missing") : update.isRunning ? t("lib_running") : !update.canUpdate ? t("lib_unavailable") : undefined}
     action={async () => {
       if (ambiguous && !await confirm({
-        title: category ? "Check the full collection?" : "Check the whole library?",
-        detail: "Check " + (category ? category.name : "all eligible books") + ", including books outside these results.",
-        confirmLabel: category ? "Check collection" : "Check library",
+        title: category ? t("lib_ask_set") : t("lib_ask_all"),
+        detail: t("lib_whole",{name:category?.name??t("lib_eligible")}),
+        confirmLabel: category ? t("lib_check_set") : t("lib_check"),
       })) return;
       if (guard.current !== scope) return;
       const result = await update.request(category, () => guard.current === scope);
       if (guard.current !== scope) return;
       const jobs = result?.updateLibrary?.updateStatus.jobsInfo;
-      notify(!jobs ? "A check is already active." : update.backend?.isDemo ? "Demo check complete." : "Check requested.", "info");
+      notify(!jobs ? t("lib_running") : update.backend?.isDemo ? t("lib_demo") : t("lib_requested"), "info");
     }} />;
 }
