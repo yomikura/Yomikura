@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { prepareReadingCopy } from "../../locales/translations";
 import { WelcomeOnboarding } from "../layout/AppShell";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { render, waitForRender } from "../../test/render";
@@ -53,6 +54,7 @@ beforeEach(() => {
 afterEach(async () => { await view?.unmount(); view = undefined; Object.defineProperty(window, "isTauri", { value: false, configurable: true }); });
 const calls = (command: string) => mocks.invoke.mock.calls.filter(([name]) => name === command);
 async function setup(location?: string) {
+  await prepareReadingCopy("en");
   view = await render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Harness /></MemoryRouter></QueryClientProvider>);
   await waitForRender(() => expect(view!.container.querySelector(".room-lights")).not.toBeNull());
   const skip = [...view.container.querySelectorAll("button")].find((button) => button.textContent === "Skip to library setup")!;
@@ -86,7 +88,7 @@ it.each([
   expect(calls("validate_library_folder")).toEqual([["validate_library_folder", { dataPath: path, forStartup: true }]]);
   expect(useSettingsStore.getState().serverDataPath).toBe(path);
   expect(useSettingsStore.getState().portableMode).toBe(portable);
-  expect(view!.container.querySelector('[aria-current="step"]')?.textContent).toContain("Suwayomi");
+  expect(view!.container.querySelector('[aria-current="step"]')?.textContent).toContain("Preparing library files");
   expect(calls("start_backend")).toHaveLength(0);
 });
 it("discards a folder validation when the same profile changes server", async () => {
@@ -173,4 +175,21 @@ it("creates a local profile without overwriting an existing remote library", asy
   await openReadingRoom();
   expect(useSettingsStore.getState().profiles.find((profile) => profile.id === "remote")?.url).toBe("https://home.example");
   expect(useSettingsStore.getState().activeProfileId).not.toBe("remote");
+});
+
+it.each([
+  ["Java download failed", "Check your internet connection"],
+  ["Suwayomi did not open port 4567", "too long to respond"],
+  ["Permission denied", "Check your folder permissions"],
+  ["Unexpected local error", "couldn’t confirm"],
+])("offers specific recovery without making unsupported safety claims for %s",async (raw,advice)=>{
+  let fail!:(e:Error)=>void;
+  mocks.jar=new Promise((_,reject)=>{fail=reject});
+  await setup();
+  await waitForRender(()=>expect(calls("download_suwayomi_jar")).toHaveLength(1));
+  await act(async()=>fail(new Error(raw)));
+  await waitForRender(()=>expect(view!.container.querySelector(".yomi-setup-intro")?.textContent).toContain(advice));
+  expect(view!.container.textContent).not.toMatch(/are safe|will not be changed|rebuild|while you wait/);
+  expect(view!.container.querySelector("details pre")?.textContent).toBe(raw);
+  expect(calls("start_backend")).toHaveLength(0);
 });

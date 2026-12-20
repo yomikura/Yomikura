@@ -62,7 +62,9 @@ test("guide connections retain previous profiles, explain failure and succeed af
   await page.goto("/setup");
   await page.getByRole("textbox", { name: "Your Suwayomi address", exact: true }).fill(server);
   await page.getByRole("button", { name: "Connect my library", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Your other libraries are still saved.");
+  await expect(page.getByRole("alert")).toContainText("confirm its address, then try again");
+  await expect(page.getByRole("alert")).not.toContainText("other libraries are still saved");
+  await expect(page.getByRole("textbox",{name:"Your Suwayomi address"})).toHaveValue(server);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("yomikura-settings")!).state.profiles)).toEqual(expect.arrayContaining([{ id: "retained", name: "My existing library", url: previous }]));
   online = true;
   await page.getByRole("button", { name: "Connect my library", exact: true }).click();

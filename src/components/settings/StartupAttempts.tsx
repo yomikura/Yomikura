@@ -1,9 +1,11 @@
+import {useTranslation} from "../../hooks/useTranslation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readStartupAttempts, startupOutcomeLabel, type SupportStage } from "../../api/suwayomi/supportReport";
 import SupportReport from "./SupportReport";
 
 export default function StartupAttempts({ dataPath, stage = "startup" }: { dataPath: string; stage?: SupportStage }) {
+  const {t}=useTranslation();
   const [open, setOpen] = useState(false);
   const attempts = useQuery({
     queryKey: ["managed startup attempts", dataPath],
@@ -13,7 +15,7 @@ export default function StartupAttempts({ dataPath, stage = "startup" }: { dataP
     retry: false,
   });
   return <details className="yomi-error-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Startup diagnostics</summary>
+    <summary>{t("welcome_diagnostics")}</summary>
     {attempts.isFetching && <p role="status">Reading startup diagnostics…</p>}
     {attempts.isError && <p role="status">Startup diagnostics could not be read.</p>}
     {attempts.data?.length ? <ul className="mt-2 space-y-2 text-xs">

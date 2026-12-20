@@ -70,4 +70,11 @@ test("hosted setup leaves a different GraphQL service unselected", async ({ page
   await expect(page.getByLabel("Server address")).toHaveValue("");
   await expect(page.getByRole("button", { name: "Connect to library" })).toBeDisabled();
   await expect(page.getByRole("link", { name: "View setup guide" })).toBeVisible();
+  await page.getByLabel("Server address").fill(origin);
+  await page.getByRole("button",{name:"Check",exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("didn’t identify a Suwayomi library");
+  await expect(page.getByRole("link",{name:/sign in/i})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Connect to library"})).toBeDisabled();
+  await page.getByLabel("Server address").fill("https://example.org/library");
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

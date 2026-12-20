@@ -2,14 +2,14 @@ import type {Page} from "@playwright/test";
 
 // Render the Desktop-only branches with a stubbed IPC boundary. The actual
 // Windows host has a separate qualification pass.
-export async function desktopPreview(page:Page,width:number,height:number,themeMode:string,language='en'){
+export async function desktopPreview(page:Page,width:number,height:number,themeMode:string,language='en',firstRun=false){
     await page.setViewportSize({width,height});
     await page.emulateMedia({reducedMotion:"reduce"});
     await page.route("**/api/graphql",r=>r.abort());
-    await page.addInitScript(({mode,language})=>{
+    await page.addInitScript(({mode,language,firstRun})=>{
       localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
-        language,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",
-        connectionStatus:"connected",themeMode:mode,colorPalette:mode==="light"?"forest":"ember"
+        language,mockMode:!firstRun,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",
+        connectionStatus:firstRun?"disconnected":"connected",themeMode:mode,colorPalette:mode==="light"?"forest":"ember"
       }}));
       let token=0;
       const callbacks=new Map<number,()=>void>();
@@ -27,7 +27,18 @@ export async function desktopPreview(page:Page,width:number,height:number,themeM
           metadata:{currentWindow:{label:"main"},currentWebview:{label:"main"}},
           transformCallback:(fn:()=>void)=>{callbacks.set(++token,fn);return token;},
           unregisterCallback(id:number){callbacks.delete(id)},
-          async invoke(cmd:string,args?:{event?:string;handler?:number}){
+          async invoke(cmd:string,args?:{event?:string;handler?:number;dataPath?:string}){
+            if(firstRun){
+              if(cmd==="plugin:path|resolve_directory")return "C:/Example/";
+              if(cmd==="check_java_installed"){
+                const attempts=((window as any).setupAttempts??=[]);
+                attempts.push(args?.dataPath);
+                if(attempts.length>1)throw Error("Permission denied");
+                return false;
+              }
+              if(cmd==="download_and_install_jre")throw Error("Java download failed");
+              if(cmd==="open_logs_folder")throw Error("Missing logs");
+            }
             if(cmd==="take_desktop_destination"){
               const notification=pending;
               pending=undefined;
@@ -44,5 +55,5 @@ export async function desktopPreview(page:Page,width:number,height:number,themeM
         },
         __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
       });
-    },{mode:themeMode,language});
+    },{mode:themeMode,language,firstRun});
 }

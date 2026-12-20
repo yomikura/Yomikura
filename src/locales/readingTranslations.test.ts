@@ -18,7 +18,7 @@ it("loads every offered language and keeps placeholders in every reading message
     }
   }
   for (const messages of [english,...locales.map(locale=>extraReadingCopy(locale)!)]) {
-    for(const key of ["dq_queue","dq_ready","dq_save"] as const) {
+    for(const key of ["dq_queue","dq_ready","dq_save","welcome_title","welcome_local_title","welcome_remote_title","welcome_preparing","welcome_summary"] as const) {
       expect(messages[key]).toMatch(/^[^*]*\*[^*]+\*[^*]*$/);
     }
   }

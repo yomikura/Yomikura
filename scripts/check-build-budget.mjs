@@ -116,7 +116,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 69 * 1024, // selected locale only, including device storage, queue controls and confirmations
+  readingTranslationPerLanguageBytes: 75 * 1024, // only the selected locale, including storage, queues and first-run recovery
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
