@@ -18,3 +18,9 @@
 @keyframes extension-orbit { to{ transform:rotate(1turn) } }
 @media(prefers-reduced-motion:reduce){ .extension-emblem>svg.animate-spin { animation:none!important } }
 :root.reduce-motion .extension-emblem>svg.animate-spin { animation:none!important }
+
+.room-extension-head, .room-extension-head > div { flex-wrap:wrap; gap:8px; }
+.room-extension-head h1 { overflow-wrap:anywhere; }
+.extension-query input { width:100%; padding-inline:40px 12px; }
+.extension-query:has(input:dir(rtl)) > svg { left:auto; right:12px; }
+.room-extension-totals { column-gap:12px; }

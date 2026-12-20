@@ -1,3 +1,6 @@
+import { desktopPreview } from "./fixtures/desktopPreview";
+import { translations } from "../../src/locales/translations";
+import type english from "../../src/locales/extensions/extensions-en";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { installTrackerFixture, trackerFixture } from "./fixtures/tracking";
@@ -170,3 +173,80 @@ for(const mode of ["no store","empty catalog","failed check"]){
     await page.screenshot({path:info.outputPath("catalog-"+mode.replace(" ","-")+".png")});
   });
 }
+
+for (const language of Object.keys(translations)) for (const desktop of [false, true]) {
+  test("extension scope and privacy · " + language + (desktop ? " desktop" : " web"), async ({page}, info) => {
+    const copy: typeof english = (await import("../../src/locales/extensions/extensions-" + language)).default;
+    if (desktop) await desktopPreview(page, 1024, 768, "dark", language);
+    else await page.setViewportSize({width: 1024, height: 768});
+    const backend = trackerFixture().backend;
+    await page.addInitScript(({language, backend, desktop}) => {
+      localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: {
+        language, serverBaseUrl: backend, activeProfileId: "first", profiles: [{id:"first", name:"Synthetic", url:backend}],
+        connectionStatus:"connected", mockMode:false, showNsfw:false, reducedMotion:true,
+        themeMode:desktop ? "dark" : "light", colorPalette:desktop ? "ember" : "forest",
+      } }));
+    }, {language, backend, desktop});
+    const state = await extensionFixture(page);
+    state.extensions[1].isNsfw = true;
+    await page.goto("/library");
+    const review = page.locator('a[href="/extensions?view=updates"]').first();
+    await expect(review).toBeVisible();
+    if (language !== "en") await expect(review).not.toHaveText("Review updates");
+    await expect(page.getByText(/Second source/)).toHaveCount(0);
+    await review.click();
+    const update = page.getByRole("button", {name:copy.updateAll.replace("{count}", "2"), exact:true});
+    const description = (count: number) => copy.scope.replace("{count}", String(count));
+    await expect(update).toHaveAccessibleDescription(description(1));
+    await expect(page.locator(".extension-catalog .yomi-catalog-item")).toHaveCount(1);
+    const search = page.getByRole("textbox", { name: copy.search, exact: true });
+    await search.fill("رحلة 海辺");
+    await expect(search).toHaveCSS("direction", "rtl");
+    await expect(update).toHaveAccessibleDescription(description(2));
+    await expect(page.getByText(copy.noMatch, {exact: true})).toBeVisible();
+    await page.getByRole("button", {name:copy.clear, exact:true}).press("Enter");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(update).toHaveAccessibleDescription(description(1));
+    await expect(page.getByText(/Second source/)).toHaveCount(0);
+    await expect(page.getByRole("button", {name:copy.showAdult, exact:true})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    if (["de","ja","ru"].includes(language)) await page.screenshot({path:info.outputPath("scope-" + language + ".png")});
+    expect(state.actions).toEqual([]);
+    await update.press("Enter");
+    await expect(page.getByText(copy.batchDone, {exact:true})).toBeVisible();
+    await expect(page.getByText(copy.hiddenName, {exact:true})).toBeVisible();
+    await expect(page.getByText(/Second source/)).toHaveCount(0);
+    expect(state.actions).toEqual([{ id:"first", patch:{ update:true } }, { id:"second", patch:{ update:true } }]);
+  });
+}
+
+test("hiding a restricted extension while updating also hides its name in the result", async ({page}) => {
+  const state = await extensionFixture(page);
+  state.extensions[1].isNsfw = true;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let requested = false;
+  await page.route("**/api/graphql", async route => {
+    if (route.request().postDataJSON().operationName === "ToggleExtensionInstall") {
+      requested = true;
+      await held;
+    }
+    return route.fallback();
+  });
+  try {
+    await page.goto("/extensions?view=updates");
+    await page.getByRole("button", {name:"Show 18+ extensions"}).click();
+    await page.getByRole("button", {name:"Update Second source"}).click();
+    await expect.poll(() => requested).toBe(true);
+    await page.getByRole("button", {name:"Hide 18+ extensions"}).click();
+    await expect(page.getByText(/Second source/)).toHaveCount(0);
+    release();
+    const result = page.getByRole("status").filter({ hasText:"Extension updated" });
+    await expect(result).toContainText("Hidden extension · Updated to 3.0");
+    await expect(page.getByText(/Second source/)).toHaveCount(0);
+    expect(state.actions).toEqual([{id:"second",patch:{update:true}}]);
+  } finally {
+    release();
+  }
+});
