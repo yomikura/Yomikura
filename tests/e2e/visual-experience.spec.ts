@@ -605,3 +605,55 @@ test("keyboard navigation keeps large shelves bounded", async ({ page, baseURL }
   await expect(first).toBeFocused();
   expect(await shelf.locator(".yomi-book").count()).toBeLessThan(100);
 });
+
+for(const width of [832,1024,1440])test("RTL shelf follows visual direction and keeps filter panel on screen at "+width,async({page,baseURL},info)=>{
+  await page.setViewportSize({width,height:768});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  // Force layout direction independently of comic reading mode and UI language.
+  await page.addInitScript(()=>{
+    if(document.documentElement)document.documentElement.dir="rtl";
+    else document.addEventListener("readystatechange",()=>{document.documentElement.dir="rtl"},{once:true});
+  });
+  await libraryFixture(page,512,baseURL!);
+  await expect(page.locator("html")).toHaveAttribute("dir","rtl");
+  const rail=page.getByRole("group",{name:"Library views"});
+  const active=rail.locator('[aria-pressed="true"]');
+  const check=async(name:string)=>{
+    await expect(active).toHaveAccessibleName(name);
+    await expect.poll(()=>active.evaluate(el=>{
+      const box=el.getBoundingClientRect(),row=el.closest(".collection-strip")!.getBoundingClientRect();
+      return Math.abs(box.left+box.width/2-row.left-row.width/2);
+    })).toBeLessThan(1.5);
+  };
+  await check("All");
+  await active.press("ArrowLeft");
+  await check("Collection 0");
+  await active.press("ArrowRight");
+  await check("All");
+  await active.press("End");
+  await check("On server");
+  await active.press("ArrowLeft");
+  await check("All");
+  await page.setViewportSize({width:width-64,height:768});
+  await check("All");
+  const filters=page.getByRole("button",{name:"Filters",exact:true});
+  await filters.press("Enter");
+  const panel=page.getByRole("region",{name:"Filters",exact:true});
+  await expect(panel).toBeFocused();
+  const box=await panel.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(width-64);
+  const navigation=page.locator(".yomi-compact-navigation");
+  if(await navigation.isVisible()){
+    const nav=await navigation.boundingBox();
+    expect(box!.y+box!.height).toBeLessThanOrEqual(nav!.y);
+    const last=panel.getByRole("checkbox").last();
+    await last.focus();
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport();
+    await last.click({trial:true});
+  }
+  await page.screenshot({path:info.outputPath("rtl-layout.png")});
+  await page.keyboard.press("Escape");
+  await expect(filters).toBeFocused();
+});

@@ -18,6 +18,9 @@ export function CollectionBar({ views, active, counts, select }: Props) {
   const {t,language}=useTranslation();
   const strip = useRef<HTMLDivElement>(null);
   const previous = useRef<string>();
+  // DOM scrollLeft runs from zero toward negative values on RTL rails.
+  // Centering and dragging use physical pixels, navigation uses reading order.
+  const direction = () => getComputedStyle(strip.current!).direction==="rtl" ? -1 : 1;
   const drag = useRef<{x: number; left: number; moved: boolean}>();
   const reduced = useSettingsStore(state => state.reducedMotion);
   const index = views.findIndex(view => view.id === active);
@@ -55,14 +58,15 @@ export function CollectionBar({ views, active, counts, select }: Props) {
       timer = window.setTimeout(() => {
         if (drag.current) return;
         const width = cycle();
-        const step = Math.floor((rail.scrollLeft + rail.clientWidth / 2) / width) - 1;
-        if (step && width > rail.clientWidth) rail.scrollLeft -= step * width;
+        const sign=direction();
+        const step = Math.floor((sign * rail.scrollLeft + rail.clientWidth / 2) / width) - 1;
+        if (step && width > rail.clientWidth) rail.scrollLeft -= sign * step * width;
       }, 120);
     };
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaX || !event.deltaY) return;
       event.preventDefault();
-      rail.scrollLeft += event.deltaY * (event.deltaMode ? 28 : 1);
+      rail.scrollLeft += direction() * event.deltaY * (event.deltaMode ? 28 : 1);
     };
     rail.addEventListener("wheel", wheel, { passive: false });
     rail.addEventListener("scroll", settle);
@@ -84,7 +88,7 @@ export function CollectionBar({ views, active, counts, select }: Props) {
       const point = e.changedTouches[0];
       if (!start || !point || point.identifier !== start.identifier) return;
       const dx = start.clientX - point.clientX;
-      if (Math.abs(dx) > Math.max(66, Math.abs(point.clientY - start.clientY) * 2)) shift(dx > 0 ? 1 : -1);
+      if (Math.abs(dx) > Math.max(66, Math.abs(point.clientY - start.clientY) * 2)) shift(dx * direction() > 0 ? 1 : -1);
       start = undefined;
     }
 
@@ -101,7 +105,7 @@ export function CollectionBar({ views, active, counts, select }: Props) {
       onKeyDown={e => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
         e.preventDefault();
-        const next = e.key === "Home" ? 0 : e.key === "End" ? size - 1 : (index + (e.key === "ArrowRight" ? 1 : -1) + size) % size;
+        const next = e.key === "Home" ? 0 : e.key === "End" ? size - 1 : (index + direction() * (e.key === "ArrowRight" ? 1 : -1) + size) % size;
         (strip.current!.children[1].children[next] as HTMLElement).focus({preventScroll:true});
         select(views[next].id || null);
       }}

@@ -29,14 +29,11 @@ export function LibraryToolbarPanel({ buttonRef, label, open, onOpenChange, trig
     // or be pinned to the top. Re-evaluate available room as it moves.
     const fit=()=>{
       const rect=button.current?.getBoundingClientRect();
-      if(!rect || getComputedStyle(element).position==="fixed"){
-        element.style.removeProperty("max-height");
-        element.style.removeProperty("top");
-        element.style.removeProperty("bottom");
-        return;
-      }
-      const below=innerHeight-rect.bottom-20, above=rect.top-20;
-      const up=below<Math.min(360,element.scrollHeight) && above>below;
+      if(!rect)return;
+      const limit=innerHeight-(document.querySelector(".yomi-compact-navigation")?.clientHeight??0);
+      const fixed=getComputedStyle(element).position==="fixed";
+      const below=limit-(fixed?Math.max(64,innerHeight*.15):rect.bottom)-20, above=rect.top-20;
+      const up=!fixed && below<Math.min(360,element.scrollHeight) && above>below;
       element.style.top=up?"auto":"";
       element.style.bottom=up?"calc(100% + 8px)":"";
       element.style.maxHeight="min(540px, 65dvh, "+Math.max(100,up?above:below)+"px)";
