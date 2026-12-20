@@ -7,7 +7,7 @@ const sourceId = "9007199254740993";
 const marker = "33333333-3333-4333-8333-333333333333";
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-async function setup(page: Page) {
+async function setup(page: Page, { openCatalog = true } = {}) {
   const books = ["Summer Rain","Moonlit","Moonlit","Starlight","Snow","Cedar"].map((title, i) => ({
     id: i+1, url:"/edition/"+(i+1),title, sourceId, inLibrary: i === 0, categories: i === 0 ? [1] : [] as number[],
   }));
@@ -64,8 +64,10 @@ async function setup(page: Page) {
     }
     await route.fulfill({json:{data}});
   });
-  await page.goto("/browse/"+sourceId);
-  await expect(button(page,"Default collection")).toBeVisible();
+  if (openCatalog) {
+    await page.goto("/browse/"+sourceId);
+    await expect(button(page,"Default collection")).toBeVisible();
+  }
   return {books,cats,log};
 }
 
@@ -317,10 +319,15 @@ test("Local loads covers near the viewport and reaches the last entry of a long 
 
 for(const enabled of [true,false]) {
   test("source sign-in stays on the verified server with WebView "+(enabled?"enabled":"disabled"),async ({page})=>{
-    await setup(page);
+    // Install the rejection before the first navigation. A still-loading setup
+    // catalog would otherwise receive a challenge intended for source 20.
+    await setup(page, { openCatalog: false });
     await page.route("**/api/graphql",async route=>{
       const {operationName,variables}=route.request().postDataJSON();
-      if(operationName==="FetchSourceManga") return route.fulfill({json:{errors:[{message:"403 Forbidden"}]}});
+      if(operationName==="FetchSourceManga") {
+        expect(variables.input.source).toBe("20");
+        return route.fulfill({json:{errors:[{message:"403 Forbidden"}]}});
+      }
       if(operationName==="GetSourceSignIn") {
         expect(variables.id).toBe("20");
         return route.fulfill({json:{data:{source:{id:"20",homeUrl:"https://fixture.example/catalog"},settings:{kcefEnabled:enabled}}}});
