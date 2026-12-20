@@ -2,6 +2,12 @@ import alertCopy from "./alerts/ru.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_chapters: "Проверить новые главы",
+  check_chapters_busy: "Проверка глав…",
+  check_added: "Добавлено глав: {count}",
+  check_none: "Новых глав нет.",
+  check_done: "Данные книги и главы обновлены.",
+  check_failed: "Сбой обновления. Прогресс сохранён.",
   prefs_find: "Найти настройку",
   notify_wait: "Ожидание разрешения…",
   notify_sending: "Отправка теста…",

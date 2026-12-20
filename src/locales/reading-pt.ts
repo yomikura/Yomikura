@@ -2,6 +2,12 @@ import alertCopy from "./alerts/pt.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_chapters: "Verificar novos capítulos",
+  check_chapters_busy: "Verificando capítulos…",
+  check_added: "Adicionados à lista: {count}",
+  check_none: "Nenhum capítulo novo.",
+  check_done: "Detalhes e capítulos atualizados.",
+  check_failed: "Não foi possível atualizar o livro. Seu progresso foi mantido.",
   prefs_find: "Buscar configuração",
   notify_wait: "Aguardando permissão…",
   notify_sending: "Enviando teste…",

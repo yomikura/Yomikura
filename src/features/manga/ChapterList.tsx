@@ -6,7 +6,7 @@ import { useChapterGroups } from "./useChapterGroups";
 import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Check, Download, Grid2X2, List, MoreHorizontal, Search, SlidersHorizontal, X } from "lucide-react";
+import { LoaderCircle, RefreshCw, Bookmark, Check, Download, Grid2X2, List, MoreHorizontal, Search, SlidersHorizontal, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { canSaveBrowserChapters, useDownloadStore } from "../../stores/useDownloadStore";
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
@@ -42,6 +42,8 @@ export interface Chapter {
 }
 
 interface ChapterListProps {
+  checkChapters?: () => void;
+  refreshing?: "book" | "chapters";
   chapters: Chapter[];
   mangaTitle?: string;
   mangaId?: number;
@@ -55,7 +57,7 @@ const chapterFilters = [
   ["bookmarked", "chapter_bookmarked"], ["downloaded", "downloaded"],
 ] as const;
 
-export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceId, onAdd, offline = false }: ChapterListProps) {
+export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, mangaId, displayKey, sourceId, onAdd, offline = false }: ChapterListProps) {
   // Locale and display format can change while this list stays mounted.
   const { t } = useTranslation();
   useSettingsStore((state) => state.experience.chapterDateFormat);
@@ -256,6 +258,12 @@ export function ChapterList({ chapters, mangaTitle, mangaId, displayKey, sourceI
           <div className="yomi-chapter-toolbar-heading">
             <h3 id={headingId} className="font-semibold text-slate-100">{t(chapters.length === 1 ? "chapter_list_one" : "chapter_list_many", { count: chapters.length })}</h3>
 
+            {checkChapters && !selecting && <button type="button" className="yomi-icon-button"
+              aria-label={t("check_chapters")} data-tooltip={t(refreshing ? "check_chapters_busy" : "check_chapters")}
+              aria-disabled={!!refreshing} aria-busy={refreshing==="chapters"} onClick={checkChapters}>
+              {refreshing==="chapters" ? <LoaderCircle aria-hidden="true" className="animate-spin"/> : <RefreshCw aria-hidden="true"/>}
+            </button>}
+            {refreshing && <span role="status" className="sr-only">{t("check_chapters_busy")}</span>}
             {missingCount > 0 && <p className="text-xs text-amber-300">{t(missingCount === 1 ? "chapter_missing_one" : "chapter_missing_many", { count: missingCount })}</p>}
           </div>
           {selecting ? <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("chapter_selection")}>

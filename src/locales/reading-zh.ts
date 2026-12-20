@@ -2,6 +2,12 @@ import alertCopy from "./alerts/zh.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_chapters: "检查新章节",
+  check_chapters_busy: "正在检查章节…",
+  check_added: "列表新增章节：{count}",
+  check_none: "列表中没有新增章节。",
+  check_done: "书籍信息和章节已刷新。",
+  check_failed: "刷新失败。阅读进度已保留。",
   prefs_find: "查找设置",
   notify_wait: "正在等待授权…",
   notify_sending: "正在发送测试通知…",

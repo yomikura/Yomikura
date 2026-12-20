@@ -1,6 +1,6 @@
 import type { GraphQLClient } from "graphql-request";
 import { LibraryGraphqlTransport, type GraphqlOptions } from "./transport";
-import { getSdk } from "./generated/graphql";
+import { getSdk, type GetMangaDetailsQuery } from "./generated/graphql";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { validateServerBaseUrl } from "../../config/server";
 import { mockSdk } from "./mockSdk";
@@ -13,7 +13,7 @@ const metadataContexts = new WeakMap<object, MetadataContext>();
 export const sdkMetadataContext = (sdk: object) => metadataContexts.get(sdk);
 
 // This is an unauthenticated client since Suwayomi typically relies on network access/CORS configuration
-export function createGraphqlClient(endpoint: string, options?: ClientOptions, mode?: "live" | "demo") {
+export function createGraphqlClient(endpoint: string, options?: ClientOptions, mode?: "live" | "demo", validateBook?: (result: GetMangaDetailsQuery) => void) {
   try {
     const isMockMode = mode ? mode === "demo" : useSettingsStore.getState().mockMode;
     if (isMockMode) {
@@ -56,7 +56,14 @@ export function createGraphqlClient(endpoint: string, options?: ClientOptions, m
   };
   const categories = sdk.GetCategories.bind(sdk), details = sdk.GetMangaDetails.bind(sdk);
   sdk.GetCategories = (...args: Parameters<typeof categories>) => metadataRead(scope, "categories", async () => { const value = await categories(...args); await verify(); return value; }, { preferSaved: preferSaved(), signal: args[2] });
-  sdk.GetMangaDetails = (...args: Parameters<typeof details>) => metadataRead(scope, `manga:${args[0].id}`, async () => { const value = await details(...args); await verify(); return value; }, { preferSaved: preferSaved(), signal: args[2] });
+  sdk.GetMangaDetails = (...args: Parameters<typeof details>) => metadataRead(scope, `manga:${args[0].id}`, async () => {
+    const value = await details(...args);
+    await verify();
+    // Verify source refreshes before metadataRead persists a replacement.
+    if (value.manga.id !== args[0].id) throw Error("Book changed");
+    validateBook?.(value);
+    return value;
+  }, { preferSaved: preferSaved(), signal: args[2] });
   metadataContexts.set(sdk, { scope, preferSaved, verify });
   return sdk;
 }

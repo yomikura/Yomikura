@@ -2,6 +2,12 @@ import { alertPrompts } from "./alertPrompts";
 import alertCopy from "./alerts/en.json";
 export default {
   ...alertPrompts,
+  check_chapters: "Check for new chapters",
+  check_chapters_busy: "Checking chapters…",
+  check_added: "Added to the chapter list: {count}",
+  check_none: "No additions to the chapter list.",
+  check_done: "Book details and chapters refreshed.",
+  check_failed: "The source couldn’t refresh this book. Your saved progress is kept.",
   prefs_find: "Find a setting",
   notify_wait: "Waiting for permission…",
   notify_sending: "Sending test…",

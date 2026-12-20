@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { openSourceInDesktop, refreshBookFromSource, safeSourceUrl } from "./bookActions";
+import { addedChapters, openSourceInDesktop, refreshBookFromSource, safeSourceUrl } from "./bookActions";
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: native.invoke }));
 beforeEach(() => vi.clearAllMocks());
@@ -31,4 +31,16 @@ it("refreshes metadata and the chapter list without sending reading-progress cha
 it.each([null, { manga: { id: 100 }, chapters: [] }])("does not report an unconfirmed book refresh as successful", async (fetchMangaAndChapters) => {
   const sdk = { RefreshMigrationTarget: vi.fn().mockResolvedValue({ fetchMangaAndChapters }) };
   await expect(refreshBookFromSource(sdk, 42)).rejects.toThrow(/did not confirm/i);
+});
+
+it("counts added IDs across reordering and same-size replacements",()=>{
+  expect(addedChapters([{id:"1"},{id:3}],[{id:1},{id:2}],[{id:2},{id:1}])).toBe(1);
+  expect(addedChapters([{id:1}],[{id:1}],[{id:1}])).toBe(0);
+});
+it("rejects missing, duplicated and inconsistent chapter responses",()=>{
+  const ids=[{id:1},{id:2}];
+  for(const list of [[],[{id:1},{id:1}], [{id:1},{id:3}], [{id:1},{id:NaN}]]){
+    expect(()=>addedChapters([],ids,list)).toThrow();
+    expect(()=>addedChapters([],list,ids)).toThrow();
+  }
 });

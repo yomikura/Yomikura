@@ -1,3 +1,4 @@
+import { isSelectedLibrary } from "../../api/suwayomi/libraryUpdateState";
 import { classifySourceProblem } from "../../api/suwayomi/errors";
 import { Waiting, Opening } from "../../components/ui/Waiting";
 import { BookTitle, useCopyTitle } from "./BookTitle";
@@ -5,7 +6,7 @@ import { ReadingAvailability } from "../library/ReadingAvailability";
 import {releaseEstimate} from "../insights/libraryInsights";
 import { LibraryEntryDialog } from "../../components/library/LibraryEntryDialog";
 import { PullRefresh } from "../../components/library/RefreshActions";
-import { lazy, Suspense, useMemo, useState, useEffect, useRef, type CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowRightLeft, Check, Copy, ExternalLink, Link2, MoreHorizontal, Play, RefreshCw, Tag } from "lucide-react";
@@ -23,12 +24,12 @@ import { progressBackend } from "../../api/suwayomi/backendIdentity";
 import { bookPolicy } from "../manga/chapterPolicy";
 import { getProgressHeads } from "../../api/suwayomi/progressStorage";
 import { BookNotes } from "./BookNotes";
-import { refreshBookFromSource, safeSourceUrl } from "./bookActions";
+import { addedChapters, refreshBookFromSource, safeSourceUrl } from "./bookActions";
 import { useFeedback } from "../../components/ui/FeedbackProvider";
 
 import { LibraryCover } from "../../components/library/LibraryCover";
 import { DEFAULT_BOOK_COVER, missingCoverFor } from "../../theme/palettes";
-import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
+import { currentAuthRevision, useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { isMetadataSnapshot, metadataScope } from "../../api/suwayomi/libraryMetadata";
 import { BookBackLink } from "../../app/BookNavigation";
 import { metadataSearchLink } from "../library/libraryMetadataSearch";
@@ -53,7 +54,7 @@ export default function MangaDetailPage() {
   const { serverBaseUrl, mockMode, activeProfileId, chapterPolicies, experience, connectionStatus, colorPalette, coverDynamicTheme: coverAccentEnabled } = useSettingsStore();
   const { notify } = useFeedback();
   const copyTitle = useCopyTitle();
-  const [synopsisOpen, setSynopsisOpen] = useState(false), [refreshing, setRefreshing] = useState(false);
+  const [synopsisOpen, setSynopsisOpen] = useState(false), [refreshing, setRefreshing] = useState<"book"|"chapters">();
   const [fullTitle, setFullTitle] = useState(false);
   const overview = useRef<HTMLElement>(null);
   const [panel, setPanel] = useState<"cover" | "notes" | "tracking" | "categories" | "membership" | "add" | "migration" | null>(null);
@@ -82,7 +83,7 @@ export default function MangaDetailPage() {
     queryKey: ["manga", mangaId, serverBaseUrl, mockMode],
     structuralSharing: false,
     retry: (attempt) => !cachedChapters.some((chapter) => String(chapter.mangaId) === mangaId) && attempt < 2,
-    queryFn: () => sdk.GetMangaDetails({ id: parseInt(mangaId!) }),
+    queryFn: ({signal}) => sdk.GetMangaDetails({ id: Number(mangaId) }, undefined, signal),
     enabled: !!serverBaseUrl && !!mangaId,
   });
   const isOfflineMode = !mockMode && (connectionStatus !== "connected" || isMetadataSnapshot(data) || isError);
@@ -266,20 +267,61 @@ export default function MangaDetailPage() {
     return () => observer.disconnect();
   }, [mangaId, policyBackend.key, policyBackend.libraryId, !!manga, isLoading]);
   const sourceUrl = safeSourceUrl(data?.manga?.realUrl);
-  const refreshBook = async () => {
-    if (refreshing || isOfflineMode) return;
-    setRefreshing(true);
+  const check = useRef<AbortController>();
+  useLayoutEffect(() => {
+    setRefreshing(undefined);
+    return () => {
+      check.current?.abort();
+      check.current = undefined;
+    };
+  }, [mangaId, policyBackend, activeProfileId, authRevision, connectionStatus, experience.incognito, experience.privacyCurtain]);
+  const refreshBook = async (chaptersOnly = false) => {
+    if (check.current || isOfflineMode || discovery.isFetching || loadingDetails || !data) return;
+    const controller = new AbortController();
+    const current = () => {
+      const state = useSettingsStore.getState();
+      return !controller.signal.aborted && isSelectedLibrary(policyBackend) &&
+        state.activeProfileId === activeProfileId && currentAuthRevision() === authRevision &&
+        state.connectionStatus === connectionStatus && state.experience.incognito === experience.incognito &&
+        state.experience.privacyCurtain === experience.privacyCurtain;
+    };
+    if (!current()) return;
+    check.current = controller;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]);
+    setRefreshing(chaptersOnly ? "chapters" : "book");
     try {
-      await refreshBookFromSource(sdk, parsedMangaId);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["updates", policyBackend.key, policyBackend.libraryId] }),
-        queryClient.invalidateQueries({ queryKey: ["manga", mangaId, serverBaseUrl, mockMode] }),
-        queryClient.invalidateQueries({ queryKey: ["library"] }),
-      ]);
-      notify("Book details and chapters refreshed.", "success");
+      const reported = await refreshBookFromSource(sdk, parsedMangaId, chaptersOnly, signal);
+      if (!current()) return;
+      const key = ["manga", mangaId, serverBaseUrl, mockMode];
+      // A focus refetch may have read the old list before the source replied.
+      // Abort its snapshot write too. A later competing read owns its own result.
+      const target = {queryKey:key, exact:true};
+      await queryClient.cancelQueries(target);
+      if (!current()) return;
+      const before = queryClient.getQueryData(key);
+      const unchanged = () => current() && !queryClient.isFetching(target) && before === queryClient.getQueryData(key);
+      let count = 0;
+      const validate = (fresh: typeof data) => {
+        if (!unchanged() || fresh.manga.id !== parsedMangaId || fresh.manga.sourceId !== data.manga.sourceId ||
+            fresh.manga.realUrl !== data.manga.realUrl) throw Error("Book changed");
+        count = addedChapters(chapters, reported, fresh.manga.chapters.nodes);
+      };
+      const client = createGraphqlClient(graphqlEndpoint, {libraryId:policyBackend.libraryId}, mockMode ? "demo" : "live", validate);
+      const fresh = await client.GetMangaDetails({id:parsedMangaId}, undefined, signal);
+      if (isMetadataSnapshot(fresh) || !unchanged()) throw Error("Missing live chapter list");
+      if (mockMode) validate(fresh);
+      queryClient.setQueryData(key, fresh);
+      void queryClient.invalidateQueries({queryKey:["updates",policyBackend.key,policyBackend.libraryId]});
+      void queryClient.invalidateQueries({queryKey:["library"]});
+      notify(t(count ? "check_added" : chaptersOnly ? "check_none" : "check_done",{count}),"success");
+    } catch {
+      if (current()) notify(t("check_failed"),"error");
+    } finally {
+      if (check.current === controller) {
+        check.current = undefined;
+        setRefreshing(undefined);
+      }
     }
-    catch { notify("The source couldn’t refresh this book. Your saved progress is kept.", "error"); }
-    finally { setRefreshing(false); }
   };
 
   if (isLoading) return <div className="yomi-workspace">
@@ -328,7 +370,7 @@ export default function MangaDetailPage() {
             <button type="button" className="yomi-icon-button" aria-label="Edit categories" data-tooltip="" aria-haspopup="dialog"
               onClick={() => setPanel("categories")}><Tag aria-hidden="true" /></button>
           </>}
-          <button type="button" className="yomi-icon-button" aria-label={t("refresh_book")} data-tooltip={isOfflineMode ? "Reconnect to refresh this book and its chapters" : t("refresh_book")} disabled={refreshing || isOfflineMode} onClick={() => void refreshBook()}><RefreshCw aria-hidden="true" className={refreshing ? "animate-spin" : ""} /></button>
+          <button type="button" className="yomi-icon-button" aria-label={t("refresh_book")} data-tooltip={isOfflineMode ? "Reconnect to refresh this book and its chapters" : t("refresh_book")} disabled={!!refreshing || isOfflineMode || discovery.isFetching || loadingDetails} onClick={() => void refreshBook()}><RefreshCw aria-hidden="true" className={refreshing==="book" ? "animate-spin" : ""} /></button>
         </div>
             <div className="yomi-book-intro">
               <div className="yomi-book-intro-cover">
@@ -481,7 +523,8 @@ export default function MangaDetailPage() {
                 />
               </div>
             ) : (
-              <ChapterList key={displayKey ?? parsedMangaId} displayKey={displayKey} sourceId={manga.sourceId == null ? undefined : String(manga.sourceId)}
+              <ChapterList checkChapters={!isOfflineMode && !loadingDetails ? () => void refreshBook(true) : undefined}
+                refreshing={refreshing} key={displayKey ?? parsedMangaId} displayKey={displayKey} sourceId={manga.sourceId == null ? undefined : String(manga.sourceId)}
                 onAdd={!isOfflineMode && manga.inLibrary === false ? () => setPanel("add") : undefined} chapters={projectedChapters} mangaTitle={manga.title} mangaId={parsedMangaId} offline={isOfflineMode} />
             )}
           </div>

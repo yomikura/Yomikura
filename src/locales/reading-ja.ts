@@ -2,6 +2,12 @@ import alertCopy from "./alerts/ja.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_chapters: "新しい章を確認",
+  check_chapters_busy: "章を確認中…",
+  check_added: "一覧に追加された章：{count}",
+  check_none: "新しい章はありません。",
+  check_done: "作品情報と章を更新しました。",
+  check_failed: "更新できませんでした。読書の進捗は保持されています。",
   prefs_find: "設定を検索",
   notify_wait: "許可を待っています…",
   notify_sending: "テスト送信中…",

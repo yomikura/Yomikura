@@ -88,6 +88,12 @@ The sidebar, compact navigation, Quick Open destinations and Alt+1–5 use the l
 - **In preferences** Library layout, filters and sorting use profile, endpoint, demo status and library identity. Remember last selected collection is optional and off by default. It stores a stable collection ID when available, never a position in the tab strip. Dynamic grouping labels, typed searches, scroll positions, open menus and bulk selections are excluded. A confirmed missing collection falls back to All. Device-wide preferences such as cover density remain shared.
 - **On the Web** an explicit search or metadata filter can already be part of the URL. Navigation does not add the query to saved book links. A submitted search can reload in its original tab with a matching owner. The tab stores a session identifier and scope for this check. The browser history entry carries an opaque identifier for the submitted search and a local profile/library marker for metadata filters. Changing account, library, profile or privacy mode retires the active navigation memory. Incognito and privacy-curtain mode disable collection memory.
 
+### Checking a single chapter list
+
+The action beside the chapter count asks the selected Suwayomi source for chapters only. The header and pull gesture still request book details and chapters together. Both controls share one pending action, keep existing rows usable, and wait for a live readback of the same edition. The list is checked against the chapter IDs in the source response before replacing the cached snapshot. The addition count compares IDs across the full list, including rows hidden by filters. Neither action starts a library-wide update or marks a chapter read.
+
+Changing the book, connection, account or privacy mode retires the request in this window. A server operation already submitted may finish independently. The next visit can read that server state. A previous automatic read cannot overwrite the verified list after a manual check.
+
 ### System notifications
 
 Web and Windows use the same [bundled notification text](../src/locales/alerts/en.json). The Windows host selects its own text from a language code, escapes it for the toast and maps fixed action identifiers to approved destinations. The browser sends localized labels separately from the worker's action identifiers. English confirmation text remains available if an action arrives before the selected language has loaded.

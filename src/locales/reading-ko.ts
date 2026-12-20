@@ -2,6 +2,12 @@ import alertCopy from "./alerts/ko.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  check_chapters: "새 회차 확인",
+  check_chapters_busy: "회차 확인 중…",
+  check_added: "목록에 추가된 회차: {count}",
+  check_none: "새 회차가 없습니다.",
+  check_done: "작품 정보와 회차를 새로고침했습니다.",
+  check_failed: "새로고침하지 못했습니다. 읽기 진행 상황은 유지됩니다.",
   prefs_find: "설정 찾기",
   notify_wait: "권한 대기 중…",
   notify_sending: "테스트 전송 중…",
