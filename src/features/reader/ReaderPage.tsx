@@ -157,8 +157,6 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   },[]);
   const preloadCount = inView ? allowedPreloadPages(experience.downloads, network.connection) : 0;
 
-  const { downloadChapter, cachedChapters } = useDownloadStore();
-
   const [showOverlay, setShowOverlay] = useState(!readerPreferences.startHidden);
   const bookmarkRevision=useRef(0);
   const [overrides, setBookmarks] = useState<Record<number, {revision:number;value:boolean}>>({});
@@ -289,6 +287,11 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   const stripPageGap = Math.max(0, Math.min(MAX_STRIP_PAGE_GAP, override?.stripPageGap ?? readerPreferences.stripPageGap));
   const pageTransition = override?.pageTransition ?? globalPageTransition;
   const effectiveAutoDownloadCount = override?.autoDownloadCount ?? autoDownloadCount;
+  // Transfer progress belongs to the picker. The reading surface only needs
+  // completed chapter IDs while automatic downloads are enabled.
+  const cachedChapterIds = useDownloadStore(state =>
+    effectiveAutoDownloadCount > 0 ? state.cachedChapterIds : undefined);
+  const downloadChapter = useDownloadStore(state => state.downloadChapter);
   const effectiveImageFilters = override?.imageFilters
     ? { ...globalImageFilters, ...override.imageFilters }
     : globalImageFilters;
@@ -538,7 +541,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
 
     const idx = available.findIndex(c => c.id === activeChapter.id);
     if (idx === -1) return;
-    const saved = (id: number) => cachedChapters.some((chapter) => chapter.id === id) || available.some((chapter) => chapter.id === id && chapter.isDownloaded);
+    const saved = (id: number) => cachedChapterIds?.has(id) || available.some((chapter) => chapter.id === id && chapter.isDownloaded);
     if (!available[idx + 1] || !saved(activeChapter.id) || !saved(available[idx + 1].id)) return;
     const nextChapters = available.slice(idx + 1, idx + 1 + effectiveAutoDownloadCount);
 
@@ -557,7 +560,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     };
 
     void triggerDownloads();
-  }, [deviceWindow,incognitoAtEntry,activeChapter?.id, effectiveAutoDownloadCount, readingSequence.data, cachedChapters, downloadChapter, progressTarget, experience.downloads, network.connection, network.revision]);
+  }, [deviceWindow,incognitoAtEntry,activeChapter?.id, effectiveAutoDownloadCount, readingSequence.data, cachedChapterIds, downloadChapter, progressTarget, experience.downloads, network.connection, network.revision]);
 
   const getNextSiblingId = useCallback(
     (afterChapterId: number) => {
