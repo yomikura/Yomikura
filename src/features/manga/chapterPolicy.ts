@@ -33,17 +33,28 @@ export function countPossibleMissingChapters(chapters: ReadonlyArray<Pick<Policy
   const order = chapters.map((chapter) => chapter.sourceOrder);
   if (order.some((value) => !Number.isSafeInteger(value)) || new Set(order).size !== order.length) return 0;
   const sorted = [...chapters].sort((a, b) => a.sourceOrder! - b.sourceOrder!);
-  let count = 0, sectionCount = 0, uncertain = false;
+  let count = 0, uncertain = false;
   let previous: number | undefined, section: string | undefined;
-  const seen = new Set<number>();
+  // Only count unseen numbers inside a supported jump. Merge overlapping
+  // jumps without expanding large gaps or bridging across specials.
+  const reach = new Map<number,number>();
+  const missing = () => {
+    if (uncertain) return 0;
+    let result = 0, end = -1, last = -1;
+    for (const n of [...reach.keys()].sort((a,b)=>a-b)) {
+      if (n <= end) result += n-last-1;
+      end = Math.max(end, reach.get(n)!);
+      last = n;
+    }
+    return result;
+  };
   for (const chapter of sorted) {
     const nextSection = chapterSection(chapter.name);
     if (section && nextSection && section !== nextSection) {
-      count += uncertain ? 0 : sectionCount;
-      sectionCount = 0;
+      count += missing();
+      reach.clear();
       uncertain = false;
       previous = undefined;
-      seen.clear();
     }
     section = nextSection ?? section;
     const number = Math.floor(chapter.chapterNumber);
@@ -52,13 +63,13 @@ export function countPossibleMissingChapters(chapters: ReadonlyArray<Pick<Policy
       continue;
     }
     if (previous !== undefined) {
-      if (number < previous && number > 1 && !seen.has(number)) uncertain = true;
-      sectionCount += Math.max(0, number - previous - 1);
+      if (number < previous && number > 1 && !reach.has(number)) uncertain = true;
+      if (number > previous + 1) reach.set(previous, Math.max(number, reach.get(previous)!));
     }
-    seen.add(number);
+    if (!reach.has(number)) reach.set(number, number);
     previous = number;
   }
-  return count + (uncertain ? 0 : sectionCount);
+  return count + missing();
 }
 export function normalizeChapterPolicy(value?: Partial<ChapterPolicy>): ChapterPolicy {
   const preferred = Array.isArray(value?.preferred)

@@ -1,3 +1,4 @@
+import type {ChapterFacts} from "./chapterFacts";
 import {SpiritVisit} from "../../components/spirit/EmptySpirit";
 import { DeskButton } from "../desk/DeskButton";
 import { matchesRule, rulePrefix, useSmartShelves } from "./smartRules";
@@ -306,6 +307,28 @@ export default function LibraryPage() {
     return Array.from(uniqueById.values());
   },[libData,mockMode,demoProgress.data]);
 
+  const [inspectGaps,setInspectGaps]=useState(false);
+  const needGaps=!!activeRule?.gaps || !!editor && inspectGaps;
+  const needsFacts=!!ruleOwner && (needGaps || !!activeRule?.run || editor===ruleOwner);
+  const [attempt,retryFacts]=useState(0);
+  // Discard results synchronously on any inventory, owner or scope change.
+  const request=useMemo(()=>needsFacts && backend ? {backend,allBooks,cachedChapters,needGaps} : null,
+    [needsFacts,backendKey,ruleOwner,allBooks,cachedChapters,needGaps,attempt]);
+  const [scan,scanned]=useState<{request:typeof request; facts?:ChapterFacts}>();
+  useEffect(()=>{
+    if(!request){scanned(undefined);return}
+    const task=new AbortController();
+    void import("./chapterFacts").then(({chapterFacts})=>chapterFacts(request.backend,request.allBooks,
+      request.cachedChapters,request.needGaps,task.signal)).then(facts=>{
+        if(!task.signal.aborted)scanned({request,facts});
+      },()=>{if(!task.signal.aborted)scanned({request})});
+    return ()=>task.abort();
+  },[request]);
+  const facts=scan?.request===request?scan?.facts:undefined;
+  const scanError=!!request && scan?.request===request && !facts;
+  const checking=!!(activeRule?.run || activeRule?.gaps) && !facts && !!request;
+  const retryScan=()=>retryFacts(n=>n+1);
+
   // Extract and filter mangas
   const mangas: LibraryManga[] = useMemo(() => {
     if (bookmarksUnavailable || (isOfflineMode && filterChoices.completed !== "any")) return [];
@@ -335,7 +358,7 @@ export default function LibraryPage() {
     if (activeCategoryId !== null && activeCategoryId !== undefined) {
       if (String(activeCategoryId).startsWith(rulePrefix)) {
         if (!activeRule) return [];
-        filtered=filtered.filter(book => matchesRule(book,activeRule,localDownloadCounts.get(String(book.id))??0,today));
+        filtered=filtered.filter(book => matchesRule(book,activeRule,localDownloadCounts.get(String(book.id))??0,today,facts));
       } else if (isGroup(activeCategoryId)) {
         const group = groups.buckets.get(String(activeCategoryId));
         filtered = filtered.filter(book => group?.members.has(book.id));
@@ -379,7 +402,7 @@ export default function LibraryPage() {
       fetchedAt: parseHistoryTimestamp(m.latestFetchedChapter?.fetchedAt),
       addedAt: parseHistoryTimestamp(m.inLibraryAt),
     }));
-  }, [allBooks, activeRule, today, groups, matchesSearch, bookmarksUnavailable, isOfflineMode, downloadedFallback, cachedChapters, activeCategoryId, localDownloadCounts, mockMode, demoProgress.data, bookmarkedIds, metadata, metadataActive, JSON.stringify(filterChoices)]);
+  }, [allBooks, activeRule, facts, today, groups, matchesSearch, bookmarksUnavailable, isOfflineMode, downloadedFallback, cachedChapters, activeCategoryId, localDownloadCounts, mockMode, demoProgress.data, bookmarkedIds, metadata, metadataActive, JSON.stringify(filterChoices)]);
 
   const gridReading = !experience.incognito && libraryViewMode === "grid" && !isSelectMode;
   const { data: readingHistory } = useQuery({
@@ -534,7 +557,7 @@ export default function LibraryPage() {
     setView({ activeCategoryId:id, grouping:id && !isGroup(id) ? "collections" : grouping });
   };
   useLayoutEffect(() => {
-    if (!pendingShelf.current || isLoading || needsBookmarks && bookmarks.isPending) return;
+    if (!pendingShelf.current || checking || isLoading || needsBookmarks && bookmarks.isPending) return;
     pendingShelf.current = false;
     window.scrollTo({top:shelves.get(shelfPosition) ?? 0,behavior:"instant"});
     if (list.current && !experience.incognito && !useSettingsStore.getState().reducedMotion &&
@@ -542,7 +565,7 @@ export default function LibraryPage() {
       list.current.getAnimations().forEach(animation=>animation.cancel());
       list.current.animate([{opacity:.6,translate:"0 4px"},{opacity:1,translate:"none"}],{duration:160,easing:"ease-out"});
     }
-  },[shelfPosition,isLoading,needsBookmarks,bookmarks.isPending,experience.incognito]);
+  },[shelfPosition,checking,isLoading,needsBookmarks,bookmarks.isPending,experience.incognito]);
 
   if (!serverBaseUrl) {
     return (
@@ -707,7 +730,10 @@ export default function LibraryPage() {
             </button>
           </div>
         )}
-        {String(activeCategoryId).startsWith(rulePrefix) && raw===undefined && ruleOwner ? <Waiting message="wait_library" shape="shelf"/> :
+        {activeRule?.gaps && facts && <p className="yomi-saved-library-notice">{t("smart_checked",{count:facts.checked,total:allBooks.length})}</p>}
+        {checking ? scanError ? <button className={secondaryButton} onClick={retryScan}>{t("wait_chapters_failed")} · {t("retry")}</button>
+          : <Waiting message="wait_books" shape="shelf"/> :
+          String(activeCategoryId).startsWith(rulePrefix) && raw===undefined && ruleOwner ? <Waiting message="wait_library" shape="shelf"/> :
           String(activeCategoryId).startsWith(rulePrefix) && (!activeRule || downloadedFallback) ?
           <button className="yomi-button yomi-button-secondary" onClick={clearLibraryFilters}>{t("clear_filters")}</button>
         : needsBookmarks && isOfflineMode ? (
@@ -773,7 +799,7 @@ export default function LibraryPage() {
         </Suspense>}
       {/* Categories management dialog */}
       {editor && editor === ruleOwner && backend && (raw===undefined ? <Opening close={()=>setEditor("")}/> : <Suspense fallback={<Opening close={()=>setEditor("")}/>}>
-        <SmartShelves key={editor} owner={editor} raw={raw} update={update} refresh={refresh} active={activeCategoryId}
+        <SmartShelves facts={facts} inspect={setInspectGaps} error={scanError} retry={retryScan} key={editor} owner={editor} raw={raw} update={update} refresh={refresh} active={activeCategoryId}
           current={()=>isSelectedLibrary(backend) && !useSettingsStore.getState().experience.incognito &&
             activeProfileId===useSettingsStore.getState().activeProfileId}
           books={allBooks} copies={localDownloadCounts} close={()=>setEditor("")} select={selectShelf}/>

@@ -1,3 +1,4 @@
+import type {ChapterFacts} from "./chapterFacts";
 import { PaletteLandscape } from "../../components/PaletteLandscape";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { paletteFor } from "../../theme/palettes";
@@ -9,12 +10,13 @@ import { decodeRules, matchesRule, nameKey, saveRules, validRule, type Rule, typ
 import "./smartShelves.css";
 
 type Props = {
+  facts?:ChapterFacts; inspect:(enabled:boolean)=>void; error:boolean; retry:()=>void;
   owner:string; raw:string|null; active:unknown; current:()=>boolean;
   books:SmartBook[]; copies:Map<string,number>; close:()=>void;
   select:(id:string|null)=>void; update:(value:string)=>void; refresh:()=>Promise<void>;
 };
 
-export default function SmartShelves({owner,raw,active,current,books,copies,close,select,update,refresh}:Props) {
+export default function SmartShelves({facts,inspect,error,retry,owner,raw,active,current,books,copies,close,select,update,refresh}:Props) {
   const {t}=useTranslation();
   const palette=useSettingsStore(s=>s.colorPalette);
   const [base]=useState(raw);
@@ -27,6 +29,12 @@ export default function SmartShelves({owner,raw,active,current,books,copies,clos
   const [idle,days]=useState(initial?.idle.toString()??"0");
   const [completed,finish]=useState(initial?.completed??false);
   const [device,local]=useState(initial?.device??false);
+  const [run,setRun]=useState(initial?.run??false);
+  const [gaps,setGaps]=useState(initial?.gaps??false);
+  useLayoutEffect(()=>{
+    inspect(gaps);
+    return ()=>inspect(false);
+  },[gaps,inspect]);
   const [removing,remove]=useState(false);
   const [busy,pending]=useState(false);
   const [failure,fail]=useState(false);
@@ -40,20 +48,20 @@ export default function SmartShelves({owner,raw,active,current,books,copies,clos
     input.current?.focus();
     return ()=>{mounted.current=false; node.close()};
   },[]);
-  const rule={id:editing??"smart:custom:draft",name:name.trim(),min:Number(min),max:max===""?undefined:Number(max),idle:Number(idle),completed,device};
+  const rule={id:editing??"smart:custom:draft",name:name.trim(),min:Number(min),max:max===""?undefined:Number(max),idle:Number(idle),completed,device,run:run?true as const:undefined,gaps:gaps?true as const:undefined};
   const valid=validRule({...rule,name:"draft"});
   const duplicate=rules?.some(r=>r.id!==editing && nameKey(r.name)===nameKey(rule.name));
   const full=!editing && rules?.length===50;
   const now=Date.now();
-  const matches=valid?books.filter(b=>matchesRule(b,rule,copies.get(String(b.id))??0,now)):[];
+  const matches=valid?books.filter(b=>matchesRule(b,rule,copies.get(String(b.id))??0,now,facts)):[];
   function preset(key:"smart_weekend"|"smart_return"|"smart_nearly") {
     rename(t(key)); lower(key==="smart_weekend"?"10":"1");
     upper(key==="smart_nearly"?"3":""); finish(key==="smart_nearly");
-    days(key==="smart_return"?"60":"0");local(false);input.current?.focus();
+    days(key==="smart_return"?"60":"0");local(false);setRun(false);setGaps(false);input.current?.focus();
   }
   function draft(r?:Rule) {
     edit(r?.id);rename(r?.name??"");lower(String(r?.min??1));upper(r?.max?.toString()??"");
-    days(String(r?.idle??0));finish(!!r?.completed);local(!!r?.device);
+    days(String(r?.idle??0));finish(!!r?.completed);local(!!r?.device);setRun(!!r?.run);setGaps(!!r?.gaps);
     remove(false);fail(false);input.current?.focus();
   }
   async function commit() {
@@ -121,12 +129,17 @@ export default function SmartShelves({owner,raw,active,current,books,copies,clos
           </div>
           {field(t("smart_idle"),idle,days)}
           <label><input type="checkbox" checked={completed} onChange={e=>finish(e.target.checked)}/>{t("smart_complete")}</label>
-          <label><input type="checkbox" checked={device} onChange={e=>local(e.target.checked)}/>{t("smart_device")}</label>
+          <label><input type="checkbox" checked={device || run} disabled={run} onChange={e=>local(e.target.checked)}/>{t("smart_device")}</label>
+          <label><input type="checkbox" checked={run} onChange={e=>setRun(e.target.checked)}/>{t("smart_run")}</label>
+          <label><input type="checkbox" checked={gaps} onChange={e=>setGaps(e.target.checked)}/>{t("smart_gaps")}</label>
           {!valid && <p role="alert">{t("smart_invalid")}</p>}
         </fieldset>
         <aside>
           <PaletteLandscape id={paletteFor(palette).id}/>
-          <strong role="status">{t(matches.length===1?"library_shown_one":"library_shown_many",{count:matches.length})}</strong>
+          {(gaps || run) && error ? <button type="button" className="yomi-text-link" onClick={retry}>{t("wait_chapters_failed")} · {t("retry")}</button> :
+          (gaps || run) && !facts ? <strong role="status">{t("wait_books")}</strong> :
+          <strong role="status">{t(matches.length===1?"library_shown_one":"library_shown_many",{count:matches.length})}</strong>}
+          {gaps && facts && <p>{t("smart_checked",{count:facts.checked,total:books.length})}</p>}
           <p>{t("smart_help")}</p>
           <ol>{matches.slice(0,5).map(b=><li key={b.id}><bdi>{b.title}</bdi></li>)}</ol>
         </aside>

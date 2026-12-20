@@ -80,7 +80,7 @@ const limits = {
   historyAndDownloadsBytes: 51 * 1024 + 512,
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
-  libraryRoutesBytes: 136 * 1024, // includes verified single-book chapter checks
+  libraryRoutesBytes: 137.5 * 1024, // includes cancellable chapter rule state and coverage
   bookDetailsCssBytes: 20 * 1024,
   bookOrganizationBytes: 9 * 1024,
   trackerPanelBytes: 16 * 1024,
@@ -245,11 +245,12 @@ try {
   if(!yearJs || !yearCss || yearJs>6*1024 || yearCss>4*1024)
     failures.push("Year in review must remain lazy and fit 6 KiB JS and 4 KiB CSS.");
   console.log("Year in review:",yearJs,"JS,",yearCss,"CSS");
-  const smartAssets = sizes.filter(({file})=>/^SmartShelves-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const smartAssets = sizes.filter(({file})=>/^(SmartShelves|chapterFacts)-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const smartJs = smartAssets.filter(a=>a.file.endsWith(".js")).reduce((n,a)=>n+a.bytes,0);
   const smartCss = smartAssets.filter(a=>a.file.endsWith(".css")).reduce((n,a)=>n+a.bytes,0);
-  if(!smartJs || !smartCss || smartJs>7*1024 || smartCss>4*1024)
-    failures.push("Smart collection editor must stay lazy and fit 7 KiB JS and 4 KiB CSS.");
+  // The optional local snapshot scan loads separately from ordinary Library browsing.
+  if(smartAssets.length!==3 || !smartJs || !smartCss || smartJs>11*1024 || smartCss>4*1024)
+    failures.push("Smart collection editor and chapter checks must stay lazy and fit 11 KiB JS and 4 KiB CSS.");
   console.log("Smart collection editor:",smartJs,"JS,",smartCss,"CSS");
   const reports = sizes.filter(({file})=>/^UpdateReport-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const reportJs = reports.find(a=>a.file.endsWith(".js"))?.bytes;

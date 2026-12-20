@@ -1,3 +1,4 @@
+import {desktopPreview} from "./fixtures/desktopPreview";
 import { chooseOption } from "./fixtures/themedSelect";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -549,4 +550,66 @@ for (const dismiss of ["Escape","Close"]) test("smart editor recovers from a tem
   await editor.getByLabel("Collection name").fill("Recovered");
   await button("Save and view").click();
   await expect(button("Recovered")).toBeVisible();
+});
+
+for(const desktop of [false,true])test("smart chapter rules combine only complete lists and consecutive device copies · Desktop "+desktop,async({page},info)=>{
+  if(desktop)await desktopPreview(page,1024,768,"dark");
+  else await page.setViewportSize({width:1280,height:800});
+  const marker="11111111-1111-4111-8111-111111111111";
+  await page.addInitScript(({backend,marker})=>{
+    localStorage.setItem("yomikura-library-sessions-v1",JSON.stringify({[backend]:{marker}}));
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{activeProfileId:"default",serverBaseUrl:backend,connectionStatus:"connected",mockMode:false,themeMode:"light",colorPalette:"forest"}}));
+  },{backend,marker});
+  const calls=await fixture(page);
+  await page.goto("/library");
+  const books=page.locator(".yomi-bookshelf .yomi-book");
+  await expect(books).toHaveCount(3);
+  await page.evaluate(async({backend,marker})=>{
+    const scope=JSON.stringify([backend,marker]);
+    const open=(name:string)=>new Promise<IDBDatabase>((resolve,reject)=>{
+      const req=indexedDB.open(name);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    });
+    const db=await open("yomikura-library-metadata-v1");
+    const copies=await open("yomikura-offline");
+    const mangaTitle="Active story";
+    const rows=[1,2,4].map((chapterNumber,i)=>({chapterNumber,name:"Chapter "+chapterNumber,sourceOrder:i+1,id:i+9,
+      pageCount:1,mangaId:1,mangaTitle,serverBaseUrl:backend,libraryId:marker,cacheKey:backend+"::"+(i+9)+"::library:"+marker,
+      pages:["original"+i],cachedUrls:["copy"+i],totalSizeBytes:10,cachedAt:10}));
+    const put=async(database:IDBDatabase,store:string,items:unknown[])=>new Promise<void>((resolve,reject)=>{
+      const tx=database.transaction(store,"readwrite");
+      for(const item of items)tx.objectStore(store).put(item);
+      tx.oncomplete=()=>resolve();
+      tx.onabort=()=>reject(tx.error);
+    });
+    await put(db,"snapshots",[
+      {key:JSON.stringify([scope,"manga:1"]),value:{manga:{id:1,title:mangaTitle,sourceId:"a",chapters:{nodes:rows}}}},
+      {key:JSON.stringify([scope,"manga:2"]),value:{manga:{id:2,title:"Finished publication",sourceId:"b",chapters:{nodes:[rows[0],rows[2]]}}}},
+    ]);
+    await put(copies,"chapters",rows.slice(0,2));
+    db.close();copies.close();
+  },{backend,marker});
+  await page.reload();
+  await expect(books).toHaveCount(3);
+  const btn=(name:string)=>page.getByRole("button",{name,exact:true});
+  await btn("Library actions").click();
+  await btn("Smart collections").click();
+  const editor=page.getByRole("dialog",{name:"Smart collections"});
+  await editor.getByLabel("Collection name").fill("Travel shelf");
+  await editor.getByLabel("Possible gaps in chapter numbers").check();
+  await expect(editor.getByText(/Checked 1 of 3/)).toBeVisible();
+  await editor.getByLabel("2 or more consecutive chapters on this device").check();
+  await expect(editor.locator("li")).toHaveText(["Active story"]);
+  await page.screenshot({path:info.outputPath("rules.png")});
+  await btn("Save and view").click();
+  await expect(books).toHaveCount(1);
+  await expect(books).toContainText("Active story");
+  await expect(page.getByText(/Checked 1 of 3/)).toBeVisible();
+  await page.reload();
+  await expect(books).toHaveCount(3);
+  await page.getByRole("combobox",{name:"Collection",exact:true}).click();
+  await page.getByRole("option",{name:/Travel shelf/}).click();
+  await expect(books).toHaveCount(1);
+  expect(calls.filter(c=>["GetMangaDetails","GetReadingChapters"].includes(c.name))).toHaveLength(0);
 });

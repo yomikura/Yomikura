@@ -1,3 +1,4 @@
+import type {ChapterFacts} from "./chapterFacts";
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { openDeviceDatabase } from "../../api/suwayomi/deviceDatabase";
@@ -11,11 +12,15 @@ export type Rule = {
   idle: number;
   completed: boolean;
   device: boolean;
+  run?: true;
+  gaps?: true;
 };
 
 export type SmartBook = {
   id: number | string;
   title: string;
+  sourceId?: unknown;
+  chapters?: {totalCount:number};
   status?: string | null;
   unreadCount: number;
   latestReadChapter?: {lastReadAt?: unknown} | null;
@@ -24,10 +29,11 @@ export type SmartBook = {
 export const rulePrefix = "smart:custom:";
 const keyFor = (owner: string) => "yomikura-smart-shelves-v1:" + owner;
 const channel = "yomikura-smart-shelves";
-const fields = new Set(["id", "name", "min", "max", "idle", "completed", "device"]);
+const fields = new Set(["id", "name", "min", "max", "idle", "completed", "device", "run", "gaps"]);
 export const nameKey = (name: string) => name.trim().normalize("NFKC").toLowerCase();
 
-export function matchesRule(book: SmartBook, rule: Rule, copies: number, now: number) {
+export function matchesRule(book: SmartBook, rule: Rule, copies: number, now: number, facts?: ChapterFacts) {
+  if (rule.run && !facts?.runs.has(Number(book.id)) || rule.gaps && !facts?.gaps.has(Number(book.id))) return false;
   if (!Number.isSafeInteger(book.unreadCount) || book.unreadCount < rule.min ||
       rule.max !== undefined && book.unreadCount > rule.max) return false;
   if (rule.completed && book.status !== "COMPLETED" || rule.device && !(copies > 0)) return false;
@@ -42,7 +48,8 @@ export function validRule(r: Rule) {
     typeof r.name==="string" && !!r.name.trim() && r.name.length<=60 &&
     integer(r.min) && (r.max===undefined || integer(r.max) && r.max>=r.min) &&
     integer(r.idle) && typeof r.completed==="boolean" && typeof r.device==="boolean" &&
-    !!(r.min || r.max!==undefined || r.idle || r.completed || r.device);
+    (r.gaps===undefined || r.gaps===true) && (r.run===undefined || r.run===true) &&
+    !!(r.min || r.max!==undefined || r.idle || r.completed || r.device || r.run || r.gaps);
 }
 
 export function decodeRules(raw:string|null): Rule[] | undefined {
