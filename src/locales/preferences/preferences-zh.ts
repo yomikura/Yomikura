@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "切换窗口时隐藏作品",
+  trackingAuto: "阅读后更新已关联的追踪服务",
+  trackingManual: "标为已读时更新追踪服务",
+  desktopTitle: "桌面窗口",
   background: "阅读背景",
   rotation: "页面旋转",
   showPageNumber: "显示页码",

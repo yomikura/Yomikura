@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "Lee a tu manera",
+  privateHint: "Pausa el progreso, el historial y el seguimiento automático. Conserva la actividad anterior y permite cambios manuales.",
+  onlyDownloadsHint: "Muestra libros y capítulos guardados en este dispositivo o en el servidor. Conserva los demás filtros.",
+  curtainHint: "Cubre la ventana inactiva. Cualquiera puede volver a abrirla. Bloquea el dispositivo para limitar el acceso.",
+  trackingTitle: "Preferencias de seguimiento",
+  trackingScope: "Cada biblioteca tiene sus propios ajustes.",
+  trackingAutoHint: "Envía los capítulos terminados cuando la biblioteca confirme el progreso. Al desactivar, se conservan los envíos pendientes. Puedes sincronizar manualmente.",
+  trackingManualHint: "Incluye acciones en grupo. Suwayomi sincroniza el capítulo leído con mayor número. Si difiere de tu progreso confirmado, revisa el libro antes de sincronizar.",
+  trackingPaused: "El seguimiento automático se pausa en modo incógnito.",
+  editionHint: "Vincula la edición correcta en los detalles del libro antes de sincronizar.",
+  accounts: "Gestionar cuentas de seguimiento",
+  windowLoading: "Abriendo preferencias de ventana…",
+  windowError: "No se pudieron abrir los ajustes de ventana. Comprueba si la aplicación está actualizada.",
+  windowSaving: "Guardando preferencias de ventana…",
+  windowUnconfirmed: "No se pudo confirmar el cambio. Revisa los ajustes antes de reintentar.",
+  lockWindow: "Bloquear al cambiar de ventana",
+  lockHint: "Usa Windows Hello al volver o reiniciar. Tu cuenta de Windows controla el acceso a los archivos de la biblioteca.",
+  protect: "Proteger de capturas de pantalla",
+  protectHint: "Oculta la ventana en capturas y al compartir pantalla cuando sea compatible. No cifra los archivos.",
+  tray: "Mantener la biblioteca activa al cerrar",
+  trayHint: "La biblioteca local puede seguir buscando y descargando capítulos. El bloqueo pausa las copias en el dispositivo. Sal de Yomikura desde la bandeja de Windows.",
+  privacyData: "Tus datos de lectura",
+  privacyDetail: "Yomikura no recopila estadísticas de uso. En modo incógnito, las fuentes y los servicios conectados siguen recibiendo solicitudes. Este modo no cifra archivos ni borra la actividad anterior.",
+} satisfies typeof english;

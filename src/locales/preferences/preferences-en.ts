@@ -1,4 +1,8 @@
 export default {
+  curtain: "Hide books when you switch away",
+  trackingAuto: "Update linked trackers after reading",
+  trackingManual: "Update linked trackers when I mark chapters read",
+  desktopTitle: "Your desktop window",
   background: "Reader background",
   rotation: "Page rotation",
   showPageNumber: "Show page number",

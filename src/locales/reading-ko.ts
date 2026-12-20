@@ -2,6 +2,8 @@ import alertCopy from "./alerts/ko.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  onlyDownloads: "다운로드한 작품만",
+  showAllBooks: "모든 작품 보기",
   dq_device: "이 기기",
   dq_saved: "저장됨 {count}개",
   dq_empty: "서버 대기열이 비어 있습니다",

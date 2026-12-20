@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "Lesen nach deinen Regeln",
+  privateHint: "Pausiert den Lesefortschritt, den Verlauf und automatische Leselisten-Updates. Frühere Einträge bleiben erhalten. Manuelle Änderungen sind weiter möglich.",
+  onlyDownloadsHint: "Zeigt Bücher und Kapitel auf diesem Gerät oder dem Server. Andere Filter bleiben erhalten.",
+  curtainHint: "Verdeckt das inaktive Fenster. Jeder kann zurückwechseln. Sperre dein Gerät, um den Zugriff zu beschränken.",
+  trackingTitle: "Leselisten abgleichen",
+  trackingScope: "Jede Bibliothek hat eigene Einstellungen.",
+  trackingAutoHint: "Sendet gelesene Kapitel nach Bestätigung durch die Bibliothek. Beim Ausschalten bleiben ausstehende Aktualisierungen erhalten. Manueller Abgleich bleibt möglich.",
+  trackingManualHint: "Gilt auch für Mehrfachauswahl. Suwayomi überträgt das höchste gelesene Kapitel. Prüfe das Buch vor dem Abgleich, falls der bestätigte Stand abweicht.",
+  trackingPaused: "Automatischer Abgleich ist im Inkognitomodus pausiert.",
+  editionHint: "Verknüpfe vor dem Abgleich die richtige Ausgabe in den Buchdetails.",
+  accounts: "Konten verwalten",
+  windowLoading: "Fenstereinstellungen werden geladen…",
+  windowError: "Fenstereinstellungen nicht verfügbar. Prüfe, ob die Desktop-App aktuell ist.",
+  windowSaving: "Fenstereinstellungen werden gespeichert…",
+  windowUnconfirmed: "Änderung nicht bestätigt. Prüfe vor dem nächsten Versuch die Fenstereinstellungen.",
+  lockWindow: "Beim Fensterwechsel sperren",
+  lockHint: "Windows Hello entsperrt die App nach Fensterwechsel oder Neustart. Dein Windows-Konto regelt den Zugriff auf Bibliotheksdateien.",
+  protect: "Bildschirmaufnahmen einschränken",
+  protectHint: "Blendet das Fenster bei unterstützten Aufnahmen und Bildschirmfreigaben aus. Dateien werden dadurch nicht verschlüsselt.",
+  tray: "Bibliothek beim Schließen weiterlaufen lassen",
+  trayHint: "Die lokale Bibliothek kann weiter nach Kapiteln suchen und sie laden. Beim Sperren pausieren Gerätekopien. Beende Yomikura im Infobereich von Windows.",
+  privacyData: "Deine Lesedaten",
+  privacyDetail: "Yomikura erfasst keine Leseanalysen. Quellen und verbundene Dienste erhalten auch im Inkognitomodus Anfragen. Dieser Modus verschlüsselt keine Dateien und löscht keine früheren Einträge.",
+} satisfies typeof english;

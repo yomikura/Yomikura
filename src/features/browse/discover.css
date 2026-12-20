@@ -5,7 +5,7 @@
 .bookstreet{border-radius:20px;color:#fff1de;background:var(--room-day,linear-gradient(90deg,#100e0cec,#100e0c88 38%,transparent 72%)),url(/identity/discover.webp) center 48%/cover;padding:clamp(28px,3.4vw,56px);box-shadow:inset 0 0 0 1px #f9bf7f24}
 .bookstreet h2{font:580 clamp(32px,3.65vw,64px)/1.1 var(--font-display);letter-spacing:-.045em;text-shadow:0 2px 15px #160d08}
 .bookstreet em{font-style:italic;color:#ffad81}
-.bookstreet>div:first-of-type{display:flex;gap:10px;align-items:center;border:1px solid #f9d7ae59;background:#1b1715f7;border-radius:14px;max-width:470px;padding:6px 6px 6px 18px;margin-top:25px}
+.bookstreet>div:first-of-type{display:flex;gap:10px;align-items:center;border:1px solid #f9d7ae59;background:#1b1715f7;border-radius:14px;max-width:470px;padding:6px;padding-inline-start:18px;margin-top:25px}
 .bookstreet input{flex:1;min-width:0;font-size:15px;color:inherit;background:transparent}
 .bookstreet input::placeholder{color:#c3b4a6}
 .bookstreet .yomi-button{width:46px;min-height:44px}
@@ -63,7 +63,7 @@
 .catalog-add:hover{background:var(--accent);color:var(--ink-950)}
 .catalog-saved{font-size:11px;padding:5px 9px}
 .search-results button[aria-pressed=true]{background:var(--ink-800);color:var(--accent)}
-.source-picker{position:absolute;left:0;top:100%;z-index:30;background:var(--ink-900);width:min(276px,80vw);padding:12px;border-radius:14px;border:1px solid var(--line)}
+.source-picker{position:absolute;inset-inline-start:0;top:100%;z-index:30;background:var(--ink-900);width:min(276px,80vw);padding:12px;border-radius:14px;border:1px solid var(--line)}
 @media(max-width:960px){.popular-books{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){
 .discover{gap:19px}
@@ -71,10 +71,10 @@
 .bookstreet{padding:84px 16px 12px;background-position:67% center;isolation:isolate;position:relative;overflow:hidden}
 .bookstreet:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#0f0c0bf5,#120d0ace 43%,transparent 78%);z-index:-1}
 .bookstreet h2{max-width:225px}
-.bookstreet>div:first-of-type{padding-left:10px;gap:6px;margin-top:17px}
+.bookstreet>div:first-of-type{padding-inline-start:10px;gap:6px;margin-top:17px}
 .discover section h2{font-size:22px}
 .popular-books{grid-template-columns:repeat(2,minmax(0,1fr))}
-.search-summary .relative:has(.source-picker){position:static}.source-picker{left:0;right:auto;width:min(100%,280px)}
+.search-summary .relative:has(.source-picker){position:static}.source-picker{width:min(100%,280px)}
 }
 
 .search-summary{max-width:1024px;margin:14px auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
@@ -92,7 +92,7 @@
 @media(min-width:850px){
   .discover-filter:has(+section[aria-label] .yomi-source-catalog):not(:has(p)){align-content:center;height:0;z-index:1;position:relative;top:18px;justify-self:end;width:275px}
   .discover-filter+section:has(.yomi-source-catalog){margin-top:-26px}
-  .discover-filter+section:has(.yomi-source-catalog) h2{margin-right:290px;min-height:36px}
+  .discover-filter+section:has(.yomi-source-catalog) h2{margin-inline-end:290px;min-height:36px}
 }
 @media(max-width:600px){.discover-filter input{max-width:none}.popular-books{gap:14px}}
 @media(max-width:370px){.discover .yomi-workspace-head h1{font-size:26px}.discover .yomi-workspace-head>div{gap:4px}}
@@ -103,3 +103,7 @@
 .search-batch .yomi-wait[data-shape] { padding-block:4px 0 }
 .search-batch .wait-layout span { height:10px }
 .search-batch .wait-layout span::after { display:none }
+
+.bookstreet:dir(rtl) .yomi-button svg { transform:scaleX(-1); }
+.room-catalog .catalog-query input { width:100%; padding-inline:40px 12px; }
+.room-catalog .catalog-query:has(input:dir(rtl)) > svg { left:auto; right:12px; }

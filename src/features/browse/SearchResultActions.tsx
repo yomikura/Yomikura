@@ -1,3 +1,4 @@
+import { named, useDiscoverCopy } from "../../locales/discover/DiscoverCopy";
 import { LibraryEntryDialog } from "../../components/library/LibraryEntryDialog";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { FetchSourceMangaMutation } from "../../api/graphql/generated/graphql";
@@ -21,19 +22,21 @@ export function updateSearchMembership<T extends Book>(books: T[], added: number
 }
 
 function SearchLibraryAction({ book, onSaved }: { book: Book; onSaved: (added: number, removed?: number) => void }) {
+  const copy = useDiscoverCopy();
   const [open, setOpen] = useState(false);
   const connected = useSettingsStore((state) => state.mockMode || state.connectionStatus === "connected");
-  if (book.inLibrary) return <span className="catalog-saved">In Library</span>;
+  if (book.inLibrary) return <span className="catalog-saved">{copy.already}</span>;
   return <>
     <button type="button" className="catalog-add" disabled={!connected}
-      aria-label={`Add ${book.title} to library`} onClick={() => setOpen(true)}><Plus aria-hidden="true" /><span className="sr-only">Add</span></button>
+      aria-label={named(copy.addBook, book.title)} onClick={() => setOpen(true)}><Plus aria-hidden="true" /></button>
     {open && createPortal(<LibraryEntryDialog mangaId={Number(book.id)} mangaTitle={book.title} onSaved={onSaved} onClose={() => setOpen(false)} />, document.body)}
   </>;
 }
 
 export function SearchSourcePreferences({ source }: { source: { id: unknown; name: string } }) {
+  const copy = useDiscoverCopy();
   return <Link to={`/browse/source/${encodeURIComponent(String(source.id))}/settings`} state={{ fromSourceResults: true }}
-    aria-label={`Preferences for ${source.name}`} className="yomi-button yomi-button-quiet"><Settings aria-hidden="true" />Preferences</Link>;
+    aria-label={named(copy.preferences, source.name)} className="yomi-button yomi-button-quiet"><Settings aria-hidden="true" />{copy.prefs}</Link>;
 }
 
 export function MangaCard({ manga, serverBaseUrl, onSaved }: {
@@ -45,7 +48,7 @@ export function MangaCard({ manga, serverBaseUrl, onSaved }: {
   return <div className="catalog-book">
     <BookLink bookId={manga.id} aria-label={manga.title}>
       <LibraryCover cache={false} src={cover} alt="" loading="lazy" />
-      <span>{manga.title}</span>
+      <span dir="auto">{manga.title}</span>
     </BookLink>
     <SearchLibraryAction book={manga} onSaved={onSaved} />
   </div>;

@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "Bücher beim Fensterwechsel ausblenden",
+  trackingAuto: "Leselisten nach dem Lesen aktualisieren",
+  trackingManual: "Leselisten beim Markieren als gelesen aktualisieren",
+  desktopTitle: "Dein Desktopfenster",
   background: "Lesehintergrund",
   rotation: "Seitendrehung",
   showPageNumber: "Seitenzahl anzeigen",

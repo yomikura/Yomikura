@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "Nascondi i libri quando cambi finestra",
+  trackingAuto: "Aggiorna i servizi collegati dopo la lettura",
+  trackingManual: "Aggiorna i servizi quando segno i capitoli come letti",
+  desktopTitle: "Finestra desktop",
   background: "Sfondo lettore",
   rotation: "Rotazione pagina",
   showPageNumber: "Mostra numero di pagina",

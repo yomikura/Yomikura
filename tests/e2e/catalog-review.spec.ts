@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
+import { desktopPreview } from "./fixtures/desktopPreview";
+import { translations } from "../../src/locales/translations";
 import { chooseOption } from "./fixtures/themedSelect";
 
 const server = "http://127.0.0.1:45673";
@@ -481,3 +483,66 @@ test("a changed URL after membership prevents the collection write",async({page}
   expect(log.writes).toEqual([4]);
   expect(log.patches).toEqual([]);
 });
+
+for (const language of Object.keys(translations)) for (const desktop of [false, true]) {
+  test("translated Discover and scoped catalog · " + language + (desktop ? " desktop" : " web"), async ({ page }, info) => {
+    const copy = (await import("../../src/locales/discover/discover-" + language)).default;
+    if (desktop) await desktopPreview(page, 1024, 768, "dark", language);
+    else await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(({ language, server, desktop }) => {
+      localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: {
+        language, serverBaseUrl: server, activeProfileId: "one", profiles: [{ id: "one", name: "Test", url: server }],
+        colorPalette: desktop ? "ember" : "forest", themeMode: desktop ? "dark" : "light", reducedMotion: true,
+        mockMode: false, connectionStatus: "connected",
+      }}));
+    }, { language, server, desktop });
+    const { log } = await setup(page, { openCatalog: false });
+    const loaded: string[] = [];
+    page.on("request", r => {
+      if (r.resourceType() === "script" && /\/(DiscoverControls|discover-\w\w)-/.test(r.url())) loaded.push(r.url());
+    });
+    await page.goto("/library");
+    await expect(page.locator(".yomi-library-header h1").first()).toBeVisible();
+    expect(loaded).toHaveLength(0);
+    await page.goto("/browse/sources");
+    const visibility = button(page, copy.visibility);
+    await expect(visibility).toBeVisible();
+    expect(loaded.filter(url => url.includes("DiscoverControls-"))).toHaveLength(1);
+    expect(loaded.filter(url => url.includes("/discover-"))).toHaveLength(language === "en" ? 0 : 1);
+    const title = page.getByRole("searchbox", { name: copy.titles, exact: true });
+    await title.fill("رحلة 海辺");
+    await expect(title).toHaveCSS("direction", "rtl");
+    await expect(page.locator(".bookstreet em")).toHaveText(copy.hero.split("*")[1]);
+    await visibility.press("Enter");
+    const dialog = page.getByRole("dialog", { name: copy.visibility });
+    await dialog.getByRole("checkbox", { name: "Blue · EN" }).check();
+    await dialog.getByRole("searchbox").fill("not-a-source");
+    await expect(dialog.getByRole("status")).toHaveText(copy.noMatch);
+    await page.keyboard.press("Escape");
+    await expect(visibility).toBeFocused();
+    await expect(title).toHaveValue("رحلة 海辺");
+    const blue = page.getByRole("link", { name: copy.browse.replace("{name}", "Blue"), exact: true });
+    await expect(blue).toBeVisible();
+    if (["de","ja","ru"].includes(language)) await page.screenshot({ path: info.outputPath("discover-" + language + ".png") });
+    await blue.click();
+    await expect(button(page, copy.defaults)).toBeVisible();
+    const search = page.getByRole("textbox", { name: copy.sourceSearch, exact: true });
+    for (const value of ["رحلة 海辺", "Moon"]) {
+      await search.fill(value);
+      const aligned = await search.evaluate(input => {
+        const icon = input.parentElement!.querySelector("svg")!.getBoundingClientRect();
+        const box = input.getBoundingClientRect();
+        const css = getComputedStyle(input);
+        return css.direction === "rtl" ? icon.left >= box.right - parseFloat(css.paddingRight)
+          : icon.right <= box.left + parseFloat(css.paddingLeft);
+      });
+      expect(aligned).toBe(true);
+    }
+    await search.press("Enter");
+    await expect(button(page, copy.pinSearch)).toBeEnabled();
+    await expect(page.getByRole("button", { name: copy.addBook.replace("{name}", "Snow"), exact: true })).toBeVisible();
+    expect(log.searches).toEqual([sourceId]);
+    expect(log.writes).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "Ocultar livros ao mudar de janela",
+  trackingAuto: "Atualizar serviços vinculados após a leitura",
+  trackingManual: "Atualizar serviços ao marcar capítulos como lidos",
+  desktopTitle: "Janela do aplicativo",
   background: "Fundo do leitor",
   rotation: "Rotação da página",
   showPageNumber: "Mostrar número da página",

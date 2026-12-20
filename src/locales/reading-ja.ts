@@ -2,6 +2,8 @@ import alertCopy from "./alerts/ja.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  onlyDownloads: "ダウンロード済みのみ",
+  showAllBooks: "すべての作品を表示",
   dq_device: "この端末",
   dq_saved: "保存済み {count} 件",
   dq_empty: "サーバーの待ち行列は空です",

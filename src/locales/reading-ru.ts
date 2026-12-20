@@ -12,7 +12,11 @@ const savedBooks = "Книг на этом устройстве: {count}";
 const missingChapters = "Возможно, пропущено глав: {count}";
 const chapterCount = "Глав: {count}";
 
+const updateAvailable = "Доступно обновление";
+
 export default {
+  onlyDownloads: "Только загруженные книги",
+  showAllBooks: "Показать все книги",
   dq_device: "На устройстве",
   dq_saved: "Сохранено · {count}",
   dq_empty: "Очередь сервера пуста",
@@ -629,10 +633,10 @@ export default {
   inventory_site: "Очистка данных сайта может удалить копии из браузера.",
   inventory_more: "Ещё главы",
   reader_timed: "Автоперелистывание",
-  offer_available: "Доступно обновление",
+  offer_available: updateAvailable,
   offer_busy: "Установка…",
   offer_open: "Обновить",
-  offer_heading: "Доступно обновление",
+  offer_heading: updateAvailable,
   offer_close: "Закрыть сведения",
   offer_new: "Что нового",
   offer_notes: "Описание версии",
@@ -1217,7 +1221,7 @@ export default {
   reader_next_unavailable: "Не удалось загрузить следующую главу.",
   reader_saved_continuation: "Без подключения доступны только сохранённые главы.",
   reader_fullscreen_unavailable: "Полноэкранный режим недоступен в этом окне.",
-  reader_awake_unavailable: "Не удалось предотвратить отключение экрана на этом устройстве.",
+  reader_awake_unavailable: "Не удалось оставить экран устройства включённым.",
   reader_retry_progress: "Повторить сохранение прогресса",
   reader_reopen_chapter: "Открыть главу снова",
   reader_progress_failed: "Не удалось сохранить прогресс чтения.",

@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "나만의 독서 환경",
+  privateHint: "진행 상황과 기록 저장, 자동 연동을 일시 중지합니다. 이전 기록은 유지되며 직접 수정할 수 있습니다.",
+  onlyDownloadsHint: "이 기기나 서버에 저장한 작품과 화를 표시합니다. 다른 필터는 유지됩니다.",
+  curtainHint: "비활성 창을 가립니다. 누구나 다시 볼 수 있으므로 접근을 제한하려면 기기를 잠그세요.",
+  trackingTitle: "독서 기록 연동 설정",
+  trackingScope: "라이브러리마다 따로 설정합니다.",
+  trackingAutoHint: "라이브러리에서 진행 상황이 확인되면 읽은 화를 전송합니다. 꺼도 대기 중인 업데이트는 유지되며 직접 동기화할 수 있습니다.",
+  trackingManualHint: "일괄 작업에도 적용됩니다. Suwayomi는 읽음으로 표시한 가장 높은 화수를 동기화합니다. 확인된 진도와 다르면 동기화 전에 작품을 확인하세요.",
+  trackingPaused: "시크릿 모드에서는 자동 연동이 일시 중지됩니다.",
+  editionHint: "동기화 전에 작품 상세에서 올바른 판본을 연결하세요.",
+  accounts: "연동 계정 관리",
+  windowLoading: "창 설정 여는 중…",
+  windowError: "창 설정을 열 수 없습니다. 앱이 최신 버전인지 확인하세요.",
+  windowSaving: "창 설정 저장 중…",
+  windowUnconfirmed: "변경을 확인할 수 없습니다. 설정을 확인한 뒤 다시 시도하세요.",
+  lockWindow: "창 전환 시 잠금",
+  lockHint: "창 전환이나 재시작 후 Windows Hello로 잠금을 해제합니다. 파일 접근은 Windows 계정에서 관리합니다.",
+  protect: "화면 캡처 제한",
+  protectHint: "지원되는 화면 캡처와 공유에서 창을 숨깁니다. 파일은 암호화되지 않습니다.",
+  tray: "창을 닫아도 라이브러리 실행",
+  trayHint: "로컬 라이브러리는 새 화 확인과 다운로드를 계속할 수 있습니다. 잠그면 기기 저장은 일시 중지됩니다. 완전히 종료하려면 Windows 알림 영역에서 Yomikura를 종료하세요.",
+  privacyData: "독서 데이터",
+  privacyDetail: "Yomikura는 독서 분석 데이터를 수집하지 않습니다. 시크릿 모드에서도 소스와 연결된 서비스에 요청이 전송됩니다. 파일을 암호화하거나 이전 기록을 지우지는 않습니다.",
+} satisfies typeof english;

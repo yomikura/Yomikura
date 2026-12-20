@@ -2,6 +2,8 @@ import alertCopy from "./alerts/zh.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  onlyDownloads: "仅显示已下载的作品",
+  showAllBooks: "显示全部作品",
   dq_device: "此设备",
   dq_saved: "已保存 {count} 章",
   dq_empty: "服务器队列为空",

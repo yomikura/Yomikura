@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "自分らしい読書を",
+  privateHint: "進捗や履歴の記録と外部サービスの自動更新を一時停止します。以前の記録は残り、手動で変更できます。",
+  onlyDownloadsHint: "この端末またはサーバーに保存した作品と話を表示します。他の絞り込み条件は保持されます。",
+  curtainHint: "非アクティブな画面を覆います。誰でも元の画面に戻れるため、アクセスを制限するには端末をロックしてください。",
+  trackingTitle: "読書記録サービスとの連携",
+  trackingScope: "ライブラリごとの設定です。",
+  trackingAutoHint: "ライブラリで進捗が確認されると、読み終えた話を送信します。オフにしても保留中の更新は残り、手動で同期できます。",
+  trackingManualHint: "一括操作も対象です。Suwayomi は既読の最大話数を同期します。確認済みの進捗と違う場合は同期前に作品を確認してください。",
+  trackingPaused: "シークレットモードでは自動更新を停止します。",
+  editionHint: "同期前に作品の詳細で正しい版を連携してください。",
+  accounts: "連携アカウントを管理",
+  windowLoading: "ウィンドウ設定を読み込み中…",
+  windowError: "ウィンドウ設定を開けません。アプリが最新版か確認してください。",
+  windowSaving: "ウィンドウ設定を保存中…",
+  windowUnconfirmed: "変更を確認できません。設定を確認してからもう一度お試しください。",
+  lockWindow: "他の画面に移るときロック",
+  lockHint: "画面の切り替え後や再起動後は Windows Hello でロックを解除します。ファイルへのアクセスは Windows アカウントで管理されます。",
+  protect: "画面キャプチャを制限",
+  protectHint: "対応する画面キャプチャや画面共有でウィンドウを隠します。ファイルは暗号化されません。",
+  tray: "閉じた後もライブラリを実行",
+  trayHint: "ローカルライブラリは更新確認とダウンロードを続けられます。ロック中は端末への保存を停止します。終了するには Windows の通知領域から Yomikura を終了してください。",
+  privacyData: "読書データについて",
+  privacyDetail: "Yomikura は読書行動の分析データを収集しません。シークレットモードでもソースや連携サービスにリクエストが届きます。ファイルの暗号化や過去の記録の削除は行いません。",
+} satisfies typeof english;

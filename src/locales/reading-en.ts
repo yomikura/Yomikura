@@ -1,6 +1,8 @@
 import { alertPrompts } from "./alertPrompts";
 import alertCopy from "./alerts/en.json";
 export default {
+  onlyDownloads: "Downloaded books only",
+  showAllBooks: "Show all books",
   ...alertPrompts,
   dq_device: "This device",
   dq_saved: "{count} saved",

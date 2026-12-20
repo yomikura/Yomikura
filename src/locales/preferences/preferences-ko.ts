@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "창 전환 시 작품 숨기기",
+  trackingAuto: "읽은 후 연동 서비스 업데이트",
+  trackingManual: "읽음으로 표시할 때 연동 서비스 업데이트",
+  desktopTitle: "데스크톱 창",
   background: "리더 배경",
   rotation: "페이지 회전",
   showPageNumber: "페이지 번호 표시",

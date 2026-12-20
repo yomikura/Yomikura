@@ -186,6 +186,16 @@ try {
   const readingTranslationsBytes = readingTranslations.reduce((sum, item) => sum + item.bytes, 0);
   // Additional dictionaries load only for the selected non-English locale.
   const failures = [];
+  const discoverControls = javascript.filter(({ file }) => /^DiscoverControls-[\w-]+\.js$/.test(path.basename(file)));
+  if (discoverControls.length !== 1 || discoverControls[0].bytes > 7 * 1024) failures.push("Expected one shared lazy Discover controls chunk within 7 KiB.");
+  const privacy = javascript.filter(({ file }) => /^privacy-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestPrivacy = Math.max(...privacy.map(item => item.bytes));
+  if (privacy.length !== 9 || largestPrivacy > 5 * 1024) failures.push("Expected nine lazy Privacy translations within 5 KiB each.");
+  console.log("Largest Privacy translation:", largestPrivacy, "bytes");
+  const discover = javascript.filter(({ file }) => /^discover-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestDiscover = Math.max(...discover.map(item => item.bytes));
+  if (discover.length !== 9 || largestDiscover > 6 * 1024) failures.push("Expected nine lazy Discover translations within 6 KiB each.");
+  console.log("Largest Discover translation:", largestDiscover, "bytes");
   const insights = javascript.filter(({ file }) => /^insights-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestInsights = Math.max(...insights.map(item => item.bytes));
   if (insights.length !== 9 || largestInsights > 6 * 1024) failures.push("Expected nine lazy Insights translations within 6 KiB each.");
@@ -207,7 +217,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = [...preferences, ...insights].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];

@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "Lisez à votre façon",
+  privateHint: "Suspend la progression, l’historique et le suivi automatique. L’activité passée reste enregistrée. Les modifications manuelles restent possibles.",
+  onlyDownloadsHint: "Affiche les livres et chapitres enregistrés sur cet appareil ou le serveur. Les autres filtres sont conservés.",
+  curtainHint: "Masque la fenêtre inactive. Tout le monde peut y revenir. Verrouillez votre appareil pour limiter l’accès.",
+  trackingTitle: "Préférences de suivi",
+  trackingScope: "Chaque bibliothèque a ses propres réglages.",
+  trackingAutoHint: "Envoie les chapitres terminés une fois la progression confirmée. La désactivation conserve les envois en attente. La synchronisation manuelle reste possible.",
+  trackingManualHint: "Inclut les actions groupées. Suwayomi envoie le numéro de chapitre lu le plus élevé. En cas d’écart avec la progression confirmée, vérifiez le livre avant la synchronisation.",
+  trackingPaused: "Le suivi automatique est suspendu en mode privé.",
+  editionHint: "Associez la bonne édition dans la fiche du livre avant la synchronisation.",
+  accounts: "Gérer les comptes de suivi",
+  windowLoading: "Ouverture des réglages de fenêtre…",
+  windowError: "Impossible d’ouvrir les réglages de fenêtre. Vérifiez que l’application est à jour.",
+  windowSaving: "Enregistrement des réglages…",
+  windowUnconfirmed: "Modification non confirmée. Vérifiez les réglages avant de réessayer.",
+  lockWindow: "Verrouiller en changeant de fenêtre",
+  lockHint: "Utilisez Windows Hello au retour ou après redémarrage. Votre compte Windows contrôle l’accès aux fichiers de la bibliothèque.",
+  protect: "Masquer dans les captures d’écran",
+  protectHint: "Masque la fenêtre dans les captures et partages d’écran compatibles. Ce réglage ne chiffre pas les fichiers.",
+  tray: "Garder la bibliothèque active à la fermeture",
+  trayHint: "La bibliothèque locale peut continuer à chercher et télécharger des chapitres. Le verrouillage suspend les copies sur cet appareil. Quittez Yomikura dans la zone de notification Windows.",
+  privacyData: "Vos données de lecture",
+  privacyDetail: "Yomikura ne collecte pas de statistiques d’utilisation. En mode privé, les sources et services liés reçoivent toujours des requêtes. Ce mode ne chiffre pas les fichiers et n’efface pas l’activité passée.",
+} satisfies typeof english;

@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "Скрывать книги при смене окна",
+  trackingAuto: "Обновлять трекеры после чтения",
+  trackingManual: "Обновлять трекеры при отметке глав прочитанными",
+  desktopTitle: "Окно приложения",
   background: "Фон читалки",
   rotation: "Поворот страницы",
   showPageNumber: "Показывать номер страницы",

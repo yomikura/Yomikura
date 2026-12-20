@@ -2,6 +2,8 @@ import alertCopy from "./alerts/it.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  onlyDownloads: "Solo libri scaricati",
+  showAllBooks: "Mostra tutti i libri",
   dq_device: "Questo dispositivo",
   dq_saved: "Salvati · {count}",
   dq_empty: "Coda del server vuota",

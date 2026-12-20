@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "Leggi a modo tuo",
+  privateHint: "Sospende progressi, cronologia e aggiornamenti automatici dei servizi collegati. I dati precedenti restano salvati e puoi ancora modificarli manualmente.",
+  onlyDownloadsHint: "Mostra libri e capitoli salvati qui o sul server. Gli altri filtri restano attivi.",
+  curtainHint: "Copre la finestra inattiva. Chiunque può tornarci. Blocca il dispositivo per limitare l’accesso.",
+  trackingTitle: "Preferenze di sincronizzazione",
+  trackingScope: "Ogni biblioteca ha le proprie impostazioni.",
+  trackingAutoHint: "Invia i capitoli completati dopo la conferma della biblioteca. Disattivando, gli aggiornamenti in sospeso restano disponibili. Puoi sincronizzare manualmente.",
+  trackingManualHint: "Include le azioni di gruppo. Suwayomi sincronizza il numero più alto tra i capitoli letti. Se diverso dai progressi confermati, controlla il libro prima di sincronizzare.",
+  trackingPaused: "Il monitoraggio automatico è sospeso in incognito.",
+  editionHint: "Collega l’edizione corretta nei dettagli del libro prima di sincronizzare.",
+  accounts: "Gestisci gli account collegati",
+  windowLoading: "Apertura preferenze finestra…",
+  windowError: "Impossibile aprire le impostazioni della finestra. Verifica che l’app sia aggiornata.",
+  windowSaving: "Salvataggio preferenze finestra…",
+  windowUnconfirmed: "Modifica non confermata. Controlla le impostazioni prima di riprovare.",
+  lockWindow: "Blocca quando cambi finestra",
+  lockHint: "Usa Windows Hello al rientro o dopo il riavvio. Il tuo account Windows controlla l’accesso ai file della biblioteca.",
+  protect: "Proteggi dalle catture dello schermo",
+  protectHint: "Nasconde la finestra nelle catture e condivisioni supportate. I file non vengono cifrati.",
+  tray: "Mantieni attiva la biblioteca alla chiusura",
+  trayHint: "La biblioteca locale può continuare a cercare e scaricare capitoli. Il blocco sospende le copie sul dispositivo. Esci da Yomikura dall’area di notifica di Windows.",
+  privacyData: "I tuoi dati di lettura",
+  privacyDetail: "Yomikura non raccoglie dati di analisi sulla lettura. Anche in incognito le fonti e i servizi collegati ricevono richieste. I file non vengono cifrati e la cronologia precedente non viene cancellata.",
+} satisfies typeof english;

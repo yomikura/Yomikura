@@ -1,0 +1,27 @@
+import type english from "./privacy-en";
+
+export default {
+  privacyTitle: "按你的方式阅读",
+  privateHint: "暂停记录阅读进度、历史和自动追踪。保留已有记录，仍可手动修改。",
+  onlyDownloadsHint: "显示保存在此设备或服务器上的作品和章节。保留其他筛选条件。",
+  curtainHint: "遮住非活动窗口。任何人都可以切回查看。请锁定设备以限制访问。",
+  trackingTitle: "追踪设置",
+  trackingScope: "每个书库单独设置。",
+  trackingAutoHint: "书库确认进度后发送已读完的章节。关闭后保留待处理的更新，仍可手动同步。",
+  trackingManualHint: "包括批量操作。Suwayomi 会同步已读的最大章节号。如与已确认的进度不符，请先检查作品。",
+  trackingPaused: "隐身模式下暂停自动追踪。",
+  editionHint: "请在作品详情中关联正确版本再同步。",
+  accounts: "管理追踪账户",
+  windowLoading: "正在打开窗口设置…",
+  windowError: "无法打开窗口设置。请检查桌面应用是否为最新版本。",
+  windowSaving: "正在保存窗口设置…",
+  windowUnconfirmed: "无法确认更改。请检查窗口设置后重试。",
+  lockWindow: "切换窗口时锁定",
+  lockHint: "切换窗口或重启后使用 Windows Hello 解锁。书库文件的访问权限由 Windows 账户管理。",
+  protect: "限制屏幕捕获",
+  protectHint: "在支持的截图和屏幕共享中隐藏此窗口。此设置不会加密文件。",
+  tray: "关闭窗口后保持书库运行",
+  trayHint: "本地书库可以继续检查和下载新章节。锁定时暂停保存到设备。如要退出，请从 Windows 通知区域退出 Yomikura。",
+  privacyData: "阅读数据",
+  privacyDetail: "Yomikura 不收集阅读分析数据。在隐身模式下，来源和关联服务仍会收到请求。此模式不会加密文件或清除过往记录。",
+} satisfies typeof english;

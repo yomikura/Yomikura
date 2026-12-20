@@ -1,6 +1,10 @@
 import type english from "./preferences-en";
 
 export default {
+  curtain: "他の画面に移るとき作品を隠す",
+  trackingAuto: "読了後に連携サービスを更新",
+  trackingManual: "既読にするときに連携サービスを更新",
+  desktopTitle: "デスクトップのウィンドウ",
   background: "リーダーの背景",
   rotation: "ページの回転",
   showPageNumber: "ページ番号を表示",

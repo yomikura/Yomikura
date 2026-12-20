@@ -1,3 +1,4 @@
+import { DiscoverCopy, languageLabel, named, useDiscoverCopy } from "../../locales/discover/DiscoverCopy";
 import {EmptySpirit} from "../../components/spirit/EmptySpirit";
 import { Opening, Waiting } from "../../components/ui/Waiting";
 import { directoryKey, sourceVisible } from "./sourcePolicy";
@@ -108,6 +109,8 @@ function GlobalSourceSearchResults({
   serverBaseUrl: string;
   onSaved: (added: number, removed?: number) => void;
 }) {
+  const copy = useDiscoverCopy();
+  const { t } = useTranslation();
   if (outcome.mangas.length === 0) return null;
 
   const { source } = outcome;
@@ -116,9 +119,9 @@ function GlobalSourceSearchResults({
     <div className="space-y-3 py-4 border-b border-white/5 last:border-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-bold text-slate-200">{source.name}</span>
+          <span className="text-sm font-bold text-slate-200" dir="auto">{source.name}</span>
           <span className="text-xs text-yomi-mint font-bold uppercase px-1.5 py-0.5 rounded bg-white/5">
-            {source.lang === "localsourcelang" ? "Local" : source.lang.toUpperCase()}
+            {languageLabel(copy, source.lang)}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -127,7 +130,7 @@ function GlobalSourceSearchResults({
           to={buildSourceBrowsePath(source.id, query)}
           className="text-xs text-yomi-jade hover:underline font-semibold"
         >
-          Show all
+          {t("edition_all")}
         </Link>
         </div>
       </div>
@@ -141,7 +144,12 @@ function GlobalSourceSearchResults({
 }
 
 export default function GlobalSearchPage() {
-  const { t } = useTranslation();
+  return <DiscoverCopy><GlobalSearchPageContent /></DiscoverCopy>;
+}
+
+function GlobalSearchPageContent() {
+  const { t, language } = useTranslation();
+  const copy = useDiscoverCopy();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { serverBaseUrl, activeProfileId, experience, showNsfw, mockMode, connectionStatus } = useSettingsStore();
@@ -338,9 +346,9 @@ export default function GlobalSearchPage() {
             <button
               onClick={() => navigate("/browse")}
               className="yomi-utility-button"
-              aria-label="Back" data-tooltip=""
+              aria-label={t("welcome_back")} data-tooltip=""
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
             <div>
               <span className="yomi-eyebrow">{t("discover")}</span>
@@ -349,16 +357,16 @@ export default function GlobalSearchPage() {
           </div>
 
           <form onSubmit={handleSearchSubmit} className="flex gap-2 max-w-md w-full">
-            <div className="relative flex-1">
+            <div className="catalog-query relative flex-1 min-w-0">
               <input
                 ref={input}
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder={t("global_search_field") + "..."}
-                aria-label={t("global_search_field")}
+                dir="auto" aria-label={t("global_search_field")}
                 aria-describedby={incomingTitle ? "shared-title-status" : undefined}
-                className="yomi-field py-2 !pl-10 pr-4"
+                className="yomi-field py-2"
               />
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             </div>
@@ -380,7 +388,7 @@ export default function GlobalSearchPage() {
             <div className="flex items-center gap-2 flex-wrap">
               {!!pinned.length && <button type="button" className="yomi-button yomi-button-secondary room-pins"
                 aria-pressed={onlyPins} onClick={()=>setView({selectedSourceIds: onlyPins ? [] : pinned})}>
-                {onlyPins ? "Search all sources" : "Pinned only"}
+                {onlyPins ? copy.allSearch : copy.pinsOnly}
               </button>}
               {/* NSFW Toggle */}
               <button
@@ -389,12 +397,14 @@ export default function GlobalSearchPage() {
                 onClick={() => setView({ hideNsfw: !hideNsfw })}
                 className="yomi-button yomi-button-secondary"
               >
-                <span>{hideNsfw ? "NSFW: Filtered" : "NSFW: Visible"}</span>
+                <span>{hideNsfw ? copy.adultHidden : copy.adultShown}</span>
               </button>
 
               {/* Source Filter Dropdown Button */}
               <div className="relative" onKeyDown={event => {
-                if (event.key === "Escape" && showSourceDropdown) {
+                if (event.key === "Escape" && showSourceDropdown && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.stopPropagation();
                   setShowSourceDropdown(false);
                   event.currentTarget.querySelector("button")?.focus();
                 }
@@ -404,26 +414,29 @@ export default function GlobalSearchPage() {
                   aria-expanded={showSourceDropdown} onClick={() => setShowSourceDropdown(!showSourceDropdown)}
                   className="yomi-button yomi-button-secondary"
                 >
-                  <span>Sources: {selectedSourceIds.length > 0 ? `${selectedSourceIds.length}` : "All"}</span>
+                  <span>{named(copy.sourcesCount, selectedSourceIds.length ? selectedSourceIds.length.toLocaleString(language) : t("history_all"))}</span>
                 </button>
 
                 {showSourceDropdown && (
                   <>
-                    <div className="fixed inset-0 z-25" onClick={() => setShowSourceDropdown(false)} />
+                    <div className="fixed inset-0 z-25" onClick={event => {
+                      event.currentTarget.parentElement?.querySelector("button")?.focus();
+                      setShowSourceDropdown(false);
+                    }} />
                     <div className="source-picker space-y-3">
                       <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                        <span className="font-bold">Filter Sources</span>
+                        <span className="font-bold">{copy.filter}</span>
                         <button
                           type="button"
                           onClick={() => setView({ selectedSourceIds: [] })}
                           className="yomi-text-link"
                         >
-                          Reset
+                          {copy.clear}
                         </button>
                       </div>
                       <input
                         type="text"
-                        aria-label="Search sources" placeholder="Search sources..."
+                        dir="auto" aria-label={copy.lookup} placeholder={copy.find} autoFocus
                         value={sourceSearchInput}
                         onChange={(e) => setSourceSearchInput(e.target.value)}
                         className="yomi-field"
@@ -447,8 +460,8 @@ export default function GlobalSearchPage() {
                                   }}
 
                                 />
-                                <span className="truncate flex-1">{source.name}</span>
-                                <span className="text-xs font-bold text-slate-500 uppercase">{source.lang === "localsourcelang" ? "Local" : source.lang}</span>
+                                <span className="truncate flex-1" dir="auto">{source.name}</span>
+                                <span className="text-xs font-bold text-slate-500 uppercase">{languageLabel(copy, source.lang)}</span>
                               </label>
                             );
                           })}
@@ -463,7 +476,7 @@ export default function GlobalSearchPage() {
             <div className="flex gap-2 overflow-x-auto max-w-full">
               {["all", ...Array.from(new Set(sources.map(source => source.lang))).sort().filter(lang => lang !== "all")].map(lang => {
                 const isSelected = selectedLanguage === lang;
-                const displayName = lang === "all" ? "All Languages" : lang === "localsourcelang" ? "Local" : lang.toUpperCase();
+                const displayName = lang === "all" ? copy.allLanguages : languageLabel(copy, lang);
                 return (
                   <button
                     key={lang}
@@ -511,25 +524,25 @@ export default function GlobalSearchPage() {
             }}/>
         </Suspense>}
         {!activeQuery && (
-          <div className="yomi-route-empty"><div><Search aria-hidden="true" /><h2>{t("search_sources_ready")}</h2><p lang="en">Choose your sources, then search by title.</p></div></div>
+          <div className="yomi-route-empty"><div><Search aria-hidden="true" /><h2>{t("search_sources_ready")}</h2><p>{copy.start}</p></div></div>
         )}
 
         {activeQuery && canSearch && sourceList.isLoading && <Waiting message="loading_sources" shape="rows" />}
 
         {activeQuery && canSearch && sourceList.isError && !sources && (
           <div role="alert" className="yomi-route-empty"><div>
-            <p>Couldn’t load your sources. {getErrorMessage(sourceList.error)}</p>
-            <button type="button" className="yomi-button yomi-button-secondary" onClick={() => void sourceList.refetch()}>Retry</button>
+            <p>{t("sources_unavailable")} {getErrorMessage(sourceList.error)}</p>
+            <button type="button" className="yomi-button yomi-button-secondary" onClick={() => void sourceList.refetch()}>{t("retry")}</button>
           </div></div>
         )}
 
         {activeQuery && !backend && (
-          <p>Connect to a library before searching sources. <Link to="/setup">Open setup</Link></p>
+          <p>{copy.needLibrary} <Link to="/setup">{copy.setup}</Link></p>
         )}
 
         {activeQuery && backend && !canSearch && (connectionStatus === "error"
-          ? <p role="alert" className="yomi-route-empty">Reconnect your library to search sources. <SettingsLink to="/settings/connection">Connection settings</SettingsLink></p>
-          : <p role="status" className="yomi-route-empty">Waiting for your library to connect…</p>)}
+          ? <p role="alert" className="yomi-route-empty">{copy.needLibrary} <SettingsLink to="/settings/connection">{t("connection_settings")}</SettingsLink></p>
+          : <p role="status" className="yomi-route-empty">{copy.waiting}</p>)}
 
         {activeQuery && canSearch && sources?.length === 0 && (
           <div className="flex flex-col items-center justify-center py-20 text-slate-500 text-center">
@@ -542,14 +555,14 @@ export default function GlobalSearchPage() {
         )}
 
         {activeQuery && canSearch && !!sources?.length && !scopedSources.length && (
-          <p role="status" className="yomi-route-empty">No sources match the current filters.</p>
+          <p role="status" className="yomi-route-empty">{copy.noScope}</p>
         )}
 
         {reportSearch && (
           <div className="search-batch space-y-6">
             <div className="room-search-progress">
               {searchingSources && <progress aria-label={t("wait_check")} max={scopedSources.length} value={outcomes.length} />}
-              {!!emptyOutcomes.length && <details><summary>{emptyOutcomes.length} {emptyOutcomes.length===1?"source":"sources"} with no visible matches</summary>
+              {!!emptyOutcomes.length && <details><summary>{named(copy.emptySources, emptyOutcomes.length.toLocaleString(language))}</summary>
                 <p>{emptyOutcomes.map(({ source }) => source.name).join(" · ")}</p>
               </details>}
             </div>
@@ -560,11 +573,11 @@ export default function GlobalSearchPage() {
                 <div className="flex gap-3">
                   <AlertTriangle className="shrink-0" />
                   <div>
-                    <p className="font-semibold">{failedOutcomes.length === scopedSources.length ? "No sources completed this search." : "Some sources failed during search."}</p>
+                    <p className="font-semibold">{failedOutcomes.length === scopedSources.length ? copy.allFailed : copy.someFailed}</p>
                     <p className="mt-2 text-xs">
-                      Failed: {failedReasons.join(", ")}
+                      <bdi>{failedReasons.join(", ")}</bdi>
                       {failedOutcomes.length > 5 ? `, and ${failedOutcomes.length - 5} more` : ""}
-                      {!searchingSources && <button className="yomi-text-link ml-2" onClick={() => setRetry(n => n + 1)}>Retry search</button>}
+                      {!searchingSources && <button className="yomi-text-link ml-2" onClick={() => setRetry(n => n + 1)}>{copy.retrySearch}</button>}
                     </p>
                   </div>
                 </div>
@@ -576,7 +589,7 @@ export default function GlobalSearchPage() {
                 <EmptySpirit scene="search"/>
                 <p className="font-semibold text-slate-300">{t("search_sources_empty")}</p>
                 <p className="mt-2 max-w-md text-sm text-slate-500">
-                  Try another title or source.
+                  {copy.another}
                 </p>
               </div>
             )}
