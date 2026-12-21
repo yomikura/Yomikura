@@ -6,7 +6,7 @@ import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { useQuickDraft } from "../../app/quickDraft";
 import { SettingsLink } from "../../components/SettingsLink";
 import { PullRefresh } from "../../components/library/RefreshActions";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Pin, Search, SlidersHorizontal } from "lucide-react";
@@ -19,7 +19,7 @@ import { SourceRecoveryPanel } from "../../components/source/SourceRecoveryPanel
 import { useFeedback } from "../../components/ui/FeedbackProvider";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { activeCatalogFilterCount, buildCatalogFilterModel, CatalogFilterError, catalogFilterChanges, normalizeCatalogFilters, restoreCatalogFilters, serializeCatalogFilters, type FilterValues } from "./catalogFilters";
-import { CatalogFilterForm } from "./CatalogFilterForm";
+import { CatalogFilterForm, filterMessage } from "./CatalogFilterForm";
 import { buildSourceBrowsePath, readSourceBrowseQuery } from "./sourceBrowseRoute";
 import { fetchAllSources } from "../../api/library/fetchAllSources";
 import { savedSearchLibraryKey, verifySavedSearchLibrary } from "./savedSourceSearch";
@@ -61,7 +61,12 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
     next.delete("page");
     setParams(next);
   };
+  const filterTrigger = useRef<HTMLButtonElement>(null);
   const [editor, setEditor] = useState<{ signature: string; values: FilterValues }>();
+  const closeFilters = () => {
+    setEditor(undefined);
+    filterTrigger.current?.focus();
+  };
   const client = useQueryClient();
   useEffect(() => { setInput(query); }, [query, sourceId]);
   useQuickDraft(setInput);
@@ -70,7 +75,7 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
   const metadataKey = ["source-filters", backend.key, sourceId, backend.libraryId,activeProfileId,auth];
   const metadata = useQuery({ queryKey: metadataKey, queryFn: async () => {
     const data = await sdk.GetSourceFilters({ id: sourceId });
-    if (String(data.source.id) !== sourceId) throw new CatalogFilterError("The filter definitions belong to another source. Reload this source before applying filters.");
+    if (String(data.source.id) !== sourceId) throw new CatalogFilterError("The filter definitions belong to another source. Reload this source before applying filters.", "foreignFilter");
     return data;
   }, enabled: !!sourceId, retry: false, refetchOnWindowFocus: false });
   const source = sources.data?.sources.nodes.find((item) => String(item.id) === sourceId);
@@ -86,13 +91,13 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
   const hasEnvelope = !!rawFilters && rawFilters !== "{}";
   const restored = useMemo(() => {
     if (!hasEnvelope) return { values: model?.defaults, error: "", serialized: "{}" };
-    if (!model) return { values: undefined, error: metadata.isError ? "Saved filters could not be checked. Retry loading the filters or clear them before searching." : "", serialized: rawFilters! };
+    if (!model) return { values: undefined, error: metadata.isError ? copy.offlineFilter : "", serialized: rawFilters! };
     try {
-      if (!model.controls.length) throw new Error("This source exposes no supported filter choices. Clear the saved filters before searching.");
+      if (!model.controls.length) return { values:undefined, error:copy.noFilters, serialized:rawFilters! };
       const values = restoreCatalogFilters(model, rawFilters);
       return { values, error: "", serialized: serializeCatalogFilters(model, values) };
-    } catch (error) { return { values: undefined, error: error instanceof Error ? error.message : "Saved filters need review.", serialized: rawFilters! }; }
-  }, [hasEnvelope, rawFilters, model, metadata.isError]);
+    } catch (error) { return { values: undefined, error: filterMessage(error, copy), serialized: rawFilters! }; }
+  }, [hasEnvelope, rawFilters, model, metadata.isError, copy]);
   const activeCount = model && restored.values ? activeCatalogFilterCount(model, restored.values) : 0;
   const type = query.trim() || hasEnvelope ? FetchSourceMangaType.Search : listing === "latest" && source?.supportsLatest ? FetchSourceMangaType.Latest : FetchSourceMangaType.Popular;
   const scope = JSON.stringify([backend.key, backend.libraryId, sourceId, query, rawFilters, type, activeProfileId, auth]);
@@ -107,7 +112,7 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
       let filters;
       if (hasEnvelope) {
         const checked = await requestSdk.GetSourceFilters({ id: sourceId });
-        if (String(checked.source.id) !== sourceId) throw new CatalogFilterError("The filter definitions belong to another source. Reload this source before applying filters.");
+        if (String(checked.source.id) !== sourceId) throw new CatalogFilterError("The filter definitions belong to another source. Reload this source before applying filters.", "foreignFilter");
         client.setQueryData(metadataKey, checked);
         const current = buildCatalogFilterModel(sourceId, normalizeCatalogFilters(checked.source.filters), checked.aboutServer?.version);
         filters = catalogFilterChanges(current, restoreCatalogFilters(current, rawFilters));
@@ -120,7 +125,7 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
   const openFilters = () => {
     if (model) setEditor({ signature: model.signature, values: { ...(restored.values ?? model.defaults) } }); else void metadata.refetch();
   };
-  const apply = (serialized: string) => { setEditor(undefined); if (page === 1 && input === query && serialized === rawFilters && ready) void catalog.refetch(); navigate(buildSourceBrowsePath(sourceId, input, serialized)); };
+  const apply = (serialized: string) => { closeFilters(); if (page === 1 && input === query && serialized === rawFilters && ready) void catalog.refetch(); navigate(buildSourceBrowsePath(sourceId, input, serialized)); };
   const clear = () => { setEditor(undefined); navigate(buildSourceBrowsePath(sourceId, query)); };
   const isPinned = !!libraryKey && savedSearches.some((saved) => saved.libraryKey === libraryKey &&
     saved.sourceId === sourceId && saved.query === query && (saved.filters || "{}") === restored.serialized);
@@ -136,7 +141,7 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
     }
   };
   const payload = catalog.data?.fetchSourceManga;
-  const filterError = restored.error || (catalog.error instanceof CatalogFilterError ? catalog.error.message : "");
+  const filterError = restored.error || (catalog.error instanceof CatalogFilterError ? filterMessage(catalog.error,copy) : "");
   const mangas = (payload?.mangas ?? []).filter((manga) => !experience.hideLibraryEntries || !manga.inLibrary);
   const onlyLibraryMatches = experience.hideLibraryEntries && !!payload?.mangas.length && !mangas.length;
   const problem = catalog.isError ? classifySourceProblem(catalog.error) : null;
@@ -200,11 +205,11 @@ function SourceCatalog({ backend, auth }: { backend: ProgressBackend; auth:numbe
           {libraryKey && ready && !catalog.isError && eligible.length > 0 && <button className={secondary}
             disabled={catalog.isFetching} onClick={() => setReview({view, defaults:false, books:eligible})}>{copy.add}</button>}
           {source?.isConfigurable && <SearchSourcePreferences source={source} />}
-          <button type="button" disabled={metadata.isLoading || !!model && !model.nodes.length} aria-expanded={!!editor} onClick={() => editor ? setEditor(undefined) : openFilters()} className={secondary}><SlidersHorizontal />{metadata.isError ? copy.retryFilters : hasEnvelope ? copy.applied + (activeCount ? " (" + activeCount.toLocaleString(language) + ")" : "") : t("filters")}</button>
+          <button type="button" ref={filterTrigger} disabled={metadata.isLoading || !!model && !model.nodes.length} aria-expanded={!!editor} onClick={() => editor ? setEditor(undefined) : openFilters()} className={secondary}><SlidersHorizontal />{metadata.isError ? copy.retryFilters : hasEnvelope ? copy.applied + (activeCount ? " (" + activeCount.toLocaleString(language) + ")" : "") : t("filters")}</button>
           {hasEnvelope && <button type="button" onClick={clear} className="text-xs text-yomi-jade underline">{t("clear_filters")}</button>}
           {model && !model.nodes.length && <span className="text-xs text-slate-400">{copy.noFilters}</span>}
         </div>
-        {editor && model && <>{editor.signature !== model.signature && <p role="status" className="text-xs text-amber-200">{copy.filterChange}</p>}<CatalogFilterForm key={`${sourceId}:${model.signature}`} model={model} initialValues={editor.signature === model.signature ? editor.values : model.defaults} onApply={apply} onCancel={() => setEditor(undefined)} /></>}
+        {editor && model && <>{editor.signature !== model.signature && <p role="status" className="text-xs text-amber-200">{copy.filterChange}</p>}<CatalogFilterForm key={`${sourceId}:${model.signature}`} model={model} initialValues={editor.signature === model.signature ? editor.values : model.defaults} onApply={apply} onCancel={closeFilters} /></>}
       </div>
     </div>
     {review && valid && <Suspense fallback={<p role="status">{copy.opening}</p>}>

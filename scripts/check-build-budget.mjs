@@ -192,7 +192,7 @@ try {
   // Additional dictionaries load only for the selected non-English locale.
   const failures = [];
   const discoverControls = javascript.filter(({ file }) => /^DiscoverControls-[\w-]+\.js$/.test(path.basename(file)));
-  if (discoverControls.length !== 1 || discoverControls[0].bytes > 7 * 1024) failures.push("Expected one shared lazy Discover controls chunk within 7 KiB.");
+  if (discoverControls.length !== 1 || discoverControls[0].bytes > 7.75 * 1024) failures.push("Expected one shared lazy Discover controls chunk within 7.75 KiB.");
   // Limit backup screens independently of other Settings routes and preserve startup caps.
   const backupViews = javascript.filter(({ file }) => /^(BackupSettingsPanel|useBackupCopy|BackupSchedulePanel)-[\w-]+\.js$/.test(path.basename(file)));
   const backupViewBytes = backupViews.reduce((sum,item) => sum + item.bytes, 0);
@@ -261,7 +261,7 @@ try {
   console.log("Largest Privacy translation:", largestPrivacy, "bytes");
   const discover = javascript.filter(({ file }) => /^discover-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestDiscover = Math.max(...discover.map(item => item.bytes));
-  if (discover.length !== 9 || largestDiscover > 6 * 1024) failures.push("Expected nine lazy Discover translations within 6 KiB each.");
+  if (discover.length !== 9 || largestDiscover > 7 * 1024) failures.push("Expected nine lazy Discover translations within 7 KiB each.");
   console.log("Largest Discover translation:", largestDiscover, "bytes");
   const insights = javascript.filter(({ file }) => /^insights-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestInsights = Math.max(...insights.map(item => item.bytes));

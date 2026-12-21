@@ -27,16 +27,16 @@ function definitions(): any[] {
     ] },
   ];
 }
-async function fixture(page: Page, options: { none?: boolean; hold?: string; longCatalog?: boolean; secondLibrary?: boolean } = {}) {
+async function fixture(page: Page, options: { none?: boolean; hold?: string; longCatalog?: boolean; secondLibrary?: boolean; language?:string } = {}) {
   const state = { definitions: options.none ? [] : definitions(), calls: [] as any[], held: false, release: undefined as (() => void) | undefined };
-  await page.addInitScript(({ backend, secondBackend, secondLibrary }) => {
+  await page.addInitScript(({ backend, secondBackend, secondLibrary, language }) => {
     if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: {
-      serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", ...(secondLibrary ? {
+      language, serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", ...(secondLibrary ? {
         activeProfileId: "a", profiles: [{ id: "a", url: backend, name: "First library" }, { id: "b", url: secondBackend, name: "Second library" }],
         savedSearches: [{ id: "old", name: "Earlier pin", sourceId: "100", query: "night", filters: "{}" }],
       } : {}),
     } }));
-  }, { backend, secondBackend, secondLibrary: options.secondLibrary });
+  }, { backend, secondBackend, secondLibrary: options.secondLibrary, language:options.language??"en" });
   await page.route("**/api/graphql", async (route) => {
     const origin = new URL(route.request().url()).origin;
     if (origin !== backend && (!options.secondLibrary || origin !== secondBackend)) return route.abort("connectionrefused");
@@ -260,5 +260,40 @@ for (const [scenario,status,message,title] of [
     await panel.getByRole("button",{name:"Retry",exact:true}).press("Enter");
     await expect(panel).toHaveCount(0);
     await expect(page.getByRole("link",{name:/Result .* page 1/}).first()).toBeVisible();
+  });
+}
+
+for (const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]) {
+  test("catalog controls preserve source labels and close one layer per Escape · "+language,async({page},info)=>{
+    const copy=(await import("../../src/locales/discover/discover-"+language)).default;
+    await page.setViewportSize({width:1024,height:768});
+    const state=await fixture(page,{language});
+    await page.goto("/browse/100");
+    const trigger=page.locator("button[aria-expanded]").filter({has:page.locator("svg.lucide-sliders-horizontal")});
+    await expect(trigger).toBeEnabled();
+    await expect.poll(()=>state.calls.length).toBe(1);
+    await trigger.press("Enter");
+    const form=page.getByRole("form",{name:copy.filterForm,exact:true});
+    const input=form.getByRole("textbox",{name:"Title contains",exact:true});
+    await input.fill("مكتبة");
+    await expect(input).toHaveCSS("direction","rtl");
+    await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,isComposing:true})));
+    await expect(form).toBeVisible();
+    const filter=form.getByRole("combobox",{name:"Licensed",exact:true});
+    await filter.press("Enter");
+    await expect(page.getByRole("option",{name:copy.exclude,exact:true})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(filter).toBeFocused();
+    await expect(input).toHaveValue("مكتبة");
+    await expect(form.getByRole("button",{name:copy.applyFilters,exact:true})).toBeVisible();
+    if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("catalog.png")});
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toBeInViewport();
+    expect(state.calls).toHaveLength(1);
+    await page.goto("/browse/100?filters=%7Bbroken");
+    await expect(page.getByRole("alert")).toContainText(copy.unreadableFilter);
+    expect(state.calls).toHaveLength(1);
   });
 }

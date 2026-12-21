@@ -142,13 +142,22 @@ for (const away of [false,true]) test("a real browser save replaces partial prog
       await other.bringToFront();
       await expect.poll(()=>page.evaluate(()=>document.hasFocus())).toBe(false);
     }else{
-      await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Saving on this device · 50% · 1 of 2 pages"})]);
+      // Chrome can hold an enumeration while a tagged OS notification
+      // is being replaced. Wait for the measured delivery, then verify
+      // the actual notification. Keep both inside one polling deadline.
+      await expect.poll(async()=>{
+        const delivered=await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-alert-stamp:device")??"null")?.measured);
+        return delivered ? alerts(page) : [];
+      }).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Saving on this device · 50% · 1 of 2 pages"})]);
     }
   }finally{
     await page.evaluate(()=>window.dispatchEvent(new Event("release-download")));
   }
   await expect(page.getByRole("button",{name:"Saved in this browser",exact:true})).toBeVisible();
-  await expect.poll(()=>alerts(page)).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Download saved on this device."})]);
+  await expect.poll(async()=>{
+    const delivered=await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-alert-stamp:device")??"null")?.signature);
+    return delivered===JSON.stringify(["downloadDone",null]) ? alerts(page) : [];
+  }).toEqual([expect.objectContaining({tag:"yomikura.device",body:"Download saved on this device."})]);
 });
 
 test("an older window cannot clear the current profile's alert on unrelated writes",async({page,context,baseURL})=>{
