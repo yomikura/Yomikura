@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AppShell from "../layout/AppShell";
 import { useSettingsStore } from "../../stores/useSettingsStore";
@@ -62,8 +62,9 @@ beforeEach(() => {
 });
 afterEach(async () => { await view?.unmount(); view = undefined; client.clear(); Object.defineProperty(window, "isTauri", { value: false, configurable: true }); useSettingsStore.setState(useSettingsStore.getInitialState()); });
 
-async function openReturningLibrary() {
-  view = await render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/library"]}><Routes><Route element={<AppShell />}><Route path="/library" element={<h1>Retained bookshelf</h1>} /></Route></Routes></MemoryRouter></QueryClientProvider>);
+async function openReturningLibrary(path="/library") {
+  view = await render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><Routes><Route element={<AppShell />}><Route path="/library" element={<h1>Retained bookshelf</h1>} />
+    <Route path="/reader/12" element={<Link to="/library">Return from saved chapter</Link>} /></Route></Routes></MemoryRouter></QueryClientProvider>);
   await waitForRender(() => expect(calls("download_suwayomi_jar")).toHaveLength(1));
 }
 
@@ -114,4 +115,22 @@ it("opens the local engine on its existing port so a paused restore can be revie
   expect(pendingLibraryRestore("http://127.0.0.1:4567")).toBeDefined();
   expect(mocks.connection).not.toHaveBeenCalled();
   expect(calls("stop_backend")).toHaveLength(0);
+});
+
+it("keeps managed startup off saved artwork and offers recovery on return without relaunching", async () => {
+  let reject!: (error: Error) => void;
+  mocks.jar = new Promise((_, fail) => { reject = fail; });
+  await openReturningLibrary("/reader/12");
+  const back = view!.container.querySelector<HTMLAnchorElement>('a[href="/library"]')!;
+  expect(back.textContent).toBe("Return from saved chapter");
+  expect(view!.container.querySelector('[role="status"]')).toBeNull();
+  back.focus();
+  await act(async () => reject(new Error("Unavailable setup download")));
+  expect(calls("begin_backend_start")).toHaveLength(0);
+  expect(view!.container.querySelector('[role="status"]')).toBeNull();
+  expect(document.activeElement).toBe(back);
+  await act(async () => back.click());
+  await waitForRender(() => expect(view!.container.querySelector('[role="status"] a[href="/settings/connection"]')).toBeTruthy());
+  expect(calls("download_suwayomi_jar")).toHaveLength(1);
+  expect(calls("start_backend")).toHaveLength(0);
 });

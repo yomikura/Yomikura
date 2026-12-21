@@ -216,8 +216,9 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
     return () => systemTheme.removeEventListener("change", applyTheme);
   }, [themeMode, colorPalette, highContrastMode, reducedMotion, pureBlack]);
 
+  const reading = location.pathname.startsWith("/reader/");
   const isGuideRoute = /^\/setup\/?$/.test(location.pathname);
-  const showOfflineBanner = (connectionStatus === "error" || connectionStatus === "testing" && wasOffline) && !location.pathname.startsWith("/reader/") && !mockMode && !isGuideRoute;
+  const showOfflineBanner = (connectionStatus === "error" || connectionStatus === "testing" && wasOffline) && !reading && !mockMode && !isGuideRoute;
 
   const isUnconnected = connectionStatus !== "connected";
   const isSettingsRoute = /^\/settings(?:\/|$)/.test(location.pathname);
@@ -264,10 +265,10 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
   }
 
   const backgroundStartup = ownsLocalProfile && !mockMode && !setupActive
-    ? <WelcomeOnboarding key={`${activeProfileId}:${serverDataPath}`} background serverBaseUrl={serverBaseUrl} setServerBaseUrl={setServerBaseUrl} testConnection={testConnection} errorMessage={errorMessage} setMockMode={setMockMode} onBeginSetup={() => {}} onConnected={() => { void queryClient.invalidateQueries(); }} />
+    ? <WelcomeOnboarding key={`${activeProfileId}:${serverDataPath}`} background reading={reading} serverBaseUrl={serverBaseUrl} setServerBaseUrl={setServerBaseUrl} testConnection={testConnection} errorMessage={errorMessage} setMockMode={setMockMode} onBeginSetup={() => {}} onConnected={() => { void queryClient.invalidateQueries(); }} />
     : null;
 
-  if (location.pathname.startsWith("/reader/")) {
+  if (reading) {
     return <>{backgroundStartup}<main id="main-content" className="min-h-screen bg-ink-950" tabIndex={-1}><ErrorBoundary key={`${serverBaseUrl}::${mockMode}::${libraryRevision}`} resetKey={location.key}><Outlet /></ErrorBoundary></main></>;
   }
 
@@ -319,7 +320,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
         <LibraryUpdateNotice />
         <ReadingModeNotice />
         <SettingsActivity><ProgressSyncStatus /></SettingsActivity>
-        {mockMode && !location.pathname.startsWith("/reader/") && (
+        {mockMode && (
           <div className="yomi-demo-notice">
             <span><Sparkles aria-hidden="true" />{t("shell_demo")} <span className="yomi-demo-description">· {t("shell_demo_help")}</span></span>
             <button type="button" onClick={() => { setMockMode(false); navigate("/library"); }}>{t("shell_connect_library")} <ArrowRight aria-hidden="true" /></button>
@@ -330,7 +331,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
             <CloudOff aria-hidden="true" />
             <div role="status"><strong>{t("reading_offline")}</strong><p>{t(hasSavedPages ? "offline_saved" : isHistoryRoute ? "offline_history" : "offline_unreachable")}</p></div>
             {!ownsLocalProfile && !isSettingsRoute && /sign in|sign-in/i.test(errorMessage ?? "") &&
-              <Link className="yomi-text-link" to="/settings/connection#library-login">Sign in</Link>}
+              <Link className="yomi-text-link" to="/settings/connection#library-login">{t("sign_in")}</Link>}
             <button type="button" className="yomi-button yomi-button-secondary" disabled={connectionStatus === "testing"} onClick={() => void testConnection()}>{t(connectionStatus === "testing" ? "reconnecting" : "reconnect")}</button>
           </div></SettingsActivity>
         )}
@@ -349,6 +350,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
 }
 
 export function BrandLockup() {
+  const { t } = useTranslation();
   return (
     <div className="yomi-brand">
       <div className="yomi-brand-mark">
@@ -356,7 +358,7 @@ export function BrandLockup() {
       </div>
       <div>
         <p>Yomikura</p>
-        <span>Your reading sanctuary</span>
+        <span>{t("reading_room")}</span>
       </div>
     </div>
   );
@@ -371,6 +373,7 @@ export function WelcomeOnboarding({
   onBeginSetup,
   onConnected,
   background = false,
+  reading = false,
 }: {
   serverBaseUrl: string;
   setServerBaseUrl: (url: string) => void;
@@ -380,6 +383,7 @@ export function WelcomeOnboarding({
   onBeginSetup: () => void;
   onConnected: () => void;
   background?: boolean;
+  reading?: boolean;
 }) {
   const {t,language}=useTranslation();
   const [logsFailed,setLogsFailed]=useState(false);
@@ -758,8 +762,6 @@ export function WelcomeOnboarding({
         setWrongService(true);
         return;
       }
-      if (inTauri && /^https:\/\//i.test(inputUrl) && validateServerBaseUrl(inputUrl).valid)
-        setLocalError("For a protected HTTPS server, select this address and sign in.");
     } finally {
       setCheckingAddress(false);
     }
@@ -852,18 +854,20 @@ export function WelcomeOnboarding({
     return <>{lead}<em>{accent}</em>{end}</>;
   };
   if (background) {
-    if (serverStatus === "running") return null;
+    // Keep startup and its cleanup mounted. The reader owns blocked-chapter
+    // recovery. Returning to the shelf reveals any startup problem.
+    if (reading || serverStatus === "running") return null;
     const failed = javaStatus === "missing" || serverStatus === "error";
     const cancelled = serverStatus === "cancelled";
     return <div className="fixed bottom-24 right-4 z-40 max-w-sm rounded-xl border border-white/10 bg-ink-900 p-4 text-sm text-slate-300 shadow-lg lg:bottom-5" role="status">
       <p className="font-medium text-slate-100">{cancelled ? t("welcome_paused") : failed ? t("welcome_failed") : t("welcome_background")}</p>
-      {(failed || cancelled) && <><div className="mt-3 flex gap-2"><button type="button" className="yomi-button yomi-button-secondary" onClick={() => void triggerRetry()}>{t("welcome_again")}</button><Link to="/settings/connection" className="yomi-button yomi-button-quiet">Connection settings</Link></div><Suspense fallback={null}><StartupAttempts dataPath={serverDataPath} stage={javaStatus === "missing" ? "java" : "startup"} /></Suspense></>}
+      {(failed || cancelled) && <><div className="mt-3 flex gap-2"><button type="button" className="yomi-button yomi-button-secondary" onClick={() => void triggerRetry()}>{t("welcome_again")}</button><Link to="/settings/connection" className="yomi-button yomi-button-quiet">{t("connection_settings")}</Link></div><Suspense fallback={null}><StartupAttempts dataPath={serverDataPath} stage={javaStatus === "missing" ? "java" : "startup"} /></Suspense></>}
       {serverStatus === "starting" && <button type="button" disabled={stopping} className="yomi-button yomi-button-quiet" onClick={() => void cancelStartup()}>{t("welcome_cancel")}</button>}
     </div>;
   }
 
   return (
-    <Suspense fallback={<div className="yomi-launch" role="status">Opening setup…</div>}>
+    <Suspense fallback={<div className="yomi-launch" role="status">{t("welcome_setup")}</div>}>
     <div className="yomi-onboarding" ref={previewPalette}>
       <div className="yomi-welcome-art" aria-hidden="true">
         <SanctuaryArt appearance={appearance} pureBlack={experience.pureBlack} />
@@ -939,8 +943,8 @@ export function WelcomeOnboarding({
               selectedAddress.valid && draft.normalizedUrl === selectedAddress.normalizedUrl && activeProfileId !== managedLibraryProfileId
                 ? <Suspense fallback={null}><LibrarySignIn key={activeProfileId + serverBaseUrl} profileId={activeProfileId} address={serverBaseUrl}
                     connected={() => {setTestStatus("success");setLocalError("");setShowCompletion(true);}} /></Suspense>
-                : !inTauri ? <a className="yomi-text-link" href={draft.normalizedUrl + "/"} target="_blank" rel="noreferrer">Open Suwayomi to sign in, then retry</a> : draft.normalizedUrl.startsWith("https://") && <button type="button" className="yomi-text-link"
-                    onClick={() => void handleTestAndSave(draft.normalizedUrl)}>Use this HTTPS address and sign in</button>
+                : !inTauri ? <a className="yomi-text-link" href={draft.normalizedUrl + "/"} target="_blank" rel="noreferrer">{t("web_login")}</a> : draft.normalizedUrl.startsWith("https://") && <button type="button" className="yomi-text-link"
+                    onClick={() => void handleTestAndSave(draft.normalizedUrl)}>{t("desktop_login")}</button>
             )}
             <div className="yomi-setup-cta">
               <button type="button" disabled={busy} onClick={() => setShowAppearance(true)}><ArrowLeft aria-hidden="true" />{t("welcome_back")}</button>
@@ -997,7 +1001,7 @@ export function WelcomeOnboarding({
                 <button type="button" className="yomi-button yomi-button-secondary" onClick={() => void openDiagnosticLogs()}>{t("welcome_logs")}</button>
                 {logsFailed && <p role="alert">{t("welcome_no_logs")}</p>}
                 {localError && <pre>{localError}</pre>}
-                {javaStatus==="missing" && <a href="https://adoptium.net/temurin/releases/?version=21&package=jre" target="_blank" rel="noreferrer">Manual runtime download</a>}
+                {javaStatus==="missing" && <a href="https://adoptium.net/temurin/releases/?version=21&package=jre" target="_blank" rel="noreferrer">{t("runtime_link")}</a>}
               </details>
               <button type="button" className="yomi-onboarding-link" onClick={() => setMockMode(true)}>{t("welcome_demo")}</button>
             </>}

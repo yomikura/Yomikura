@@ -106,7 +106,7 @@ test("device-cached reading survives a browser restart with an unavailable backe
     await failBackendRequests(context);
     const restartedPage = await context.newPage();
     await restartedPage.goto("/reader/12");
-    await expect(restartedPage.getByText(chapterName, { exact: true })).toBeVisible();
+    await expect(restartedPage.locator(".yomi-reader-top").getByText(chapterName, { exact: true })).toBeVisible();
     const image = restartedPage.locator('[id^="reader-page-"]').getByRole("img", { name: "Page 1", exact: true });
     await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(320);
     await expect(image).toHaveAttribute("src", /^blob:/);
@@ -120,9 +120,12 @@ test("device-cached reading survives a browser restart with an unavailable backe
     await restartedPage.screenshot({ path: testInfo.outputPath("offline-reader-after-restart.png") });
 
     await restartedPage.goto("/downloads");
-    await expect(restartedPage.getByText(mangaTitle, { exact: true })).toBeVisible();
+    // A pending review can name the same book. Verify the actual Downloads link.
+    const savedBook = restartedPage.getByRole("link", { name: mangaTitle, exact: true });
+    await expect(savedBook).toBeVisible();
+    await expect(savedBook).toHaveAttribute("href", "/manga/42");
     await restartedPage.getByRole("link", { name: "Read", exact: true }).click();
-    await expect(restartedPage.getByText(chapterName, { exact: true })).toBeVisible();
+    await expect(restartedPage.locator(".yomi-reader-top").getByText(chapterName, { exact: true })).toBeVisible();
 
     await restartedPage.goto("/library");
     await expect(restartedPage.locator(".yomi-bookshelf").getByRole("link", { name: mangaTitle, exact: true })).toBeVisible({ timeout: 15_000 });
