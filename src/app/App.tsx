@@ -2,7 +2,7 @@ import {SpiritVisit} from "../components/spirit/EmptySpirit";
 import { DesktopUpdates, useUpdateOwner } from "../hooks/useDesktopAppUpdate";
 import { Link, Navigate, Route, Routes, UNSAFE_LocationContext, useLocation, useNavigationType, useParams, type Location } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, useLayoutEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { FeedbackProvider } from "../components/ui/FeedbackProvider";
 import { NavigationScroll } from "./NavigationScroll";
 import { BookNavigation } from "./BookNavigation";
@@ -68,6 +68,13 @@ function StartScreen() {
   return ready ? <Navigate to={startRoutes[start]} replace /> : null;
 }
 
+function launchScreen(settings = false) {
+  return <div className={settings ? "yomi-settings-backdrop yomi-launch" : "yomi-launch"}
+    role="status" aria-label={settings ? "Loading Settings" : "Loading Yomikura"}>
+    <img src="yomikura-logo.png" alt="" />
+  </div>;
+}
+
 function App() {
   const updates = useUpdateOwner();
   const location = useLocation();
@@ -77,18 +84,26 @@ function App() {
   // lifecycle without mounting a second Settings tree or loading a library.
   const directSettings = /^\/settings(?:\/[^/]+)?\/?$/i.test(location.pathname) && !backdrop;
   const windowed = !!backdrop || directSettings;
-  const workspace = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = workspace.current;
-    if (!windowed || !element) return;
-    const trigger = element.querySelector<HTMLElement>(":focus");
-    element.inert = true;
-    return () => {
-      element.inert = false;
-      requestAnimationFrame(() => {
-        if (!element.inert && element.isConnected) (trigger?.isConnected ? trigger : element.querySelector<HTMLElement>("[data-prefs]"))?.focus({ preventScroll: true });
+  // Desktop may mount the workspace after the lock check. Capture the
+  // trigger when the ref detaches, before a warm Settings panel takes focus.
+  const previous = useRef<HTMLElement | null>(null);
+  const bindWorkspace = useCallback((node: HTMLDivElement | null) => {
+    if (!node) {
+      // :focus can be empty in a background WebView. Confirm ownership
+      // against the mounted workspace before restoring this element.
+      if (!windowed) previous.current = document.activeElement as HTMLElement | null;
+      return;
+    }
+    node.inert = windowed;
+    const trigger = previous.current;
+    if (!windowed && trigger) {
+      previous.current = null;
+      queueMicrotask(() => {
+        if (node.isConnected && !node.inert && document.activeElement === document.body) {
+          (node.contains(trigger) ? trigger : node.querySelector<HTMLElement>("[data-prefs]"))?.focus({ preventScroll: true });
+        }
       });
-    };
+    }
   }, [windowed]);
   const storageWaiting = useBlockedStorageUpgrades((count) => count > 0);
   const { language, t } = useTranslation();
@@ -105,8 +120,8 @@ function App() {
         <strong>Saved data update is waiting</strong>
         <p>Close your other Yomikura tabs or windows. The update will continue here.</p>
       </aside>}
-      <div ref={workspace} className="contents" aria-hidden={windowed || undefined}>
-      <Suspense fallback={<div className="yomi-launch" role="status" aria-label="Loading Yomikura"><img src="yomikura-logo.png" alt="" /></div>}>
+      <div ref={bindWorkspace} className="contents" aria-hidden={windowed || undefined}>
+      <Suspense fallback={launchScreen()}>
       <UNSAFE_LocationContext.Provider value={{ location: backdrop ?? location, navigationType }}>
       <SpiritVisit><Routes>
         <Route path="/" element={<StartScreen />} />
@@ -124,7 +139,7 @@ function App() {
       </UNSAFE_LocationContext.Provider>
       </Suspense>
       </div>
-      {windowed && <Suspense fallback={<div className="yomi-settings-backdrop yomi-launch" role="status" aria-label="Loading Settings"><img src="yomikura-logo.png" alt="" /></div>}>
+      {windowed && <Suspense fallback={launchScreen(true)}>
         <Routes>
           <Route path="/settings/:section?" element={<SettingsPage windowed={!directSettings} />} />
         </Routes>

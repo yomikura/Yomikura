@@ -1,3 +1,4 @@
+import { useJournalCopy } from "../../locales/journal/useJournalCopy";
 import {EmptySpirit} from "../../components/spirit/EmptySpirit";
 import { Waiting } from "../../components/ui/Waiting";
 import { LibraryEntryDialog } from "../../components/library/LibraryEntryDialog";
@@ -57,6 +58,7 @@ function dateLabel(timestamp: number, language: string): string {
 
 export default function HistoryPage() {
   const { t, language } = useTranslation();
+  const { copy, message } = useJournalCopy();
   const { confirm, notify } = useFeedback();
   const navigate = useNavigate();
   const [{ filter, libraryFilter, searchQuery, pageBudget, titleTarget }, setView] = useBookListView({ filter: "all", libraryFilter: "all", searchQuery: "", pageBudget: 5, titleTarget: 20 });
@@ -171,7 +173,7 @@ export default function HistoryPage() {
       }, item.readAt);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["history", "local", serverBaseUrl, mockMode] }),
-    onError: () => notify("The history change could not be saved on this device. Check storage and retry.", "error"),
+    onError: () => notify(copy.saveError, "error"),
   });
 
   const groups = useMemo(() => {
@@ -195,7 +197,7 @@ export default function HistoryPage() {
     onSuccess: () => {
       void invalidateChapterState(queryClient);
     },
-    onError: () => notify("The reset could not be saved on this device. Check storage and retry.", "error"),
+    onError: () => notify(copy.resetError, "error"),
   });
 
   const canReview = !localHistory.isFetching && !hideHistory.isPending && !resetProgress.isPending &&
@@ -213,7 +215,7 @@ export default function HistoryPage() {
       if (!isCurrentProgressBackend(backend)) return;
       const index = chapters.findIndex((chapter) => chapter.id === Number(item.id));
       const next = resume ? chapters.find((chapter) => chapter.isRead === false) : index >= 0 ? chapters[index + 1] : undefined;
-      if (!next) { notify(resume ? "You’re caught up with this comic. Open its details to read an earlier chapter again." : "No next chapter matches this title's order and filters.", "info"); return; }
+      if (!next) { notify(resume ? copy.caughtUp : copy.noNext, "info"); return; }
       navigate(`/reader/${next.id}`);
     } catch (error) {
       if (isCurrentProgressBackend(backend)) notify(error instanceof Error && !("response" in error) ? error.message : getErrorMessage(error), "error");
@@ -222,19 +224,19 @@ export default function HistoryPage() {
     }
   };
 
-  if (!serverBaseUrl) return <EmptyHistory title="Connect your library" detail="Reading activity appears after Yomikura connects to Suwayomi." />;
+  if (!serverBaseUrl) return <EmptyHistory title={t("shell_connect_library")} detail={copy.connect} action={<Link className="yomi-button yomi-button-primary" to="/settings/connection">{t("connection_settings")}</Link>} />;
   if (backend && localHistory.isError) return <EmptyHistory title={t("history")} detail={t("history_visibility")}
     action={<button className="yomi-button yomi-button-primary" onClick={()=>void localHistory.refetch()}>{t("retry")}</button>} />;
   if (backend && !visible) return <HistorySkeleton />;
   if (!query && (serverHistory.isLoading || connectionStatus === "testing") && entries.length === 0) return <HistorySkeleton />;
   if (!query && entries.length === 0 && historyError) {
-    return <EmptyHistory title="History is unavailable" detail="Check your connection and try again." technical={getErrorMessage(historyError)} action={<button className="yomi-button yomi-button-primary" onClick={retryHistory}>Try again</button>} />;
+    return <EmptyHistory title={copy.unavailable} detail={t("library_check_connection")} technical={getErrorMessage(historyError)} action={<button className="yomi-button yomi-button-primary" onClick={retryHistory}>{t("welcome_retry")}</button>} />;
   }
-  const refresh = <PullRefresh label="Refresh history" button scope={query}
-    blocked={query ? "Clear the search to refresh history." : undefined}
+  const refresh = <PullRefresh label={copy.refresh} button scope={query}
+    blocked={query ? copy.clear : undefined}
     action={async () => {
       await Promise.all([localHistory.refetch({ throwOnError: true }), serverHistory.refetch({ throwOnError: true })]);
-      notify("History refreshed.", "success");
+      notify(copy.refreshed, "success");
     }} />;
   if (!query && canSearchServer && serverHistory.isSuccess && entries.length === 0 && !canLoadOlder) return <EmptyHistory title={t("history_empty")} detail={t("history_empty_hint")} action={<>{refresh}<Link className="yomi-button yomi-button-primary" to="/library">{t("open_library")}</Link></>} />;
 
@@ -251,10 +253,10 @@ export default function HistoryPage() {
         <ReadingYear chapters={chapters} close={()=>setReviewOwner(undefined)}
           partial={!!historyError || canLoadOlder || !canSearchServer || serverHistory.isFetching} />
       </Suspense>}
-      <div className="journal-art">
+      <div className="journal-art" dir="auto">
         <span>{t("reading_activity")}</span>
-        <strong>{language === "en" ? <>Where you <em>left off.</em></> : t("history")}</strong>
-        <p>{t(items.length === 1 ? "recently_read_one" : "recently_read_many", { count: items.length })}</p>
+        <strong dir="auto">{copy.where}{language === "ja" || language === "zh" ? "" : " "}<em>{copy.left}</em></strong>
+        <p dir="auto">{t(items.length === 1 ? "recently_read_one" : "recently_read_many", { count: items.length })}</p>
       </div>
       <div className="journal-tools">
         <div className="journal-tabs">
@@ -267,15 +269,15 @@ export default function HistoryPage() {
           <option value="library" disabled={!membershipKnown}>{t("in_library")}</option>
           <option value="outside" disabled={!membershipKnown}>{t("history_outside")}</option>
         </ThemedSelect>
-        <div className="flex min-w-0 flex-1 flex-col gap-2"><label className="yomi-search !w-full"><Search aria-hidden="true" /><span className="sr-only">{t("search_history")}</span><input type="search" maxLength={120} value={searchQuery} onChange={(event) => setView({ searchQuery: event.target.value })} placeholder={language === "en" ? "Search history…" : t("search_history") + "…"} /></label>
+        <div className="flex min-w-0 flex-1 flex-col gap-2"><label className="yomi-search !w-full"><Search aria-hidden="true" /><span className="sr-only">{t("search_history")}</span><input dir="auto" type="search" maxLength={120} value={searchQuery} onChange={(event) => setView({ searchQuery: event.target.value })} placeholder={language === "en" ? "Search history…" : t("search_history") + "…"} /></label>
           {(!canSearchServer || historyError) && <p className="text-xs text-slate-400" role="status">{t("device_history_search")} {historyError && <button className="yomi-text-link" type="button" onClick={retryHistory}>{t("retry_server_history")}</button>}</p>}
-          {canSearchServer && currentSearch && titleMatches.data?.capped && <p className="text-xs text-slate-400" role="status">Showing matches from the first 2,000 books. Use a longer title to narrow the search.</p>}
+          {canSearchServer && currentSearch && titleMatches.data?.capped && <p className="text-xs text-slate-400" role="status">{message("limited", { count: 2000 })}</p>}
         </div>
         </div>
       </div>
 
       <div className="yomi-timeline" aria-busy={searching}>
-        {items.length === 0 && (filter !== "all" || libraryFilter !== "all") && !searching ? <div className="yomi-route-empty"><h2>{libraryFilter !== "all" && !membershipKnown ? membership.isFetching ? "Loading library membership…" : "Library membership is unavailable" : t("history_no_matches")}</h2><button className="yomi-button yomi-button-secondary" onClick={() => setView({ filter: "all", libraryFilter: "all", searchQuery: "" })}>{t("clear_filters")}</button></div> : items.length === 0 && (searching ? <p role="status">{t("history_searching")}</p> : <div className="yomi-route-empty"><EmptySpirit scene={query?"search":"journal"}/><h2>{t(query ? "history_no_matches" : "history_device_empty")}</h2><p>{t(query ? "history_try_title" : "history_reconnect")}</p>{query && <button className="yomi-button yomi-button-secondary" onClick={() => setView({ searchQuery: "" })}>{t("clear_search")}</button>}</div>)}
+        {items.length === 0 && (filter !== "all" || libraryFilter !== "all") && !searching ? <div className="yomi-route-empty"><h2>{libraryFilter !== "all" && !membershipKnown ? membership.isFetching ? copy.loadingBooks : copy.bookError : t("history_no_matches")}</h2><button className="yomi-button yomi-button-secondary" onClick={() => setView({ filter: "all", libraryFilter: "all", searchQuery: "" })}>{t("clear_filters")}</button></div> : items.length === 0 && (searching ? <p role="status">{t("history_searching")}</p> : <div className="yomi-route-empty"><EmptySpirit scene={query?"search":"journal"}/><h2>{t(query ? "history_no_matches" : "history_device_empty")}</h2><p>{t(query ? "history_try_title" : "history_reconnect")}</p>{query && <button className="yomi-button yomi-button-secondary" onClick={() => setView({ searchQuery: "" })}>{t("clear_search")}</button>}</div>)}
         {groups.map((group) => (
           <section key={localDateKey(group.timestamp)} className="yomi-timeline-group">
             <div className="yomi-timeline-date"><Clock3 aria-hidden="true" /><span>{dateLabel(group.timestamp, language)}</span></div>
@@ -293,23 +295,23 @@ export default function HistoryPage() {
                     </BookLink>
                     <div className="yomi-history-copy">
                       <div className="yomi-history-meta"><time dateTime={new Date(item.readAt).toISOString()}>{new Date(item.readAt).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })}</time>{item.isLocal && <span>{t("history_saved_locally")}</span>}</div>
-                      <BookLink bookId={item.manga.id} className="yomi-history-title">{item.manga.title}</BookLink>
-                      <p>{item.name || `Chapter ${item.chapterNumber}`}</p>
+                      <BookLink bookId={item.manga.id} className="yomi-history-title"><bdi>{item.manga.title}</bdi></BookLink>
+                      <p><bdi>{item.name || message("number", { number: item.chapterNumber })}</bdi></p>
                       {percentage !== undefined && <div className="yomi-progress-line"><span style={{ width: `${percentage}%` }} /></div>}
-                      <small>{item.isRead ? "Chapter read" : total && page <= total ? t("page_position", { page, total }) : t("page_number", { page })}</small>
+                      <small>{item.isRead ? copy.read : total && page <= total ? t("page_position", { page, total }) : t("page_number", { page })}</small>
                     </div>
                     <div className="yomi-history-actions">
-                      {(mockMode || connectionStatus === "connected") && membership.isSuccess && !libraryIds.has(item.mangaId) && <button type="button" className="yomi-icon-button" data-tooltip="Add to library" aria-label={`Add ${item.manga.title} to library`} onClick={() => setAdding({ mangaId: item.mangaId, title: item.manga.title })}><Heart /></button>}
-                      {item.isRead && filter !== "device" ? <button type="button" className="yomi-button yomi-button-secondary journal-resume" data-tooltip="Continue reading" disabled={openingNextId === item.id} aria-label={`Continue ${item.manga.title}`} onClick={() => void openNextChapter(item, true)}>{openingNextId === item.id ? <Loader2 className="animate-spin" /> : t("continue_reading")}</button> : <Link to={`/reader/${item.id}`} className="yomi-button yomi-button-secondary journal-resume">{item.isRead ? t("read_again") : t("update_resume_chapter", { number: item.chapterNumber })}<ChevronRight /></Link>}
-                      {filter !== "device" && <button className="yomi-icon-button" data-tooltip="Open next chapter" aria-label={`Open next chapter after ${item.name}`} disabled={openingNextId === item.id} onClick={() => void openNextChapter(item)}><SkipForward /></button>}
-                      <button className="yomi-icon-button danger" data-tooltip="Remove from history" aria-label={`Remove ${item.manga.title} from history`} onClick={async () => { if (await confirm({ title: "Remove from history?", detail: `Remove “${item.manga.title}” from recent activity on this device. Your reading progress will be kept.`, confirmLabel: "Remove", danger: true })) hideHistory.mutate({ item, backend }); }}><Trash2 /></button>
-                      <HistoryRowMenu key={item.id} title={item.manga.title}>{(close) => <>
+                      {(mockMode || connectionStatus === "connected") && membership.isSuccess && !libraryIds.has(item.mangaId) && <button type="button" className="yomi-icon-button" data-tooltip={t("add_to_library")} aria-label={message("add", { title: item.manga.title })} onClick={() => setAdding({ mangaId: item.mangaId, title: item.manga.title })}><Heart /></button>}
+                      {item.isRead && filter !== "device" ? <button type="button" className="yomi-button yomi-button-secondary journal-resume" data-tooltip={t("continue_reading")} disabled={openingNextId === item.id} aria-label={message("continueTitle", { title: item.manga.title })} onClick={() => void openNextChapter(item, true)}>{openingNextId === item.id ? <Loader2 className="animate-spin" /> : t("continue_reading")}</button> : <Link to={`/reader/${item.id}`} className="yomi-button yomi-button-secondary journal-resume">{item.isRead ? t("read_again") : t("update_resume_chapter", { number: item.chapterNumber })}<ChevronRight /></Link>}
+                      {filter !== "device" && <button className="yomi-icon-button" data-tooltip={copy.next} aria-label={message("after", { chapter: item.name })} disabled={openingNextId === item.id} onClick={() => void openNextChapter(item)}><SkipForward /></button>}
+                      <button className="yomi-icon-button danger" data-tooltip={copy.hide} aria-label={message("hideNamed", { title: item.manga.title })} onClick={async () => { if (await confirm({ title: copy.hideQuestion, detail: message("hideDetail", { title: item.manga.title }), confirmLabel: copy.remove, danger: true })) hideHistory.mutate({ item, backend }); }}><Trash2 /></button>
+                      <HistoryRowMenu key={item.id} label={message("actions", { title: item.manga.title })}>{(close) => <>
                         {item.isRead && filter !== "device" && <button type="button" role="menuitem" onClick={() => { close(); navigate(`/reader/${item.id}`); }}>{t("read_again")}</button>}
-                        <BookLink bookId={item.mangaId} role="menuitem" tabIndex={-1} className="block min-h-[38px] rounded-md px-3 py-[9px] text-xs hover:bg-white/5 focus-visible:bg-white/5" onClick={close}>Book details</BookLink>
+                        <BookLink bookId={item.mangaId} role="menuitem" tabIndex={-1} className="block min-h-[38px] rounded-md px-3 py-[9px] text-xs hover:bg-white/5 focus-visible:bg-white/5" onClick={close}>{copy.details}</BookLink>
                         <button type="button" role="menuitem" onClick={async () => {
                           close();
-                          if (await confirm({ title: "Reset reading progress?", detail: `This removes “${item.name}” from your recent activity and resets its saved position.`, confirmLabel: "Reset progress", danger: true })) resetProgress.mutate({ item, backend });
-                        }}>Reset chapter progress</button>
+                          if (await confirm({ title: copy.resetQuestion, detail: message("resetDetail", { chapter: item.name }), confirmLabel: copy.reset, danger: true })) resetProgress.mutate({ item, backend });
+                        }}>{copy.resetAction}</button>
                       </>}</HistoryRowMenu>
                     </div>
                   </article>
@@ -319,7 +321,7 @@ export default function HistoryPage() {
           </section>
         ))}
       </div>
-      {canLoadOlder && <button className="yomi-button yomi-button-secondary mx-auto" disabled={serverHistory.isFetching} onClick={() => { setView({ pageBudget: pageBudget + 5, titleTarget: titleTarget + 20 }); void serverHistory.fetchNextPage(); }}>{serverHistory.isFetchingNextPage ? <Loader2 className="animate-spin" /> : null} {query ? "Load older matches" : "Load older activity"}</button>}
+      {canLoadOlder && <button className="yomi-button yomi-button-secondary mx-auto" disabled={serverHistory.isFetching} onClick={() => { setView({ pageBudget: pageBudget + 5, titleTarget: titleTarget + 20 }); void serverHistory.fetchNextPage(); }}>{serverHistory.isFetchingNextPage ? <Loader2 className="animate-spin" /> : null} {query ? copy.olderMatches : copy.older}</button>}
       {adding && <LibraryEntryDialog mangaId={adding.mangaId} mangaTitle={adding.title} onClose={() => setAdding(undefined)} />}
     </section>
   );
@@ -327,7 +329,7 @@ export default function HistoryPage() {
 
 function EmptyHistory({ title, detail, technical, action }: { title: string; detail: string; technical?: string; action?: React.ReactNode }) {
   const { t } = useTranslation();
-  return <div className="yomi-empty-state"><EmptySpirit scene={technical || title!==t("history_empty") ? "lost":"journal"}/><h1>{title}</h1><p>{detail}</p>{action ?? <Link className="yomi-button yomi-button-primary" to="/library">{t("open_library")}</Link>}{technical && <details className="yomi-error-details mt-5"><summary>Technical details</summary><pre>{technical}</pre></details>}</div>;
+  return <div className="yomi-empty-state"><EmptySpirit scene={technical || title!==t("history_empty") ? "lost":"journal"}/><h1>{title}</h1><p>{detail}</p>{action ?? <Link className="yomi-button yomi-button-primary" to="/library">{t("open_library")}</Link>}{technical && <details className="yomi-error-details mt-5"><summary>{t("welcome_details")}</summary><pre>{technical}</pre></details>}</div>;
 }
 
 function HistorySkeleton() {

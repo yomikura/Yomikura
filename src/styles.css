@@ -871,7 +871,7 @@ button:disabled { cursor: not-allowed; }
 .yomi-source-catalog .yomi-catalog-copy strong { white-space: normal; overflow-wrap: anywhere; }
 .yomi-manga-cover { border-radius: 9px; box-shadow: 0 12px 30px #0004; }
 .yomi-content-surface { box-shadow: none; border-radius: 12px; }
-.yomi-settings-status { grid-template-columns: auto 1fr 1fr; }
+.yomi-settings-status { grid-template-columns: minmax(0,1fr) auto; }
 .yomi-settings > div > .space-y-6 > section, .yomi-settings > div > .space-y-6 > div > .rounded-md { border-radius: 12px; box-shadow: none; }
 .yomi-surface { border-radius: 11px; box-shadow: none; }
 .yomi-surface-row { min-height: 100px; padding: 15px 18px; grid-template-columns: 48px minmax(0,1fr) auto auto; gap: 16px; }
@@ -999,7 +999,7 @@ html.reduce-motion :is(.yomi-book-cover, .yomi-card-cover-actions, .yomi-card-re
 .yomi-chapter-swipe-hint.is-read-action { right: auto; left: 18px; }
 .yomi-context-menu { position: absolute; top: calc(100% - 10px); right: 16px; z-index: 40; min-width: 185px; padding: 5px; background: var(--ink-900); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 12px 28px #0003; }
 .yomi-chapter-context-menu { position: fixed; right: auto; z-index: 80; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; }
-.yomi-context-menu > button { display: block; width: 100%; min-height: 38px; border-radius: 6px; padding: 9px 12px; text-align: left; color: var(--text); font-size: 12px; }
+.yomi-context-menu > button { display: block; width: 100%; min-height: 38px; border-radius: 6px; padding: 9px 12px; text-align: start; color: var(--text); font-size: 12px; }
 .yomi-context-menu > button:hover, .yomi-context-menu > button:focus-visible { outline-offset: -2px; background: rgba(var(--yomi-signature), .10); }
 .yomi-note-editor { padding-top: 20px; }
 .yomi-note-editor > label { display: block; margin-bottom: 8px; color: var(--text-muted); font-size: 12px; }

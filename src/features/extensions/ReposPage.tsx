@@ -1,3 +1,4 @@
+import { useStoresCopy } from "../../locales/stores/useStoresCopy";
 import { Waiting } from "../../components/ui/Waiting";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,10 +21,11 @@ const LEGACY_KEIYOUSHI_URLS = new Set([
   "https://github.com/keiyoushi/extensions/raw/repo/index.pb",
 ]);
 const KEIYOUSHI_STORE_URL = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/repo.json";
-type Message = { kind: "success" | "error"; text: string };
+type Message = { kind: "success" | "info" | "error"; text: string };
 
 export default function ReposPage() {
   const { confirm } = useFeedback();
+  const { copy, message } = useStoresCopy();
   const { t } = useTranslation();
   const { connectionStatus } = useSettingsStore();
   const backend = useProgressBackend();
@@ -90,31 +92,31 @@ export default function ReposPage() {
     },
     onSuccess: (count, { mode }) => {
       setRepoUrl("");
-      setStatusMessage(mode === "remove" ? { kind: "success", text: "Extension Store removed. Installed extensions remain available." }
-        : count === undefined ? { kind: "error", text: "The store was added. Refresh the catalogue to check its extensions." }
-        : { kind: "success", text: `Extension Store added and verified. Suwayomi discovered ${count.toLocaleString()} extensions.` });
+      setStatusMessage(mode === "remove" ? { kind: "success", text: copy.removed }
+        : count === undefined ? { kind: "error", text: copy.partial }
+        : { kind: "success", text: message("added", { count }) });
     },
-    onError: () => setStatusMessage({ kind: "error", text: "The store change could not be verified. Check the current store list and try again." }),
+    onError: () => setStatusMessage({ kind: "error", text: copy.failed }),
     onSettled: refreshData,
   });
   const busy = restoring || changeStore.isPending || !connected;
 
   const addValidatedStore = async (value: string) => {
     const validation = validateExtensionRepositoryUrl(value);
-    if (!validation.valid) return setStatusMessage({ kind: "error", text: validation.message });
-    if (repositories.includes(validation.url)) return;
+    if (!validation.valid) return setStatusMessage({ kind: "error", text: copy[validation.issue] });
+    if (repositories.includes(validation.url)) return setStatusMessage({ kind: "info", text: copy.duplicate });
     if (!(await confirm({ title: t("trust_store_title", { host: validation.host }), detail: t("trust_store_hint"), confirmLabel: t("trust_and_add"), cancelLabel: t("cancel") }))) return;
-    if (!backend || !isSelectedLibrary(backend)) return setStatusMessage({ kind: "error", text: "The selected library changed. Review the invitation again." });
+    if (!backend || !isSelectedLibrary(backend)) return setStatusMessage({ kind: "error", text: copy.changed });
     changeStore.mutate({ indexUrl: validation.url, mode: "add" });
   };
   const addKeiyoushi = async () => {
-    if (!(await confirm({ title: hasLegacyKeiyoushi ? "Upgrade the Keiyoushi Extension Store?" : "Use the Keiyoushi Extension Store?", detail: hasLegacyKeiyoushi ? "Yomikura will add Keiyoushi's signed store descriptor. Existing installed extensions remain unchanged." : "Keiyoushi is community-maintained and not operated by Yomikura or Mihon. Verify its displayed signing identity before installing extensions.", confirmLabel: hasLegacyKeiyoushi ? "Upgrade store" : "Trust and add" }))) return;
+    if (!(await confirm({ title: hasLegacyKeiyoushi ? copy.upgradeTitle : copy.useTitle, detail: hasLegacyKeiyoushi ? copy.upgradeHint : copy.trust, confirmLabel: hasLegacyKeiyoushi ? copy.upgrade : t("trust_and_add") }))) return;
     changeStore.mutate({ indexUrl: KEIYOUSHI_STORE_URL, mode: "add" });
   };
   const restoreSnapshot = async () => {
     if (!scopedSnapshot || !backend || !isSelectedLibrary(backend)) return;
     const addresses = recoverable.map(validateExtensionRepositoryUrl).flatMap((result) => result.valid ? [result.url] : []);
-    if (!addresses.length || !await confirm({ title: "Restore saved Extension Stores?", detail: `Review the publishers before enabling their stores for this library.\n\n${addresses.join("\n")}`, confirmLabel: "Trust and restore stores" })) return;
+    if (!addresses.length || !await confirm({ title: copy.restoreTitle, detail: `${copy.earlierHint}\n\n${addresses.join("\n")}`, confirmLabel: copy.restore })) return;
     setRestoring(true);
     const unresolved: string[] = [];
     let restored = 0;
@@ -127,8 +129,8 @@ export default function ReposPage() {
           if (count === undefined) unresolved.push(indexUrl);
         } catch { unresolved.push(indexUrl); }
       }
-      setStatusMessage(unresolved.length ? { kind: "error", text: `${restored} stores added. Review these stores or refresh their catalogues: ${unresolved.join(", ")}` }
-        : { kind: "success", text: `${restored} saved stores restored and verified.` });
+      setStatusMessage(unresolved.length ? { kind: "error", text: `${message("unresolved", { count: restored })} ${unresolved.join(", ")}` }
+        : { kind: "success", text: message("restored", { count: restored }) });
     } finally { setRestoring(false); }
   };
 
@@ -151,13 +153,14 @@ export default function ReposPage() {
           <button type="button" className="yomi-button yomi-button-secondary" onClick={() => discardExternalOpen(invitation)}>{t("cancel")}</button>
         </div>
       </section>}
-      <div className="yomi-commandbar flex-col items-start gap-2"><span className="yomi-eyebrow">First-time setup</span><h2 className="text-xl font-semibold text-slate-100">Choose who distributes your sources</h2><p className="max-w-2xl text-sm leading-6 text-slate-400">Extension Stores include publisher identity and signing information. Yomikura never bundles third-party manga sources.</p></div>
-      {statusMessage && <div role={statusMessage.kind === "error" ? "alert" : "status"} className={`yomi-alert ${statusMessage.kind === "error" ? "border-red-500/25 bg-red-500/10 text-red-100" : "border-yomi-jade/25 bg-yomi-jade/10 text-yomi-jade"}`}>{statusMessage.kind === "error" ? <AlertCircle /> : <CheckCircle2 />}<span>{statusMessage.text}</span></div>}
-      {storesQuery.isSuccess && recoverable.length > 0 && <div className="yomi-alert border-amber-400/25 bg-amber-400/10"><AlertCircle className="text-amber-300" /><div className="min-w-0 flex-1"><strong className="block text-amber-100">Saved Extension Stores</strong><p className="mt-1 text-slate-300">Review the saved addresses for this library before restoring them.</p></div><button className="yomi-button yomi-button-secondary" disabled={busy} onClick={() => void restoreSnapshot()}>Review saved stores</button></div>}
-      {!!earlier.length && <details className="yomi-surface p-4"><summary>Earlier store addresses</summary><p className="my-2 text-sm text-slate-400">Review each publisher and add its address if you want to use it here.</p><ul className="break-all text-sm">{earlier.map((address) => <li key={address}>{address}</li>)}</ul></details>}
-      {!hasCurrentKeiyoushi && <div className="yomi-commandbar flex-col p-5 sm:flex-row"><div><h3 className="flex items-center gap-2 font-semibold text-slate-100"><Github className="text-[rgb(var(--yomi-signature))]" />{hasLegacyKeiyoushi ? "Upgrade Keiyoushi Store" : "Keiyoushi Extension Store"}</h3><p className="mt-1 text-sm text-slate-400">{hasLegacyKeiyoushi ? "A legacy catalogue is configured. Add the signed store descriptor for future Extension API updates." : "Community-maintained source extensions for Mihon-compatible clients and Suwayomi."}</p></div><button onClick={() => void addKeiyoushi()} disabled={busy} className="yomi-button yomi-button-primary whitespace-nowrap">{hasLegacyKeiyoushi ? "Upgrade store" : "Use this store"}</button></div>}
-      <form onSubmit={(event) => { event.preventDefault(); void addValidatedStore(repoUrl); }} className="flex flex-col gap-3 sm:flex-row"><input type="url" aria-label="Extension Store descriptor URL" placeholder="https://example.com/repo.json" value={repoUrl} onChange={(event) => setRepoUrl(event.target.value)} required className="yomi-field flex-1" /><button type="submit" disabled={busy || !repoUrl.trim()} className="yomi-button yomi-button-secondary px-6">{busy ? <Loader2 className="animate-spin" /> : <Plus />}Add</button></form>
-      <section className="space-y-4"><h2 className="yomi-section-label">Configured Extension Stores</h2>{storesQuery.isLoading ? <Waiting message="wait_store" shape="rows"/> : storesQuery.isError ? <div role="alert">{t("wait_stores_error")} <button type="button" className="yomi-button yomi-button-secondary" onClick={()=>void storesQuery.refetch()}>{t("retry")}</button></div> : !stores.length ? <div className="yomi-route-empty"><div><Github /><h2>No Extension Stores yet</h2><p>Add a trusted signed store descriptor to discover source extensions.</p></div></div> : <div className="yomi-surface">{stores.map((store) => <div key={store.indexUrl} className="flex items-center justify-between gap-4 border-b border-white/5 px-4 py-4 last:border-0"><div className="min-w-0"><div className="flex items-center gap-2"><strong className="text-sm text-slate-200">{store.name}</strong>{store.badgeLabel && <span className="yomi-chip">{store.badgeLabel}</span>}{store.isLegacy && <span className="yomi-chip text-amber-300">Legacy</span>}</div><span className="mt-1 block truncate font-mono text-xs text-slate-400">{store.indexUrl}</span><span className="mt-1 flex items-center gap-1.5 text-xs text-slate-400"><ShieldCheck className="h-3.5 w-3.5" />{store.signingKey ? `Signing key ${store.signingKey.slice(0, 12)}…${store.signingKey.slice(-8)}` : "No signing key reported"}</span><div className="mt-3 flex flex-wrap gap-4 text-xs">{trackerExternalUrl(store.contactWebsite) && <a className="yomi-text-link" href={trackerExternalUrl(store.contactWebsite)} target="_blank" rel="noopener noreferrer">Website</a>}{trackerExternalUrl(store.contactDiscord) && <a className="yomi-text-link" href={trackerExternalUrl(store.contactDiscord)} target="_blank" rel="noopener noreferrer">Community</a>}<button className="yomi-text-link" onClick={async () => { try { await navigator.clipboard.writeText(store.indexUrl); setStatusMessage({ kind: "success", text: "Store address copied." }); } catch { setStatusMessage({ kind: "error", text: "The address couldn’t be copied. Select the displayed address to copy it." }); } }}>Copy store address</button></div></div><button onClick={async () => { if (await confirm({ title: `Remove ${store.name}?`, detail: "The catalogue will stop receiving updates from this publisher. Installed extensions remain available.", confirmLabel: "Remove store", danger: true })) changeStore.mutate({ indexUrl: store.indexUrl, mode: "remove" }); }} disabled={busy} className="yomi-utility-button danger" aria-label={`Remove Extension Store ${store.name}`}><Trash2 /></button></div>)}</div>}</section>
+      <div className="yomi-commandbar flex-col items-start gap-2"><h2 className="text-xl font-semibold text-slate-100">{copy.intro}</h2><p className="max-w-2xl text-sm leading-6 text-slate-400">{copy.hint}</p></div>
+      {statusMessage?.kind === "info" ? <p role="status" className="text-sm text-slate-300">{statusMessage.text}</p> : statusMessage && <div role={statusMessage.kind === "error" ? "alert" : "status"} className={`yomi-alert ${statusMessage.kind === "error" ? "border-red-500/25 bg-red-500/10 text-red-100" : "border-yomi-jade/25 bg-yomi-jade/10 text-yomi-jade"}`}>{statusMessage.kind === "error" ? <AlertCircle /> : <CheckCircle2 />}<span>{statusMessage.text}</span></div>}
+      {storesQuery.isSuccess && recoverable.length > 0 && <div className="yomi-alert border-amber-400/25 bg-amber-400/10"><AlertCircle className="text-amber-300" /><div className="min-w-0 flex-1"><strong className="block text-amber-100">{copy.saved}</strong><p className="mt-1 text-slate-300">{copy.restoreHint}</p></div><button className="yomi-button yomi-button-secondary" disabled={busy} onClick={() => void restoreSnapshot()}>{copy.review}</button></div>}
+      {!!earlier.length && <details className="yomi-surface p-4"><summary>{copy.earlier}</summary><p className="my-2 text-sm text-slate-400">{copy.earlierHint}</p><ul className="break-all text-sm">{earlier.map((address) => <li key={address}>{address}</li>)}</ul></details>}
+      {!hasCurrentKeiyoushi && <div className="yomi-commandbar flex-col p-5 sm:flex-row"><div><h3 className="flex items-center gap-2 font-semibold text-slate-100"><Github className="text-[rgb(var(--yomi-signature))]" />Keiyoushi</h3><p className="mt-1 text-sm text-slate-400">{hasLegacyKeiyoushi ? copy.upgradeHint : copy.communityStore}</p></div><button onClick={() => void addKeiyoushi()} disabled={busy} className="yomi-button yomi-button-primary whitespace-nowrap">{hasLegacyKeiyoushi ? copy.upgrade : copy.use}</button></div>}
+      <p id="store-address-help" className="text-sm text-slate-400">{copy.addressHint}</p>
+      <form onSubmit={(event) => { event.preventDefault(); void addValidatedStore(repoUrl); }} className="flex flex-col gap-3 sm:flex-row"><input type="url" aria-label={copy.address} aria-describedby="store-address-help" dir="ltr" placeholder="https://example.com/repo.json" value={repoUrl} onChange={event => { setRepoUrl(event.target.value); if (statusMessage?.kind === "info") setStatusMessage(null); }} required className="yomi-field flex-1" /><button type="submit" disabled={busy || !repoUrl.trim()} className="yomi-button yomi-button-secondary px-6">{busy ? <Loader2 className="animate-spin" /> : <Plus />}{copy.add}</button></form>
+      <section className="space-y-4"><h2 className="yomi-section-label">{copy.configured}</h2>{storesQuery.isLoading ? <Waiting message="wait_store" shape="rows"/> : storesQuery.isError ? <div role="alert">{t("wait_stores_error")} <button type="button" className="yomi-button yomi-button-secondary" onClick={()=>void storesQuery.refetch()}>{t("retry")}</button></div> : !stores.length ? <div className="yomi-route-empty"><div><Github /><h2>{copy.empty}</h2><p>{t("ext_no_store")}</p></div></div> : <div className="yomi-surface">{stores.map((store) => <div key={store.indexUrl} className="flex items-center justify-between gap-4 border-b border-white/5 px-4 py-4 last:border-0"><div className="min-w-0"><div className="flex items-center gap-2"><strong className="text-sm text-slate-200">{store.name}</strong>{store.badgeLabel && <span className="yomi-chip">{store.badgeLabel}</span>}{store.isLegacy && <span className="yomi-chip text-amber-300">{copy.legacy}</span>}</div><span className="mt-1 block truncate font-mono text-xs text-slate-400">{store.indexUrl}</span><span className="mt-1 flex items-center gap-1.5 text-xs text-slate-400"><ShieldCheck className="h-3.5 w-3.5" />{store.signingKey ? `${copy.key} ${store.signingKey.slice(0, 12)}…${store.signingKey.slice(-8)}` : copy.noKey}</span><div className="mt-3 flex flex-wrap gap-4 text-xs">{trackerExternalUrl(store.contactWebsite) && <a className="yomi-text-link" href={trackerExternalUrl(store.contactWebsite)} target="_blank" rel="noopener noreferrer">{copy.site}</a>}{trackerExternalUrl(store.contactDiscord) && <a className="yomi-text-link" href={trackerExternalUrl(store.contactDiscord)} target="_blank" rel="noopener noreferrer">{copy.community}</a>}<button className="yomi-text-link" onClick={async () => { try { await navigator.clipboard.writeText(store.indexUrl); setStatusMessage({ kind: "success", text: copy.copied }); } catch { setStatusMessage({ kind: "error", text: copy.copyFailed }); } }}>{copy.copy}</button></div></div><button onClick={async () => { if (await confirm({ title: message("removeTitle", { name: store.name }), detail: copy.removeHint, confirmLabel: copy.remove, danger: true })) changeStore.mutate({ indexUrl: store.indexUrl, mode: "remove" }); }} disabled={busy} className="yomi-utility-button danger" aria-label={message("removeNamed", { name: store.name })}><Trash2 /></button></div>)}</div>}</section>
     </div>
   </div>;
 }

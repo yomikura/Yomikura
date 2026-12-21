@@ -56,30 +56,14 @@ const QuickOpen = lazy(() => import("../../app/QuickOpen"));
 const LibrarySignIn = lazy(() => import("../settings/DesktopSignIn"));
 const StartupAttempts = lazy(() => import("../settings/StartupAttempts"));
 
-function BackendHealthBadge() {
+function BackendHealthBadge({ retry }: { retry: boolean }) {
   const { connectionStatus, mockMode } = useSettingsStore();
-
-  let dotColor = "bg-slate-500";
-  let textColor = "text-slate-400";
-  let statusText = "Not connected";
-
+  const { t } = useTranslation();
   if (mockMode || connectionStatus === "connected") return null;
-  if (connectionStatus === "testing") {
-    dotColor = "bg-blue-400 animate-pulse";
-    textColor = "text-blue-400";
-    statusText = "Connecting...";
-  } else if (connectionStatus === "error") {
-    dotColor = "bg-amber-400";
-    textColor = "text-red-400";
-    statusText = "Reading offline";
-  }
-
-  return (
-    <div className="yomi-engine-status" role="status" aria-live="polite">
-      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-      <span className={textColor}>{statusText}</span>
-    </div>
-  );
+  return <div className="yomi-engine-status" role="status">
+    {t(connectionStatus === "testing" ? retry ? "reconnecting" : "reader_checking" :
+      connectionStatus === "error" ? "reading_offline" : "shell_connect_library")}
+  </div>;
 }
 
 function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevision?: number; restoreRevision?: number }) {
@@ -322,7 +306,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
               </button>
             </div>
           ) : <ShellNavLink item={settingsNav} />}
-          <BackendHealthBadge />
+          <BackendHealthBadge retry={wasOffline} />
         </div>
       </aside>
       <main id="main-content" className="yomi-main" tabIndex={-1}>

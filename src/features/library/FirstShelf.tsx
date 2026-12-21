@@ -1,4 +1,4 @@
-import { SettingsLink } from "../../components/SettingsLink";
+import { ConnectionLink } from "../../components/spirit/Lookout";
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowRight, Bookmark, Moon, Plus, Search, Sun, X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -174,9 +174,7 @@ export default function FirstShelf({ book, reading, tools }: {
           <Moon className="shelf-moon" aria-hidden="true" />
         </button>
         <button type="button" className="yomi-icon-button" data-tooltip="" aria-label={t("shelf_organize")} onClick={tools}><Search aria-hidden="true" /></button>
-        <SettingsLink className="shelf-location" to="/settings/connection" data-tooltip={t("connection_settings")}>
-          <i />{t(managed?"on_device":"connection")}<ArrowRight className="shelf-up" aria-hidden="true" />
-        </SettingsLink>
+        <ConnectionLink managed={managed}/>
       </div>
     </header>
     {book ? <div className="shelf-single">

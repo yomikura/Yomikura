@@ -25,10 +25,13 @@
 .shelf-actions svg { width: 18px; height: 18px; }
 .shelf-actions .shelf-moon, .light-theme .shelf-actions .shelf-sun { display: none; }
 .light-theme .shelf-actions .shelf-moon { display: block; }
-.shelf-location { font-weight: 550; font-size: 13px; padding-inline: 12px; gap: 8px; }
-.shelf-location svg, .shelf-demo svg { width: 15px; height: 15px; }
-.shelf-location i { background: #89bb94; border-radius: 50%; width: 7px; height: 7px; }
-.light-theme .shelf-location i { background: #457552; }
+.first-shelf .yomi-library-header .yomi-icon-button { width:42px; min-height:42px; border-radius:11px; }
+.shelf-location {
+  width:172px; min-height:42px; gap:9px; padding-inline:12px; border-radius:11px;
+  font-size:14px; font-weight:600; color:var(--text-strong);
+}
+.shelf-location > svg, .shelf-demo svg { width:15px; height:15px; }
+.shelf-location > svg { flex:none; margin-inline-start:auto; color:var(--text-muted); }
 .shelf-welcome {
   display: flex; flex-direction: column; align-items: center; text-align: center;
   margin: auto; width: 100%; padding-bottom: 3svh;
@@ -129,7 +132,7 @@
   .first-shelf { --library-gutter: 5vw; }
   .first-shelf .yomi-library-header h1 { font-size: 29px; }
   .shelf-actions { gap: 6px; }
-  .shelf-location { padding-inline: 8px; font-size: 12px; }
+  .shelf-location { padding-inline:8px; font-size:13px; }
   .shelf-welcome h2 { font-size: clamp(27px,7.9vw,42px); margin-top: 0; }
   .shelf-welcome > p { font-size: 14px; }
   .shelf-painting { width: min(110%,62svh); margin-bottom: 6px; }
@@ -145,7 +148,7 @@
 }
 @media (max-width:380px), (max-height:680px) {
   .first-shelf { padding-top: 10px; }
-  .shelf-location svg { display: none; }
+  .shelf-location > svg { display:none; }
   .shelf-painting { width: min(100%,52svh); }
   .shelf-routes { margin-top: 15px; gap: 8px; }
   .shelf-route { min-height: 68px; padding: 8px 12px; gap: 11px; }
@@ -155,3 +158,8 @@
 
 .shelf-up { transform: rotate(-45deg); }
 .yomi-sidebar:has(+ .yomi-main .shelf-painting) .yomi-sidebar-companion figcaption { margin-bottom: 12px; font-family: "Shelf Italic", var(--font-display); }
+
+@media (max-width:480px) {
+  .first-shelf .yomi-library-header { flex-wrap:wrap; }
+  .first-shelf .yomi-library-header .shelf-actions { margin-inline-start:auto; flex-wrap:wrap; justify-content:flex-end; }
+}

@@ -259,3 +259,182 @@ for(const desktop of [false,true]){
     await page.screenshot({path:info.outputPath("first-page-"+(desktop?"desktop":"web")+".png")});
   });
 }
+
+type LookoutTheme = { language?:string; palette?:string; light?:boolean; system?:boolean; reduce?:boolean; hidden?:boolean };
+async function firstConnection(page:Page,options:LookoutTheme={}) {
+  const {language="en",palette="ember",light=false,system=false,reduce=false,hidden=false}=options;
+  await page.emulateMedia({colorScheme:light?"light":"dark",reducedMotion:"no-preference"});
+  await page.addInitScript(({server,language,palette,light,system,reduce,hidden})=>{
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+      language, serverBaseUrl:server, mockMode:false,connectionStatus:"connected",
+      activeProfileId:"default",profiles:[{id:"default",name:"Fixture",url:server}],
+      showReadingSpirit:!hidden,themeMode:system?"system":light?"light":"dark",colorPalette:palette,reducedMotion:reduce,
+    }}));
+  },{server,language,palette,light,system,reduce,hidden});
+  await openShelf(page,hidden?"hidden":"empty");
+  const link=page.locator(".shelf-location");
+  await expect(link).toBeVisible();
+  await expect(link.locator(".lookout")).toHaveAttribute("data-pose","connected");
+  return link;
+}
+
+for(const desktop of [false,true])test("Lookout follows real failed and successful probes · Desktop "+desktop,async({page},info)=>{
+  if(desktop)await desktopPreview(page,1024,768,"dark");
+  else await page.setViewportSize({width:1280,height:800});
+  const link=await firstConnection(page);
+  const pose=link.locator(".lookout");
+  const size=()=>link.evaluate(el=>[el.clientWidth,el.clientHeight]);
+  const original=await size();
+  expect(original).toEqual([170,40]);
+  await expect(link).toHaveAccessibleName("Connection");
+  await expect(link).toHaveAccessibleDescription(/connected/i);
+  expect(await pose.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await link.press("Enter");
+  await expect(page).toHaveURL(/settings\/connection/);
+  const testButton=page.locator("#connection-test");
+  await expect(testButton).toBeEnabled();
+  let waiting!:()=>void;
+  const gate=()=>new Promise<void>(resolve=>waiting=resolve);
+  let blocked=gate(), fail=true, calls=0;
+  await page.route("**/api/graphql",async route=>{
+    const req=route.request().postDataJSON();
+    if(req.operationName!=="ConnectionTest"&&!/query\s+ConnectionTest/.test(req.query))return route.fallback();
+    calls++;
+    await blocked;
+    if(fail)return route.abort("connectionrefused");
+    return route.fulfill({json:{data:{__typename:"Query",aboutServer:{name:"Suwayomi-Server"}}}});
+  });
+  await page.evaluate(()=>{
+    const record:string[]=[];
+    (window as any).lookoutRecord=record;
+    const observer=new MutationObserver(()=>record.push(document.querySelector(".shelf-location .lookout")?.getAttribute("data-pose")??"gone"));
+    observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:["data-pose"]});
+  });
+  try{
+    await testButton.press("Enter");
+    await expect(testButton).toBeFocused();
+    await expect(testButton).toBeDisabled();
+    await page.keyboard.press("Enter");
+    await expect(pose).toHaveAttribute("data-pose","checking");
+    await expect(page.locator(".yomi-settings-status .lookout")).toHaveAttribute("data-pose","checking");
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/library$/);
+    await expect(link).toBeFocused();
+    await expect(link).toHaveAccessibleName("Checking…");
+    expect(await size()).toEqual(original);
+    await link.screenshot({path:info.outputPath("checking.png")});
+    waiting();
+    await expect(pose).toHaveAttribute("data-pose","disconnected");
+    await expect(link).toHaveAccessibleName("Reconnect");
+    expect(await size()).toEqual(original);
+    await link.screenshot({path:info.outputPath("disconnected.png")});
+    blocked=gate(); fail=false;
+    await page.locator(".yomi-offline-notice button").click();
+    await expect(pose).toHaveAttribute("data-pose","reconnecting");
+    await expect(link).toHaveAccessibleName("Reconnecting…");
+    expect(await size()).toEqual(original);
+    expect(await pose.evaluate(el=>el.getAnimations({subtree:true}).map(a=>(a as CSSAnimation).animationName).sort()))
+      .toEqual(["lookout-follow","lookout-listen","lookout-wind"]);
+    await link.screenshot({path:info.outputPath("reconnecting.png")});
+    waiting();
+    await expect.poll(()=>page.evaluate(()=>(window as any).lookoutRecord)).toContain("restored");
+    await expect(pose).toHaveAttribute("data-pose","connected");
+    expect(await size()).toEqual(original);
+    expect(await pose.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+    expect(calls).toBe(2);
+    await link.screenshot({path:info.outputPath("connected.png")});
+  }finally{waiting()}
+});
+
+const colors = {
+  ember:["#ce502a","#ffe5a1","#ffb074","#512c21"],
+  sakura:["#c43e6d","#ffe4ef","#ffbad0","#512139"],
+  forest:["#598443","#e5ffc3","#bed998","#254124"],
+  moonstone:["#7662c4","#f0edff","#c9c6ff","#39335b"],
+};
+for(const [palette,expected] of Object.entries(colors)) for(const light of [false,true]) {
+  test("Lookout colors and system appearance · "+palette+" "+(light?"light":"dark"), async({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    const link=await firstConnection(page,{palette,light});
+    const frame=link.locator(".lookout");
+    const getColors=()=>frame.evaluate(node=>["--scarf","--eyes","--fur"].map(name=>getComputedStyle(node).getPropertyValue(name).trim()));
+    await expect.poll(getColors).toEqual([expected[0],expected[1],expected[light?3:2]]);
+    await expect(link.locator("svg.lookout-spirit")).toHaveCSS("width","24px");
+    await expect(frame).toHaveAttribute("aria-hidden","true");
+    await expect(link).toHaveAccessibleName("Connection");
+    expect(await frame.evaluate(el=>el.getAnimations({subtree:true}))).toHaveLength(0);
+    await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(Array.from(document.images,img=>img.decode().catch(()=>{})))});
+    await page.locator(".first-shelf .yomi-library-header").screenshot({path:info.outputPath("toolbar-"+palette+"-"+(light?"light":"dark")+".png")});
+    if(palette==="ember") await page.screenshot({path:info.outputPath("library-"+(light?"light":"dark")+".png")});
+  });
+  test("Lookout switches system appearance · "+palette+" "+(light?"light":"dark"), async({page})=>{
+    const link=await firstConnection(page,{palette,light,system:true});
+    const fur=()=>link.locator(".lookout").evaluate(el=>getComputedStyle(el).getPropertyValue("--fur").trim());
+    await expect.poll(fur).toBe(expected[light?3:2]);
+    await page.emulateMedia({colorScheme:light?"dark":"light"});
+    await expect.poll(fur).toBe(expected[light?2:3]);
+    await expect(link.locator(".lookout")).toHaveAttribute("data-pose","connected");
+    expect(await link.locator(".lookout").evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  });
+}
+test("Lookout respects hidden companion and high contrast",async({page})=>{
+  const link=await firstConnection(page,{hidden:true});
+  await expect(link.locator(".lookout-spirit")).toHaveCount(0);
+  await expect(link.locator(".lookout-plain")).toBeVisible();
+  await expect(link).toHaveAccessibleDescription(/connected/i);
+  await link.press("Enter");
+  await expect(page.locator(".yomi-settings-status .lookout-spirit")).toHaveCount(0);
+  await expect(page.locator(".yomi-settings-status .lookout-plain")).toBeVisible();
+});
+test("Lookout keeps the connection target in forced colors and at high zoom",async({page})=>{
+  const link=await firstConnection(page);
+  await page.emulateMedia({forcedColors:"active"});
+  await expect(link.locator(".lookout-plain")).toBeVisible();
+  await expect(link.locator(".lookout-spirit")).toBeHidden();
+  for(const width of [1024,820,480,320]){
+    await page.setViewportSize({width,height:720});
+    await expect(link).toBeInViewport({ratio:1});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+});
+
+for(const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]) {
+  test("Lookout keeps localized labels in the same toolbar slot · "+language, async({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    await firstConnection(page,{language});
+    const link=page.locator(".shelf-location");
+    const pose=link.locator(".lookout");
+    const assertFit=async()=>{
+      const label=link.locator(".lookout-label");
+      await page.evaluate(()=>document.fonts.ready);
+      await expect.poll(()=>label.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      expect(await link.evaluate(el=>[el.offsetWidth,el.offsetHeight])).toEqual([172,42]);
+      await expect(link).toHaveAccessibleName(await label.innerText());
+    };
+    await assertFit();
+    if(language!=="en")await expect(link.locator(".lookout-label")).not.toHaveText("Connection");
+    let online=false, resume!:()=>void;
+    const pending=new Promise<void>(resolve=>resume=resolve);
+    await page.route("**/api/graphql", async route=>{
+      const {operationName,query}=route.request().postDataJSON();
+      if (operationName!=="ConnectionTest"&&!/query\s+ConnectionTest/.test(query))return route.fallback();
+      if(!online)return route.abort("connectionrefused");
+      await pending;
+      return route.fulfill({json:{data:{__typename:"Query",aboutServer:{name:"Suwayomi-Server"}}}});
+    });
+    await link.press("Enter");
+    await page.locator("#connection-test").press("Enter");
+    await expect(pose).toHaveAttribute("data-pose","disconnected");
+    await page.keyboard.press("Escape");
+    await expect(link).toBeFocused();
+    await assertFit();
+    online=true;
+    try{
+      await page.locator(".yomi-offline-notice button").click();
+      await expect(pose).toHaveAttribute("data-pose","reconnecting");
+      await assertFit();
+      await link.screenshot({path:info.outputPath("retry-"+language+".png")});
+    }finally{resume()}
+    await expect(pose).toHaveAttribute("data-pose","connected");
+  });
+}

@@ -2,7 +2,7 @@ import { MoreHorizontal } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export function HistoryRowMenu({ title, children }: { title: string; children: (close: () => void) => ReactNode }) {
+export function HistoryRowMenu({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -13,27 +13,29 @@ export function HistoryRowMenu({ title, children }: { title: string; children: (
     const button = trigger.current;
     const popup = menu.current;
     const position = () => {
-      const { top, right, bottom } = button.getBoundingClientRect();
+      const { top, right, bottom, left } = button.getBoundingClientRect();
       const { width, height } = popup.getBoundingClientRect();
       popup.style.top = `${bottom + height + 16 <= window.innerHeight ? bottom + 8 : Math.max(8, top - height - 8)}px`;
-      popup.style.left = `${Math.max(8, Math.min(right - width, window.innerWidth - width - 8))}px`;
+      popup.style.left = `${Math.max(8, Math.min(getComputedStyle(button).direction === "rtl" ? left : right - width, window.innerWidth - width - 8))}px`;
     };
     const dismiss = (event: PointerEvent) => {
       if (event.target instanceof Node && !popup.contains(event.target) && !button.contains(event.target)) setOpen(false);
     };
     position();
+    const observer = new ResizeObserver(position);
+    observer.observe(popup);
     popup.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
     document.addEventListener("pointerdown", dismiss);
     window.addEventListener("scroll", position, true);
     window.addEventListener("resize", position);
     return () => {
+      observer.disconnect();
       document.removeEventListener("pointerdown", dismiss);
       window.removeEventListener("scroll", position, true);
       window.removeEventListener("resize", position);
     };
   }, [open]);
 
-  const label = `History actions for ${title}`;
   return <>
     <button ref={trigger} type="button" className="yomi-icon-button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
       onClick={() => open ? close() : setOpen(true)}

@@ -686,10 +686,10 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                       id="connection-test"
                       onClick={async (e) => {
                         e.preventDefault();
-                        await testConnection();
+                        if (useSettingsStore.getState().connectionStatus !== "testing") await testConnection();
                       }}
-                      className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-yomi-jade px-4 text-xs font-semibold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50 shrink-0"
-                      disabled={connectionStatus === "testing"}
+                      className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-yomi-jade px-4 text-xs font-semibold text-ink-950 hover:bg-yomi-jade/90 transition aria-disabled:opacity-70 shrink-0"
+                      aria-disabled={connectionStatus === "testing"}
                     >
                       {connectionStatus === "testing" ? (
                         <>

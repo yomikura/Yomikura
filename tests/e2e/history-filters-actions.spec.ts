@@ -4,9 +4,9 @@ import { chooseOption } from "./fixtures/themedSelect";
 
 const backend = "http://127.0.0.1:45678";
 
-async function historyFixture(page: Page, themeMode = "dark") {
+async function historyFixture(page: Page, themeMode = "dark", language = "en") {
   const writes: string[] = [];
-  await page.addInitScript(({serverBaseUrl,themeMode}) => localStorage.setItem("yomikura-settings", JSON.stringify({ state: { serverBaseUrl, themeMode, connectionStatus: "connected", mockMode: false }, version: 0 })), {serverBaseUrl:backend,themeMode});
+  await page.addInitScript(({serverBaseUrl,themeMode,language}) => localStorage.setItem("yomikura-settings", JSON.stringify({ state: { serverBaseUrl, themeMode, language, connectionStatus: "connected", mockMode: false }, version: 0 })), {serverBaseUrl:backend,themeMode,language});
   await page.route("**/api/graphql", async (route) => {
     if (new URL(route.request().url()).origin !== backend) return route.abort("connectionrefused");
     const { query, variables, operationName } = route.request().postDataJSON();
@@ -249,6 +249,52 @@ for (const fault of ["delay","read","open"] as const) {
     await expect(review).not.toContainText("Saved comic");
     await expect(review.locator("dd")).toHaveText(["1","1","1"]);
     expect(await page.locator("html").getAttribute("data-exposed")).toBeNull();
+    expect(writes).toEqual([]);
+  });
+}
+
+for (const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]) {
+  test("history keeps removal and reset distinct in "+language, async ({page},info) => {
+    const copy: typeof import("../../src/locales/journal/journal-en").default =
+      (await import("../../src/locales/journal/journal-"+language)).default;
+    await page.setViewportSize({width:1024,height:768});
+    if (language==="de") await page.addInitScript(()=>{
+      document.addEventListener("readystatechange",()=>{document.documentElement.dir="rtl"},{once:true});
+    });
+    const writes = await historyFixture(page,"dark",language);
+    const title = "Saved comic";
+    const trigger = page.getByRole("button",{name:copy.actions.replace("{title}",title),exact:true});
+    await trigger.press("ArrowDown");
+    const menu = page.getByRole("menu",{name:copy.actions.replace("{title}",title)});
+    await expect(menu.getByRole("menuitem",{name:copy.details,exact:true})).toBeVisible();
+    await page.keyboard.press("End");
+    const reset = menu.getByRole("menuitem",{name:copy.resetAction,exact:true});
+    await expect(reset).toBeFocused();
+    await expect(reset).toBeInViewport({ratio:1});
+    if (language === "de") {
+      await expect(page.locator("html")).toHaveAttribute("dir","rtl");
+      await expect(reset).toHaveCSS("text-align", "start");
+      await expect(page.locator(".journal-art strong")).toHaveCSS("direction","ltr");
+    }
+    expect(await reset.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    if (["de","ru","ja"].includes(language)) await page.screenshot({path:info.outputPath("menu-"+language+".png")});
+    await reset.press("Enter");
+    const dialog = page.getByRole("alertdialog",{name:copy.resetQuestion,exact:true});
+    await expect(dialog.getByRole("heading")).toHaveCSS("direction","ltr");
+    await expect(dialog).toContainText(copy.resetDetail.replace("{chapter}", "Chapter 2"));
+    await expect(dialog.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    const remove=page.getByRole("button",{name:copy.hideNamed.replace("{title}",title),exact:true});
+    await remove.press("Enter");
+    const hiding=page.getByRole("alertdialog",{name:copy.hideQuestion,exact:true});
+    await expect(hiding).toContainText(copy.hideDetail.replace("{title}",title));
+    await expect(hiding.getByRole("button",{name:copy.remove,exact:true})).toBeVisible();
+    await expect(hiding.getByRole("button").first()).toBeFocused();
+    if (["de","ru","ja"].includes(language)) await page.screenshot({path:info.outputPath("remove-"+language+".png")});
+    await page.keyboard.press("Escape");
+    await expect(remove).toBeFocused();
+    await expect(page.locator(".yomi-history-row")).toHaveCount(2);
     expect(writes).toEqual([]);
   });
 }

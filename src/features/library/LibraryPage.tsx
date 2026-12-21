@@ -568,6 +568,20 @@ export default function LibraryPage() {
     }
   },[shelfPosition,checking,isLoading,needsBookmarks,bookmarks.isPending,experience.incognito]);
 
+  // Only retain a previously verified inventory from this exact shelf.
+  // Never replace a missing inventory or an offline snapshot with old data.
+  const verifiedShelf = useRef<{ key: string; inventory: typeof libData }>();
+  useLayoutEffect(() => {
+    if (mockMode || isOfflineMode || libError || !libData || !backend?.libraryId ||
+        libData.mangas.nodes.length > 1 || connectionStatus === "disconnected") {
+      verifiedShelf.current = undefined;
+    } else if (connectionStatus === "connected") {
+      verifiedShelf.current = { key: shelfKey, inventory: libData };
+    } else if (verifiedShelf.current?.key !== shelfKey || verifiedShelf.current.inventory !== libData) {
+      verifiedShelf.current = undefined;
+    }
+  }, [connectionStatus, isOfflineMode, libError, libData, mockMode, backend?.libraryId, shelfKey]);
+
   if (!serverBaseUrl) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-ink-950 p-6 text-center text-slate-300">
@@ -620,7 +634,8 @@ export default function LibraryPage() {
   // Only a complete live inventory can establish a first shelf.
   const inventory = libData?.mangas.nodes;
   if (inventory && inventory.length <= 1 && inventory.length === count && toolsFor !== shelfKey &&
-      !isLoading && !libError && !isOfflineMode && !mockMode && connectionStatus === "connected" &&
+      !isLoading && !libError && !isOfflineMode && !mockMode &&
+      (connectionStatus === "connected" || verifiedShelf.current?.key === shelfKey && verifiedShelf.current.inventory === libData) &&
       backend?.libraryId && !filtersApplied && !isSelectMode && !isCategoryDialogOpen && !bulkCategories &&
       (!count || libraryViewMode === "grid")) {
     const book = inventory[0];

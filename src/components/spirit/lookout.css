@@ -1,0 +1,53 @@
+.lookout {
+  --lookout-accent:#ff975e; --scarf:#ce502a; --fur:#ffb074; --eyes:#ffe5a1;
+  --day-fur:#512c21;
+  display:inline-grid; place-items:center; width:24px; height:24px; flex:none;
+}
+[data-palette="sakura"] .lookout {
+  --lookout-accent:#fa96b7; --scarf:#c43e6d; --fur:#ffbad0; --eyes:#ffe4ef; --day-fur:#512139;
+}
+[data-palette="forest"] .lookout {
+  --lookout-accent:#b5d88b; --scarf:#598443; --fur:#bed998; --eyes:#e5ffc3; --day-fur:#254124;
+}
+[data-palette="moonstone"] .lookout {
+  --lookout-accent:#c1baff; --scarf:#7662c4; --fur:#c9c6ff; --eyes:#f0edff; --day-fur:#39335b;
+}
+:root.light-theme .lookout { --fur:var(--day-fur); --lookout-accent:var(--scarf); }
+.lookout .lookout-spirit { display:block; width:24px; height:24px; overflow:visible; }
+.lookout .lookout-plain { width:18px; height:18px; }
+.lookout-spirit + .lookout-plain { display:none; }
+.lookout-head,.lookout-face { transform-origin:12px 14px; }
+.lookout-tail { transform-origin:17px 19px; }
+.lookout-face { filter:drop-shadow(0 0 1.1px #ffa43a88); }
+[data-pose="checking"] .lookout-head { transform:rotate(-12deg); }
+[data-pose="checking"] .lookout-face { transform:translate(1px,-.8px); }
+[data-pose="reconnecting"] .lookout-head { transform:rotate(8deg); }
+[data-pose="reconnecting"] .lookout-face { transform:translateX(-1.5px); }
+[data-pose="disconnected"] .lookout-head { transform:translateY(1px) rotate(6deg); }
+[data-pose="disconnected"] .lookout-tail { transform:rotate(24deg); }
+
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.reduce-motion) [data-pose="checking"] .lookout-head { animation:lookout-tilt .55s ease-out; }
+  :root:not(.reduce-motion) [data-pose="reconnecting"] .lookout-head { animation:lookout-listen 1.9s ease-in-out 2 alternate; }
+  :root:not(.reduce-motion) [data-pose="reconnecting"] .lookout-face { animation:lookout-follow 1.9s ease-in-out 2 alternate; }
+  :root:not(.reduce-motion) [data-pose="reconnecting"] .lookout-tail { animation:lookout-wind 1.5s ease-in-out 2 alternate; }
+  :root:not(.reduce-motion) [data-pose="restored"] .lookout-head { animation:lookout-perk .52s ease-out; }
+  :root:not(.reduce-motion) [data-pose="restored"] .lookout-tail { animation:lookout-flick .58s ease-out; }
+}
+@keyframes lookout-listen { 0%,25% { transform:rotate(8deg) } 75%,100% { transform:rotate(-8deg) } }
+@keyframes lookout-follow { 0%,35% { transform:translateX(-1.5px) } 65%,100% { transform:translateX(1.5px) } }
+@keyframes lookout-wind { to { transform:rotate(-16deg) } }
+@keyframes lookout-tilt { from { transform:rotate(0) } }
+@keyframes lookout-perk { 0% { transform:translateY(1px) } 45% { transform:translateY(-1.4px) } 100% { transform:none } }
+@keyframes lookout-flick { 40% { transform:rotate(-23deg) } }
+@media (forced-colors:active) {
+  .lookout .lookout-spirit { display:none; }
+  .lookout .lookout-plain { display:block; }
+}
+
+/* Size the localized status slot independently of the shelf navigation. */
+.shelf-location:lang(ru), .shelf-location[data-managed] { gap:6px; padding-inline:8px; font-size:13px; }
+.shelf-location[data-managed] { width:218px; }
+.shelf-location:has([data-pose="reconnecting"]) { gap:5px; padding-inline:8px; font-size:13px; }
+.shelf-location:has([data-pose="checking"], [data-pose="disconnected"]) { gap:7px; padding-inline:9px; font-size:13px; }
+.lookout-label { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

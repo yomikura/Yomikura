@@ -118,3 +118,33 @@ test("a late preference translation keeps the keyboard on the selected control",
   await search.press("Enter");
   await expect(page.locator("#reader-long-strip-gap")).toBeFocused();
 });
+
+test("warm Settings returns to the Quick Open launcher across repeated searches",async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({
+    version:0,state:{mockMode:true,language:"de",reducedMotion:true},
+  })));
+  await page.goto("/library");
+  const launch=page.getByRole("button",{name:"Quick Open",exact:true});
+  for (let i=0;i<3;i++){
+    await launch.press("Enter");
+    const field=page.getByRole("combobox",{name:"Quick Open"});
+    await expect(field).toHaveAttribute("placeholder","Bücher, Bereiche, Einstellungen…");
+    await field.fill("smart fit");
+    await page.getByRole("option").filter({hasText:"Seitenskalierung"}).first().click();
+    await expect(page.locator("#reader-page-scaling")).toBeFocused();
+    if(i===2) {
+      await page.evaluate(()=>{
+        const observer=new MutationObserver(()=>{
+          if(document.querySelector(".yomi-settings-window"))return;
+          observer.disconnect();
+          document.querySelector<HTMLInputElement>(".yomi-library-header input")!.focus();
+        });
+        observer.observe(document.body,{childList:true,subtree:true});
+      });
+    }
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/library$/);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await expect(i===2?page.locator(".yomi-library-header input"):launch).toBeFocused();
+  }
+});

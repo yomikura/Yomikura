@@ -1,4 +1,4 @@
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = path.resolve("dist");
@@ -77,10 +77,10 @@ const limits = {
   settingsPageBytes: 165 * 1024, // Backups and Library preferences each load with their own panel.
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
-  historyAndDownloadsBytes: 51 * 1024 + 512,
+  historyAndDownloadsBytes: 53 * 1024 + 512, // History fallback copy, localized menu placement and actions
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
-  libraryRoutesBytes: 139.5 * 1024, // includes localized book metadata, menus and shelf navigation
+  libraryRoutesBytes: 140 * 1024, // also keep a verified first shelf mounted across connection probes
   bookDetailsCssBytes: 20 * 1024,
   bookOrganizationBytes: 9 * 1024,
   trackerPanelBytes: 16 * 1024,
@@ -98,7 +98,7 @@ const limits = {
   notesToolsBytes: 9 * 1024,
   // Includes review, duplicate evidence, verified progress and recovery chunks.
   migrationToolsBytes: 56 * 1024, // includes the scanner moved out of Settings and shared English review and recovery text
-  extensionRoutesBytes: 37.5 * 1024, // lazy English fallback, filtered update scope and accessible recovery
+  extensionRoutesBytes: 39.5 * 1024, // lazy English store guidance and publisher confirmations
   readerChapterActionsBytes: 4 * 1024,
   readerImagePreviewBytes: 3 * 1024,
   readerImageFiltersBytes: 3 * 1024,
@@ -198,6 +198,14 @@ try {
   const largestProfiles = Math.max(...profilesPacks.map(item => item.bytes));
   if (profilesPacks.length !== 9 || largestProfiles > 2.5 * 1024) failures.push("Expected nine lazy profile translations within 2.5 KiB each.");
   console.log("Largest profiles translation:", largestProfiles, "bytes");
+  const storesPacks = javascript.filter(({ file }) => /^stores-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestStores = Math.max(...storesPacks.map(item => item.bytes));
+  if (storesPacks.length !== 9 || largestStores > 3.75 * 1024) failures.push("Expected nine lazy stores translations within 3.75 KiB each.");
+  console.log("Largest stores translation:", largestStores, "bytes");
+  const journalPacks = javascript.filter(({ file }) => /^journal-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestJournal = Math.max(...journalPacks.map(item => item.bytes));
+  if (journalPacks.length !== 9 || largestJournal > 2.5 * 1024) failures.push("Expected nine lazy journal translations within 2.5 KiB each.");
+  console.log("Largest journal translation:", largestJournal, "bytes");
   const policyPacks = javascript.filter(({ file }) => /^policy-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestPolicy = Math.max(...policyPacks.map(item => item.bytes));
   if (policyPacks.length !== 9 || largestPolicy > 3.5 * 1024) failures.push("Expected nine lazy policy translations within 3.5 KiB each.");
@@ -262,7 +270,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];
@@ -338,6 +346,12 @@ try {
   if (!desk.some(a=>a.file.endsWith(".js") && path.basename(a.file).startsWith("ReadingDesk-")) || !deskCss || deskJs>10*1024 || deskCss>3*1024)
     failures.push("Reading desk must stay lazy and fit 10 KiB JS and 3 KiB CSS.");
   console.log("Reading desk:",deskJs,"JS,",deskCss,"CSS");
+  const lookout = sizes.filter(({file}) => /^Lookout-[\w-]+\.(js|css)$/.test(path.basename(file)));
+  const lookoutJs = lookout.find(a=>a.file.endsWith(".js"))?.bytes ?? 0;
+  const lookoutCss = lookout.find(a=>a.file.endsWith(".css"))?.bytes ?? 0;
+  if (!lookoutJs || !lookoutCss || lookoutJs > 5 * 1024 || lookoutCss > 3.5 * 1024)
+    failures.push("Expected a separate Lookout within 5 KiB JS and 3.5 KiB CSS");
+  console.log("Connection Lookout:", lookoutJs, "JS,", lookoutCss, "CSS");
   const spirit=sizes.filter(({file})=>/^SpiritIllustration-[\w-]+\.(js|css)$/.test(path.basename(file)));
   const spiritJs=spirit.find(a=>a.file.endsWith(".js"))?.bytes;
   const spiritCss=spirit.find(a=>a.file.endsWith(".css"))?.bytes;
@@ -359,12 +373,24 @@ try {
   const transferBytes=pageTransport.reduce((sum,item)=>sum+item.bytes,0);
   if(pageTransport.length!==1 || transferBytes>5*1024)failures.push("Image recovery must stay lazy and fit 5 KiB");
   console.log("Image recovery:",transferBytes,"JS bytes");
-  const optionalBytes = transferBytes + refJs + labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
+  const optionalBytes = lookoutJs + transferBytes + refJs + labelJs + (spiritJs??0) + deskJs + (sampleJs ?? 0) + (reportJs ?? 0) + smartJs + yearJs + releaseJs + alertsJs + activityJs + dialogBytes + lazyToolsBytes + setupGuideBytes + externalOpenAndBadgingBytes + trackerLoginBytes + tooltipBytes + updatesJsBytes + trackerPanelBytes + bookOrganizationBytes;
   const downloadsVisualBytes = sizes.filter(({file}) => /^(dusk-[\w-]+\.svg|DownloadsPage-[\w-]+\.css)$/.test(path.basename(file))).reduce((sum,item) => sum + item.bytes, 0);
   const insightsCssBytes = sizes.filter(({ file }) => /^InsightsPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const extensionStyles = sizes.find(({file})=>/^ExtensionsPage-[\w-]+\.css$/.test(path.basename(file)))?.bytes;
   if(!extensionStyles || extensionStyles>2048)failures.push("Extension feedback styles must stay lazy and fit 2 KiB.");
-  const sharedBytes = totalBytes - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  // The worker lists these lazy assets for offline use. Count only their
+  // literal filenames here. The original JS, CSS and individual pack caps
+  // still apply, and an omitted offline translation fails this check.
+  const worker = await readFile(path.join(root, "sw.js"), "utf8");
+  let offlineNames = 0;
+  for (const { file } of [...journalPacks, ...storesPacks]) {
+    const name = JSON.stringify(path.basename(file));
+    if (!worker.includes(name)) failures.push("Offline translation missing: " + name);
+    else offlineNames += Buffer.byteLength(name);
+  }
+  if (offlineNames > 512) failures.push("Offline History and Stores filenames exceed 512 bytes");
+  console.log("Offline History and Stores filenames:", offlineNames, "bytes");
+  const sharedBytes = totalBytes - lookoutCss - Math.min(offlineNames, 512) - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");
