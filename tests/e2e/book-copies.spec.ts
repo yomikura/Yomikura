@@ -527,3 +527,29 @@ for (const [language,title] of Object.entries(downloadTitles)) {
     await expect(trigger).toBeFocused();
   });
 }
+
+test("Local offers a device copy whether or not the server marks a chapter downloaded", async ({page})=>{
+  const {calls}=await setup(page,{local:true,device:true});
+  await expect(button(page,"Save Part 2 for offline reading")).toBeVisible();
+  await expect(button(page,"Save Part 5 for offline reading")).toBeVisible();
+  await expect(page.getByRole("button",{name:/Download Part .* through Suwayomi/})).toHaveCount(0);
+  await button(page,"Select chapters").click();
+  const first=page.getByRole("checkbox",{name:"Select Part 1",exact:true});
+  await first.check();
+  const save=button(page,"Save on this device");
+  await expect(save).toBeDisabled();
+  await page.getByRole("checkbox",{name:"Select Part 5",exact:true}).check();
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(first).toBeChecked();
+  expect(calls.queued).toEqual([]);
+  expect(calls.deleted).toEqual([]);
+});
+test("Local never falls back to a server request without browser storage",async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(window,"caches",{value:undefined,configurable:true}));
+  const {calls}=await setup(page,{local:true});
+  await button(page,"Save Part 5 for offline reading").click();
+  await expect(page.getByText(/Open Yomikura over HTTPS or localhost/).first()).toBeVisible();
+  expect(calls.queued).toEqual([]);
+  expect(calls.deleted).toEqual([]);
+});

@@ -91,6 +91,11 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
 
   const backend = useProgressBackend();
   const browserDeviceCopies = !keepsLocalCopy && !!backend?.libraryId && canSaveBrowserChapters();
+  // Local chapters already live on the library computer. A separate
+  // browser copy is useful, but a second server download is not.
+  const localSource = sourceId === "0";
+  const deviceAction = keepsLocalCopy || localSource;
+  const downloadLabel = t(localSource ? "save_on_device" : "chapter_download_action");
   const storedPolicy = bookPolicy(chapterPolicies, backend ?? undefined, mangaId ?? "");
   const policy = experience.downloadedOnly ? { ...storedPolicy, filter: "downloaded" as const } : storedPolicy;
   const { filter, scanlator, preferred = [] } = policy;
@@ -152,6 +157,7 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
   };
   const removable = (chapter: Chapter) => localCopy(chapter) ||
     (!offline && !mockMode && backend?.libraryId && sourceId && sourceId !== "0" && chapter.isDownloaded);
+  const bulkDownloads = localSource && browserDeviceCopies ? unsavedSelection : visibleSelection;
   const startReview = (ids: number[]) => {
     if (!backend || mangaId == null || !mangaTitle) return;
     const targets: CopyTarget[] = [];
@@ -209,7 +215,10 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
 
   const queueChapters = async (ids: readonly number[], onDevice: boolean, bulk = false) => {
     if (bulkBusy || !ids.length) return;
-    if (offline && !mockMode) { notify(t("chapter_reconnect_download"), "info"); return; }
+    if ((offline && !mockMode) || (localSource && !keepsLocalCopy && !browserDeviceCopies)) {
+      notify(t(offline || !backend?.libraryId ? "chapter_reconnect_download" : "browser_save_hint"), "info");
+      return;
+    }
     if (bulk) setBulkBusy(true);
     else {
       if (requests.current.has(ids[0])) return;
@@ -219,7 +228,7 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
     const queued: number[] = [];
     try {
       const target = progressBackend(serverBaseUrl, mockMode);
-      const enqueue = onDevice && browserDeviceCopies ? saveChapterToDevice : downloadChapter;
+      const enqueue = onDevice ? saveChapterToDevice : downloadChapter;
       for (const id of ids) {
         if (useSettingsStore.getState().activeProfileId !== activeProfileId) break;
         await enqueue(id, mangaTitle, target);
@@ -354,11 +363,11 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
           <button type="button" disabled={bulkBusy || !visibleSelection.length} className={secondaryButton} onClick={() => void updateSelected({ isRead: true })}>{t("mark_read")}</button>
           <button type="button" disabled={bulkBusy || !visibleSelection.length} className={secondaryButton} onClick={() => void updateSelected({ isRead: false, lastPageRead: 0 })}>{t("mark_unread")}</button>
           <button type="button" disabled={bulkBusy || !visibleSelection.length} className={secondaryButton} onClick={() => void updateSelected({ isBookmarked: true })}><Bookmark aria-hidden="true" />{t("bookmark_chapter")}</button>
-          <button type="button" disabled={bulkBusy || !visibleSelection.length} className="yomi-button yomi-button-primary" onClick={() => void queueChapters(visibleSelection, keepsLocalCopy, true)}><Download aria-hidden="true" />{t("chapter_download_action")}</button>
+          <button type="button" disabled={bulkBusy || !bulkDownloads.length} className="yomi-button yomi-button-primary" onClick={() => void queueChapters(bulkDownloads, deviceAction, true)}><Download aria-hidden="true" />{downloadLabel}</button>
           {visibleSelection.some(id => removable(visibleById.get(id)!)) && <button className={secondaryButton} disabled={bulkBusy} onClick={() => startReview(visibleSelection)}>{t("chap_remove_downloads")}</button>}
           {visibleSelection.length >= 2 && <button className={secondaryButton} disabled={bulkBusy}
             onClick={() => replaceVisible(visibleIds.slice(visibleIds.indexOf(visibleSelection[0]), visibleIds.indexOf(visibleSelection[visibleSelection.length-1])+1))}>{t("chap_between")}</button>}
-          {browserDeviceCopies && <LibraryToolbarPanel label={t("more")} open={bulkMoreOpen} onOpenChange={setBulkMoreOpen}
+          {browserDeviceCopies && !localSource && <LibraryToolbarPanel label={t("more")} open={bulkMoreOpen} onOpenChange={setBulkMoreOpen}
             panelClass="yomi-chapter-selection-more" trigger={<MoreHorizontal aria-hidden="true" />}>
             <div className="yomi-toolbar-actions">
               <button type="button" disabled={bulkBusy || !unsavedSelection.length} onClick={() => {
@@ -411,12 +420,12 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
                 </button>
                 : removable(chapter) ? <button type="button" className={downloadButton} data-saved=""
                   aria-label={t("chap_remove_server",{chapter:chapter.name})} data-tooltip="" onClick={() => startReview([chapterId])}><TransferGlyph phase="saved" /></button>
-                : chapter.isDownloaded && !keepsLocalCopy ? <span className={downloadButton} data-saved=""
+                : chapter.isDownloaded && !deviceAction ? <span className={downloadButton} data-saved=""
                   role="img" aria-label={t("chapter_downloaded_on_server")} data-tooltip=""><TransferGlyph phase="saved" /></span>
                 : <button type="button" disabled={bulkBusy} className={downloadButton}
                   aria-busy={starting} aria-disabled={starting}
-                  aria-label={t(keepsLocalCopy ? "chapter_save_offline" : "chapter_download_engine", { chapter: chapter.name })}
-                  data-tooltip={t(starting?"wait_queuing":"chapter_download_action")} onClick={() => void queueChapters([chapterId], keepsLocalCopy)}>
+                  aria-label={t(deviceAction ? "chapter_save_offline" : "chapter_download_engine", { chapter: chapter.name })}
+                  data-tooltip={starting ? t("wait_queuing") : downloadLabel} onClick={() => void queueChapters([chapterId], deviceAction)}>
                   <TransferGlyph phase={starting?"queued":"ready"} />
                 </button>}
               </div>}
