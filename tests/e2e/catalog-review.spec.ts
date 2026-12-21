@@ -226,7 +226,13 @@ test("an explicit stop finishes only the in-flight title and reports the rest",a
   log.hold=true;
   await button(page,"Add to library (2)").click();
   await expect.poll(()=>log.hold).toBe(false);
-  await button(page,"Stop after current book").click();
+  const stop=button(page,"Stop after current book");
+  await stop.press("Enter");
+  await expect(stop).toBeFocused();
+  await expect(stop).toBeDisabled();
+  await expect(button(page,"Add to library (2)")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({hasText:"Stopping"})).toBeVisible();
+  await page.keyboard.press("Enter");
   log.release();
   await expect(page.getByText("1 of 2 added")).toBeVisible();
   await expect(page.getByText(/Snow .*Not attempted/)).toBeVisible();
@@ -586,5 +592,60 @@ for(const desktop of [false,true]) for(const reduce of [false,true]) {
     await expect(page).toHaveURL(/history$/);
     await page.locator('[data-nav-destination="discover"]:visible').first().click();
     await expect(unpin).toBeVisible();
+  });
+}
+
+for(const language of Object.keys(translations))for(const desktop of [true,false]){
+  test("catalog stop and results in "+language+" desktop="+desktop,async({page},info)=>{
+    const catalog=(await import("../../src/locales/discover/discover-"+language)).default;
+    const copy=(await import("../../src/locales/collections/collections-"+language)).default;
+    if(desktop)await desktopPreview(page,1024,768,"dark",language);
+    else await page.setViewportSize({width:1024,height:768});
+    await page.addInitScript(({language,server,desktop})=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+      language,serverBaseUrl:server,activeProfileId:"one",profiles:[{id:"one",name:"Test",url:server}],
+      mockMode:false,connectionStatus:"connected",themeMode:desktop?"dark":"light",reducedMotion:true
+    }})),{language,server,desktop});
+    const {log,books}=await setup(page,{openCatalog:false});
+    books[3].title="رحلة 海辺";
+    const requests:string[]=[];
+    page.on("request",request=>{
+      if(/\/(CollectionCopy|collections-[a-z]{2})-/.test(request.url()))requests.push(request.url());
+    });
+    await page.goto("/browse/"+sourceId);
+    await expect(button(page,catalog.defaults)).toBeVisible();
+    expect(requests).toEqual([]);
+    await button(page,catalog.defaults).click();
+    const dialog=page.getByRole("dialog");
+    await expect(dialog.getByRole("radio",{name:copy.batchInherit})).toBeVisible();
+    expect(requests.filter(url=>url.includes("/CollectionCopy-"))).toHaveLength(1);
+    expect(requests.filter(url=>url.includes("/collections-"))).toHaveLength(language==="en"?0:1);
+    await page.keyboard.press("Escape");
+    await button(page,catalog.add).click();
+    await expect(dialog.getByText(copy.batchCollections)).toBeVisible();
+    await expect(dialog.getByRole("checkbox",{name:"Moonlit (#2)",exact:true})).toBeVisible();
+    await expect(dialog.getByRole("checkbox",{name:"Moonlit (#3)",exact:true})).toBeVisible();
+    await dialog.getByRole("checkbox",{name:books[3].title}).check();
+    await dialog.getByRole("checkbox",{name:"Snow"}).check();
+    log.hold=true;
+    const submit=button(page,copy.title+" (2)");
+    await submit.press("Enter");
+    await expect.poll(()=>log.hold).toBe(false);
+    try {
+      await expect(submit).toBeFocused();
+      await page.keyboard.press("Enter");
+      await button(page,copy.batchStop).press("Enter");
+      await expect(dialog.getByRole("status")).toHaveText(copy.batchStopping);
+      await expect(dialog.getByRole("status")).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("stop.png")});
+    } finally {log.release()}
+    await expect(dialog).toHaveAccessibleName(copy.batchResults);
+    await expect(dialog.getByText(copy.batchCount.replace("{added}","1").replace("{total}","2"))).toBeVisible();
+    await expect(dialog).toContainText(copy.batchAdded);
+    await expect(dialog).toContainText(copy.batchSkipped);
+    await expect(dialog.getByText(books[3].title,{exact:true})).toHaveCSS("direction","rtl");
+    await expect(dialog.getByRole("button").last()).toBeFocused();
+    expect(log.writes).toEqual([4]);
   });
 }

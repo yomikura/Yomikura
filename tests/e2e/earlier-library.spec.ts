@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installTrackerFixture, trackerFixture } from "./fixtures/tracking";
+import { chooseOption } from "./fixtures/themedSelect";
 import { translations } from "../../src/locales/translations";
 import type english from "../../src/locales/archive/archive-en";
 
@@ -8,14 +9,16 @@ for (const language of Object.keys(translations)) {
     const copy:typeof english=(await import("../../src/locales/archive/archive-"+language)).default;
     await page.setViewportSize({width:1024,height:768});
     await installTrackerFixture(page,[trackerFixture()]);
+    // A live settings write can replace an out-of-band localStorage edit.
+    // Change the language through the same control as a reader, then prove
+    // the selected language survives a real reload before testing recovery.
+    await page.goto("/settings/appearance");
+    await chooseOption(page.locator("#appearance-language"),language);
+    await expect(page.locator("html")).toHaveAttribute("lang",language);
     await page.goto("/settings/offline");
     await expect(page.locator("#offline-copies-title")).toBeVisible();
-    await page.evaluate(language => {
-      const state=JSON.parse(localStorage.getItem("yomikura-settings")!);
-      state.state.language=language;
-      localStorage.setItem("yomikura-settings",JSON.stringify(state));
-    },language);
     await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang",language);
     const summary=page.locator("summary").filter({hasText:copy.title});
     await expect(summary).toBeVisible();
     await expect(page.getByRole("heading",{name:copy.storage,exact:true})).toBeVisible();

@@ -1,3 +1,5 @@
+import { useCollectionCopy } from "../../locales/collections/useCollectionCopy";
+import { useDiscoverCopy } from "../../locales/discover/DiscoverCopy";
 import { useTranslation } from "../../hooks/useTranslation";
 import { currentAuthRevision, subscribeDesktopAuth, useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { LIBRARY_SESSION_EVENT } from "../../api/suwayomi/librarySession";
@@ -15,7 +17,7 @@ import { collectionKey, sourceScope, suggestedCategories } from "./sourcePolicy"
 
 export type Candidate = { id: number; title: string; sourceId: string; url:string; source?: {name:string} };
 type Entry = { id: number; title: string; sourceId: unknown; source?: {name: string} | null };
-type Outcome = { book: Candidate; result: "Added" | "Already in library" | "Not confirmed" | "Review again" | "Not attempted" };
+type Outcome = { book: Candidate; result: "batchAdded" | "batchPresent" | "batchUnknown" | "batchReview" | "batchSkipped" };
 
 function conflicts(book: Candidate, chosen: Candidate[], inventory: Entry[]) {
   const unique = new Map<number, Entry>([...chosen, ...inventory].map(item => [item.id, item]));
@@ -28,7 +30,9 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
 }) {
   const { activeProfileId: profile, experience, updateExperience } = useSettingsStore();
   const mixed=sourceId===null;
-  const {t}=useTranslation();
+  const {t, language}=useTranslation();
+  const {copy, message}=useCollectionCopy();
+  const catalog = useDiscoverCopy();
   const auth=useDesktopAuthRevision();
   const key = collectionKey(sourceScope(backend, profile), sourceId);
   const preference = mixed ? undefined : experience.sourceCollections[key];
@@ -38,10 +42,10 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
   const [approved, setApproved] = useState<Record<number, string>>({});
   const [report, setReport] = useState<Outcome[]>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(false);
   const running = useRef<AbortController>();
   const stop = useRef(false);
-  const [progress, setProgress] = useState("");
+  const [progress, setProgress] = useState<number | "stopping">(0);
   useLayoutEffect(() => {
     const abort=()=>running.current?.abort();
     const verify=()=>{
@@ -96,7 +100,7 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
   // Give identical editions stable labels before selection. Only the existing
   // conflict review decides whether separate approval is required.
   const editionCounts = new Map<string, number>();
-  if (mixed || !isTauri()) for (const book of candidates) {
+  for (const book of candidates) {
     const title = normalizedLibraryTitle(book.title);
     editionCounts.set(title, (editionCounts.get(title) ?? 0) + 1);
   }
@@ -117,7 +121,8 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
     const outcomes: Outcome[] = [];
     stop.current = false;
     setBusy(true);
-    setError("");
+    setError(false);
+    setProgress(0);
     const verifyChoices = async () => {
       const live = await categories(signal);
       if (ids?.some(id => !live.some(c => c.id === id && c.name === choices.find(old => old.id === id)?.name)))
@@ -141,15 +146,15 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
 
       for (const book of chosen) {
         if (stop.current) break;
-        setProgress("Checking " + (outcomes.length + 1) + " of " + chosen.length);
+        setProgress(outcomes.length + 1);
         const fresh = await loadLibraryInventory(backend, AbortSignal.any([signal, AbortSignal.timeout(30000)]));
         check(signal);
         if (fresh.some(item => item.id === book.id)) {
-          outcomes.push({book, result: "Already in library"});
+          outcomes.push({book, result: "batchPresent"});
           continue;
         }
         if (!approvedFor(book, fresh)) {
-          outcomes.push({book, result: "Review again"});
+          outcomes.push({book, result: "batchReview"});
           continue;
         }
         try {
@@ -163,14 +168,14 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
           }
           check(signal);
           confirmed.push(book.id);
-          outcomes.push({book, result: "Added"});
+          outcomes.push({book, result: "batchAdded"});
         } catch {
-          outcomes.push({book, result: "Not confirmed"});
+          outcomes.push({book, result: "batchUnknown"});
           check(signal);
         }
       }
     } catch {
-      if (!signal.aborted) setError("Couldn’t verify this library. Check your books and collections before trying again.");
+      if (!signal.aborted) setError(true);
     } finally {
       if (!defaults) {
         if (signal.aborted) {
@@ -179,9 +184,9 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
           void client.invalidateQueries({queryKey:["source-browse"],refetchType:"none"});
         }
         else if (outcomes.length || stop.current) {
-          for (const book of chosen.slice(outcomes.length)) outcomes.push({book, result: "Not attempted"});
+          for (const book of chosen.slice(outcomes.length)) outcomes.push({book, result: "batchSkipped"});
           setReport(outcomes);
-          saved(confirmed, outcomes.some(o=>o.result!=="Added"));
+          saved(confirmed, outcomes.some(o=>o.result!=="batchAdded"));
         }
         for (const queryKey of [["library"], ["library-entry-review"], ["library-duplicates"], ["manga"], libraryInventoryKey(backend)]) {
           void client.invalidateQueries({queryKey, refetchType: "none"});
@@ -199,29 +204,29 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
     <div {...modal} style={mixed && !report ? {maxWidth:850}:undefined} role="dialog" aria-modal="true" aria-labelledby="catalog-review-title" className="yomi-surface flex max-h-[90dvh] w-full max-w-xl flex-col gap-4 p-5">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0"><h2 className="font-display text-2xl" id="catalog-review-title">
-          {defaults ? "Default collection" : report ? "Library results" : "Add books"}
-        </h2><p className="truncate text-sm text-slate-400">{sourceName}</p></div>
-        <button className="yomi-icon-button" disabled={busy} aria-label="Close review" onClick={close}><X /></button>
+          {defaults ? catalog.defaults : report ? copy.batchResults : catalog.add}
+        </h2><p dir="auto" className="truncate text-sm text-slate-400">{sourceName}</p></div>
+        <button className="yomi-icon-button" disabled={busy} aria-label={t("close")} onClick={close}><X /></button>
       </header>
       <div key={report?"results":"choices"} className="min-h-0 space-y-4 overflow-auto overscroll-contain break-words text-sm">
         {report ? <>
-          <p role="status">{report.filter(row => row.result === "Added").length} of {report.length} added</p>
-          {report.map(({book, result}) => <p key={book.id} className="break-words">{mixed && <bdi>{book.source?.name} · </bdi>}{book.title} (#{book.id}) · {result}</p>)}
-          {report.some(row => row.result === "Not confirmed") && <p role="alert">Some books may already be in your library. Check their collections in Book Details before retrying.</p>}
-          {report.some(row => row.result === "Review again") && <p>A similar book appeared. Reopen the list to compare editions.</p>}
-        </> : review.isError ? <p role="alert">Couldn’t verify your library. Reconnect and reopen this list.</p>
-          : !review.data ? <p role="status">Checking your library…</p> : defaults ? <>
-            <p>Suggest a collection when adding books from this source on this device. You can change it before saving.</p>
+          <p role="status">{message("batchCount", {added:report.filter(row => row.result === "batchAdded").length, total:report.length})}</p>
+          {report.map(({book, result}) => <p key={book.id} className="break-words">{mixed && <bdi>{book.source?.name} · </bdi>}<bdi>{book.title}</bdi> (#{book.id}) · {copy[result]}</p>)}
+          {report.some(row => row.result === "batchUnknown") && <p role="alert">{copy.batchRetry}</p>}
+          {report.some(row => row.result === "batchReview") && <p>{copy.batchCompare}</p>}
+        </> : review.isError ? <p role="alert">{copy.batchFailure}</p>
+          : !review.data ? <p role="status">{copy.checking}</p> : defaults ? <>
+            <p>{copy.batchDefaults}</p>
             <fieldset disabled={busy} className="collection-picker">
-              {[{id:-1, name:"Use library default"}, {id:0, name:"No collection"}, ...choices].map(c =>
+              {[{id:-1, name:copy.batchInherit}, {id:0, name:copy.batchNone}, ...choices].map(c =>
                 <label key={c.id}><input type="radio" name="source-default" checked={ids !== null && c.id === (ids ? ids[0] ?? 0 : -1)}
                   onChange={() => setDraft(c.id === -1 ? null : c.id ? [c.id] : [])} />{c.name}</label>)}
             </fieldset>
           </> : <div className={mixed?"grid items-start gap-5 md:grid-cols-[1.45fr_1fr]":"space-y-4"}>
-            <fieldset className="collection-picker min-w-0" disabled={busy}><legend>{mixed?t("global_pick"):"New books on this page"}</legend>
+            <fieldset className="collection-picker min-w-0" disabled={busy}><legend>{mixed?t("global_pick"):copy.batchNew}</legend>
               {candidates.length > 0 ? <button className={isTauri() ? "yomi-text-link" : "yomi-text-link justify-self-start py-2"} onClick={() => {
                 setSelected(chosen.length === candidates.length ? [] : candidates.map(b => b.id)); setApproved({});
-              }}>{chosen.length === candidates.length ? "Deselect all" : "Select all visible"}</button> : <p>All these books are already in your library.</p>}
+              }}>{chosen.length === candidates.length ? copy.batchClear : copy.batchSelect}</button> : <p>{catalog.inLibrary}</p>}
               {candidates.map((book,index) => {
                 const checked = selected.includes(book.id);
                 const duplicates = checked ? conflicts(book, chosen, inventory) : [];
@@ -234,32 +239,38 @@ export default function CatalogReview({ backend, sourceId, sourceName, books, de
                     setApproved({});
                   }} />{mixed && <span className="sr-only">{book.source?.name} · </span>}<bdi>{book.title}</bdi>{showId ? " (#" + book.id + ")" : ""}</label>
                   {!!duplicates.length && <div className="ml-5 border-l border-white/20 py-2 pl-3">
-                    <p>Possible duplicates · {duplicates.map(b => b.title + " · " + (b.source?.name ?? (String(b.sourceId) === sourceId ? sourceName : "Source " + b.sourceId)) + " (#" + b.id + ")").join(", ")}</p>
+                    <p>{copy.duplicates} · {duplicates.map(b => b.title + " · " + (b.source?.name ?? (String(b.sourceId) === sourceId ? sourceName : t("lib_source") + " " + b.sourceId)) + " (#" + b.id + ")").join(", ")}</p>
                     <label><input type="checkbox" checked={approvedFor(book, inventory)}
                       onChange={e => setApproved({...approved, [book.id]: e.target.checked ? duplicateFingerprint(duplicates) : ""})} />
-                      Add edition #{book.id} anyway</label>
+                      {message("batchEdition",{id:String(book.id)})}</label>
                   </div>}
                 </div>;
               })}
             </fieldset>
-            <fieldset disabled={busy} className={mixed?"collection-picker min-w-0 rounded-xl border border-white/10 p-3 md:sticky md:top-0 md:max-h-[55dvh] md:overflow-auto":"collection-picker"}><legend>Collections for selected books</legend>
+            <fieldset disabled={busy} className={mixed?"collection-picker min-w-0 rounded-xl border border-white/10 p-3 md:sticky md:top-0 md:max-h-[55dvh] md:overflow-auto":"collection-picker"}><legend>{copy.batchCollections}</legend>
               {choices.map(c => <label key={c.id}><input type="checkbox" checked={!!ids?.includes(c.id)}
                 onChange={e => setDraft(e.target.checked ? [...(ids ?? []), c.id] : (ids ?? []).filter(id => id !== c.id))} />{c.name}</label>)}
-              {!ids?.length && <p>No collection selected.</p>}
+              {!ids?.length && <p>{copy.batchEmpty}</p>}
             </fieldset>
           </div>}
-        {review.data && !report && suggestion === null && <p role="status">The saved collection changed or was removed. Review your choices.</p>}
-        {error && <p role="alert">{error}</p>}
+        {review.data && !report && suggestion === null && <p role="status">{copy.batchChanged}</p>}
+        {error && <p role="alert">{copy.batchFailure}</p>}
       </div>
-      <footer className="flex flex-wrap justify-end gap-3">
+      <footer className="flex flex-wrap items-center justify-end gap-3">
         {mixed && !busy && !report && <span className="me-auto self-center text-sm" role="status">{t("chapter_selected",{count:chosen.length})}</span>}
-        {busy && !defaults && <button className="yomi-text-link mr-auto" onClick={() => {
+        {busy && <span role="status" className="me-auto text-sm">
+          {progress === "stopping" ? copy.batchStopping : progress ? message("batchCheck",{index:progress,total:chosen.length}) : t("wait_saving")}
+        </span>}
+        {busy && !defaults && <button type="button" className="yomi-text-link" aria-disabled={progress === "stopping"} onClick={() => {
+          if (stop.current) return;
           stop.current = true;
-          setProgress("Stopping…");
-        }}>Stop after current book</button>}
-        <button ref={done} className="yomi-button yomi-button-secondary" onClick={close} disabled={busy}>{t(report ? "chapter_selection_done" : "cancel")}</button>
-        {!report && <button className="yomi-button yomi-button-primary disabled:opacity-50" disabled={!enabled} onClick={() => void submit()}>
-          {busy ? progress || "Saving…" : defaults ? "Save default" : "Add to library (" + chosen.length + ")"}
+          setProgress("stopping");
+        }}>{copy.batchStop}</button>}
+        {!busy && <button ref={done} className="yomi-button yomi-button-secondary" onClick={close}>{t(report ? "chapter_selection_done" : "cancel")}</button>}
+        {!report && !(busy && progress === "stopping") && <button type="button"
+          className={busy ? "yomi-button yomi-button-secondary" : "yomi-button yomi-button-primary disabled:opacity-50"}
+          aria-disabled={!enabled} disabled={!busy && !enabled} onClick={() => { if (enabled) void submit(); }}>
+          {defaults ? copy.batchSave : copy.title+" ("+chosen.length.toLocaleString(language)+")"}
         </button>}
       </footer>
     </div>
