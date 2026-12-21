@@ -94,6 +94,7 @@ interface SettingsState {
   toggleSourcePin: (backendKey: string, sourceId: string, previous?: string[]) => void;
   recordSourceVisit: (backendKey: string, sourceId: string) => void;
   hasHydrated: boolean;
+  settingsReadFailed?: boolean;
   serverBaseUrl: string;
   connectionStatus: ConnectionStatus;
   errorMessage: string;
@@ -631,6 +632,7 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...currentState,
           ...persisted,
+          settingsReadFailed: false,
           experience: normalizeExperience(persisted?.experience),
           serverBaseUrl: mergedBaseUrl,
           profiles: mergedProfiles,
@@ -683,7 +685,12 @@ export const useSettingsStore = create<SettingsState>()(
         };
       },
       onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+        if (state) state.setHasHydrated(true);
+        else {
+          // Never persist defaults after a failed read. Retry starts a fresh app.
+          void pauseSettingsWrites();
+          useSettingsStore.setState({settingsReadFailed:true});
+        }
       },
     }
   )

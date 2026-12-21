@@ -55,6 +55,9 @@ const spiritEntry = 1024; // visit lifetime and deferred illustration loader
 const reportEntry = 1024; // edition lookup document, shared refresh helper and lazy imports
 const smartEntry = 512; // lazy editor import and stylesheet index
 const waitCss = 5 * 1024;
+// The settings read barrier and its offline recovery control must work even
+// if optional routes and language packs cannot load. This is one shared cost.
+const settingsRecoveryBytes = 896;
 const limits = {
   // Original palette-aware branding and self-hosted display type ship offline.
   // Preserve beta.5's measured application allowance, plus bounded legal text.
@@ -66,7 +69,7 @@ const limits = {
   // Allow the shared cover lookup, stable Local chapter IDs and runtime diagnostics.
   // Allow 1 KiB each for shared contextual navigation and progress storage.
   // Includes reader preferences, shortcuts and storage checks shared by offline routes.
-  javascriptBytes: labelEntry + spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
+  javascriptBytes: settingsRecoveryBytes + labelEntry + spiritEntry + browseEntry + reportEntry + smartEntry + waitJs + releaseShellBytes + notificationHooks + activityTriggerBytes + checkpointBytes + webMotionBytes + 1024 * 1024 + 97 * 1024 + trackingAllowance + connectionAllowance + shellAllowance + backupAllowance - readerPageAllowance - settingsPageAllowance + repairStorageAllowance - historyAndDownloadsAllowance + startupLifecycleAllowance - libraryRoutesAllowance - searchRoutesAllowance - extensionRoutesAllowance + remoteLibraryJournalAllowance + onboardingAndIncognitoAllowance - updatesRouteAllowance,
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
@@ -122,7 +125,7 @@ const limits = {
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
-  largestJavaScriptBytes: spiritEntry + browseEntry + 256 + 369 * 1024 + checkpointBytes + releaseShellBytes,
+  largestJavaScriptBytes: settingsRecoveryBytes + spiritEntry + browseEntry + 256 + 369 * 1024 + checkpointBytes + releaseShellBytes,
 };
 
 async function collect(directory) {

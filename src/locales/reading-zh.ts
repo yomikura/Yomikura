@@ -772,6 +772,7 @@ export default {
   check_reading_link: "请检查链接或返回书架。",
   screen_failed: "无法打开此页面",
   screen_retry: "请检查网络连接，然后重新加载。",
+  settings_access: "无法读取设置。请检查存储权限，然后重新加载。",
   screen_reload: "重新加载",
   open_library: "打开书架",
   search_history: "搜索阅读历史",

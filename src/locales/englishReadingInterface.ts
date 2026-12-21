@@ -74,6 +74,7 @@ export const englishReadingInterface = {
   check_reading_link: "Check the link or return to your library.",
   screen_failed: "We couldn’t open this screen",
   screen_retry: "Try reloading. If you’re offline, reconnect first.",
+  settings_access: "Couldn’t read settings. Check storage access, then reload.",
   screen_reload: "Reload page",
   open_library: "Open library",
   search_history: "Search reading history",

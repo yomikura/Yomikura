@@ -56,3 +56,47 @@ for(const desktop of [false,true])for(const reduced of [false,true]){
 
  });
 }
+for (const desktop of [false, true]) for (const damage of ["broken", "missing profile", "denied"]) {
+  test("settings recovery before connecting · "+damage+" · Desktop "+desktop, async ({page},info) => {
+    if (desktop) await desktopPreview(page,1024,768,"light");
+    const requests: string[] = [];
+    const errors: string[] = [];
+    page.on("pageerror",error => errors.push(error.message));
+    await page.route("**/api/graphql",route => {
+      requests.push(route.request().url());
+      return route.abort();
+    });
+    await page.addInitScript(damage => {
+      const key="yomikura-settings";
+      if (sessionStorage.getItem("readAgain")) return;
+      localStorage.setItem("retained-fixture","intact");
+      const raw=damage==="broken"?"{":JSON.stringify({
+        state:damage==="denied"?{mockMode:true,language:"en"}:{profiles:[null]},version:0
+      });
+      localStorage.setItem(key,raw);
+      const read=Storage.prototype.getItem;
+      (window as any).preserved=()=>read.call(localStorage,key)===raw;
+      if (damage==="denied") Storage.prototype.getItem=function(name) {
+        if(name===key)throw new DOMException("Denied","SecurityError");
+        return read.call(this,name);
+      };
+    },damage);
+    await page.goto("/library");
+    if (damage==="denied") {
+      await expect(page.getByRole("alert")).toContainText("Couldn’t read settings");
+      await expect(page.locator(".yomi-app-shell")).toHaveCount(0);
+      await page.screenshot({path:info.outputPath("denied.png")});
+    } else {
+      await expect(page.getByRole("button",{name:"Skip to library setup"})).toBeVisible();
+    }
+    expect(await page.evaluate(()=>(window as any).preserved())).toBe(true);
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+    if (damage==="denied") {
+      await page.evaluate(()=>sessionStorage.setItem("readAgain","1"));
+      await page.getByRole("button",{name:"Reload page"}).press("Enter");
+      await expect(page.locator(".yomi-book").first()).toBeVisible();
+      expect(await page.evaluate(()=>localStorage.getItem("retained-fixture"))).toBe("intact");
+    }
+  });
+}

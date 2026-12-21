@@ -127,3 +127,33 @@ it("keeps local settings and the last committed mirror after a partial staged wr
 });
 it("reports failure before mirroring if the authoritative storage write fails", async () => { vi.stubGlobal("localStorage", { setItem: () => { throw new Error("quota"); } }); await expect(createSettingsStorage(() => true).setItem("settings", "UNSAVED")).rejects.toThrow("quota"); expect(fs.write).not.toHaveBeenCalled(); });
 it("retains a clear tombstone when native file deletion fails", async () => { fs.files.set("settings.json", old); fs.remove.mockRejectedValue(new Error("permission denied")); const store = createSettingsStorage(() => true); await expect(store.removeItem("settings")).rejects.toThrow("permission denied"); expect(await store.getItem("settings")).toBe("null"); expect(fs.read).not.toHaveBeenCalled(); });
+
+it("rejects an unusable profile before consulting the committed mirror", async () => {
+  localStorage.setItem("settings",JSON.stringify({state:{profiles:[null]}}));
+  fs.files.set("settings.json",current);
+  expect(await createSettingsStorage(()=>true).getItem("settings")).toBe(current);
+  expect(localStorage.getItem("settings")).toBe(current);
+});
+it("does not replace a damaged web profile with startup defaults",async()=>{
+  const storage=createSettingsStorage(()=>false);
+  localStorage.setItem("settings","{");
+  expect(await storage.getItem("settings")).toBeNull();
+  expect(storage.needsConnectionSetup()).toBe(true);
+  await storage.setItem("settings",snapshot(""));
+  expect(localStorage.getItem("settings")).toBe("{");
+  await storage.setItem("settings",current);
+  expect(localStorage.getItem("settings")).toBe(current);
+});
+
+it("keeps the damaged-copy guard after a failed configuration write",async()=>{
+  const storage=createSettingsStorage(()=>false);
+  localStorage.setItem("settings","{");
+  await storage.getItem("settings");
+  const denied = vi.fn(() => { throw Error("full"); });
+  vi.stubGlobal("localStorage",{setItem:denied});
+  await expect(storage.setItem("settings",current)).rejects.toThrow("full");
+  expect(denied).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
+  await storage.setItem("settings",snapshot(""));
+  expect(localStorage.getItem("settings")).toBe("{");
+});

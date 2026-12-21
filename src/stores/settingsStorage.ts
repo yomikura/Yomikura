@@ -1,12 +1,17 @@
 import type { StateStorage } from "zustand/middleware";
 
+function isProfile(profile: { id?: unknown; url?: unknown } | null) {
+  return typeof profile?.id === "string" && typeof profile.url === "string";
+}
+
 function isSettingsSnapshot(value: string): boolean {
   try {
     const snapshot = JSON.parse(value);
     return !!snapshot?.state && typeof snapshot.state === "object" && !Array.isArray(snapshot.state)
       && (snapshot.version === undefined || Number.isSafeInteger(snapshot.version) && snapshot.version >= 0)
       && (snapshot.state.serverBaseUrl == null || typeof snapshot.state.serverBaseUrl === "string")
-      && (snapshot.state.profiles == null || Array.isArray(snapshot.state.profiles));
+      && (snapshot.state.profiles == null || Array.isArray(snapshot.state.profiles)
+        && snapshot.state.profiles.every(isProfile));
   } catch {
     return false;
   }
@@ -32,8 +37,8 @@ export function createSettingsStorage(native: () => boolean): StateStorage & {
       unreadable = false;
       const local = localStorage.getItem(name)?.replace(/^\uFEFF/, "") ?? null;
       if (local === "null" || local !== null && isSettingsSnapshot(local)) return local;
-      if (!native()) return null;
       unreadable = local !== null;
+      if (!native()) return null;
       try {
         const { readTextFile, exists, BaseDirectory } = await import("@tauri-apps/plugin-fs");
         if (await exists(`${name}.json`, { baseDir: BaseDirectory.AppConfig })) {
@@ -58,7 +63,14 @@ export function createSettingsStorage(native: () => boolean): StateStorage & {
     },
     setItem: async (name, value) => {
       if (paused) return;
+      if (unreadable) {
+        // Hydration and setup previews can both publish defaults. Do not
+        // overwrite an unreadable copy with an unconfigured startup state.
+        const next = JSON.parse(value).state;
+        if (!next?.serverBaseUrl && !next?.serverDataPath && !next?.mockMode) return;
+      }
       localStorage.setItem(name, value);
+      unreadable = false;
       if (native()) await enqueue(async () => {
         const { writeTextFile, readTextFile, rename, mkdir, exists, BaseDirectory } = await import("@tauri-apps/plugin-fs");
         const baseDir = BaseDirectory.AppConfig;

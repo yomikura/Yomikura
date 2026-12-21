@@ -772,6 +772,7 @@ export default {
   check_reading_link: "Confira o link ou volte à sua biblioteca.",
   screen_failed: "Não foi possível abrir a tela",
   screen_retry: "Recarregue a página. Se estiver offline, reconecte primeiro.",
+  settings_access: "Não foi possível ler as configurações. Confira o acesso ao armazenamento e recarregue.",
   screen_reload: "Recarregar página",
   open_library: "Abrir biblioteca",
   search_history: "Pesquisar no histórico de leitura",

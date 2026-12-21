@@ -772,6 +772,7 @@ export default {
   check_reading_link: "Vérifiez le lien ou revenez à votre bibliothèque.",
   screen_failed: "Impossible d’ouvrir cet écran",
   screen_retry: "Rechargez la page. Si vous êtes hors ligne, reconnectez-vous d’abord.",
+  settings_access: "Paramètres illisibles. Vérifiez l’accès au stockage, puis rechargez.",
   screen_reload: "Recharger la page",
   open_library: "Ouvrir la bibliothèque",
   search_history: "Rechercher dans l’historique de lecture",

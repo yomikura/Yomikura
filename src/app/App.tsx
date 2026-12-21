@@ -150,4 +150,16 @@ function App() {
   );
 }
 
-export default App;
+export default function Startup() {
+  return useSettingsStore(state => state.settingsReadFailed) ? <AccessFailure /> : <App />;
+}
+
+function AccessFailure() {
+  const { t } = useTranslation();
+  return <main className="yomi-launch">
+    <section className="yomi-content-surface max-w-md p-6">
+      <p role="alert">{t("settings_access")}</p>
+      <button type="button" className="yomi-button yomi-button-primary mt-4" onClick={() => location.reload()}>{t("screen_reload")}</button>
+    </section>
+  </main>;
+}

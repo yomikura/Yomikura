@@ -772,6 +772,7 @@ export default {
   check_reading_link: "Controlla il link o torna alla libreria.",
   screen_failed: "Impossibile aprire la schermata",
   screen_retry: "Ricarica la pagina. Se sei offline, prima riconnettiti.",
+  settings_access: "Impossibile leggere le impostazioni. Verifica l’accesso allo spazio e ricarica.",
   screen_reload: "Ricarica la pagina",
   open_library: "Apri la libreria",
   search_history: "Cerca nella cronologia di lettura",
