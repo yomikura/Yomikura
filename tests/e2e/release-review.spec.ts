@@ -114,7 +114,9 @@ test("About and the shell share one offer through replacement and deferral",asyn
     sessionStorage.setItem("version","2.0.1");
     window.dispatchEvent(new Event("yomikura-check-updates"));
   });
-  await expect(page.getByText("Update Available: v2.0.1",{exact:true})).toBeVisible();
+  const about = page.locator(".yomi-settings");
+  await expect(about.getByText("Update available · v2.0.1",{exact:true})).toBeVisible();
+  await expect(about.getByText(/v2\.0\.0\b/)).toHaveCount(0);
   await expect(dialog(page)).toHaveCount(0);
   await notes.click();
   await dialog(page).getByRole("button",{name:"Remind me tomorrow"}).click();
