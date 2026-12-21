@@ -688,6 +688,8 @@ export default {
   feed_marked: "Marcados como vistos",
   feed_mark: "Marcar como vistos",
   feed_refresh: "Atualizar lista",
+  feed_news: "Novos capítulos",
+  feed_dismiss: "Fechar aviso de capítulos",
   feed_filters: "Filtros de lançamentos",
   nav_preferences: "Navegação",
   nav_start: "Tela inicial",

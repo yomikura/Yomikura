@@ -4,7 +4,7 @@ import {mockSdk} from "../../src/api/graphql/mockSdk";
 const server="http://127.0.0.1:45672", marker="11111111-1111-4111-8111-111111111111";
 const button=(page:Page,name:string)=>page.getByRole("button",{name,exact:true});
 const notice=(page:Page)=>page.getByRole("complementary",{name:"New chapters"});
-async function fixture(page:Page,opts:{quiet?:boolean;filtered?:boolean;incognito?:boolean;badge?:boolean}={}) {
+async function fixture(page:Page,opts:{quiet?:boolean;filtered?:boolean;incognito?:boolean;badge?:boolean;language?:string}={}) {
   const key=JSON.stringify(["live",server]);
   const owner=JSON.stringify(["reading",key,marker]);
   const start=Date.now()-60000;
@@ -13,7 +13,7 @@ async function fixture(page:Page,opts:{quiet?:boolean;filtered?:boolean;incognit
     if(!localStorage.getItem("yomikura-settings")){
       localStorage.setItem("yomikura-library-sessions-v1",JSON.stringify({[server]:{marker}}));
       localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
-        serverBaseUrl:server,activeProfileId:"reading",profiles:[{id:"reading",url:server,name:"Reading"}],
+        language:opts.language??"en",serverBaseUrl:server,activeProfileId:"reading",profiles:[{id:"reading",url:server,name:"Reading"}],
         mockMode:false,connectionStatus:"connected",chapterPolicies:{[JSON.stringify([key,"42",marker])]:{scanlator:"Sun"}},
         experience:{incognito:!!opts.incognito,chapterNotices:{enabled:true,showBadge:!!opts.badge,quietFrom:opts.quiet?"22:00":"",quietUntil:opts.quiet?"07:00":""}}
       }}));
@@ -389,3 +389,48 @@ test("Updates inversion keeps filtered chapters out of the action and restores t
   await expect(check).toBeChecked();
   expect(state.mutations).toEqual([]);
 });
+
+for(const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]){
+  test("release filter keyboard and visible choices · "+language,async({page},info)=>{
+    const copy=(await import("../../src/locales/journal/journal-"+language)).default;
+    await page.setViewportSize({width:1024,height:768});
+    const state=await fixture(page,{language});
+    await page.goto("/updates");
+    if (language === "de") {
+      const banner = page.getByRole("complementary",{name:"Neue Kapitel",exact:true});
+      await expect(banner).toContainText("Neue ungelesene Kapitel sind verfügbar.");
+      await expect(banner.getByRole("link",{name:"Updates anzeigen"})).toBeVisible();
+    }
+    const trigger=page.locator("button.feed-filters");
+    await trigger.press("Enter");
+    const panel=page.locator(".room-release-panel");
+    const group=panel.getByRole("checkbox",{name:copy.groups,exact:true});
+    await expect(group).toBeVisible();
+    const filter=panel.getByRole("combobox").first();
+    await filter.press("Enter");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(filter).toBeFocused();
+    await expect(panel).toBeVisible();
+    await button(page,"Morning · "+copy.any).press("Enter");
+    await expect(button(page,"Morning · "+copy.include)).toBeVisible();
+    await button(page,"Hidden · "+copy.any).click();
+    await button(page,"Hidden · "+copy.include).click();
+    await expect(button(page,"Hidden · "+copy.exclude)).toBeVisible();
+    await group.check();
+    await expect(page.getByRole("article")).toHaveCount(1);
+    await expect(page.getByRole("article")).toContainText("Episode 1");
+    await expect(panel).toContainText(copy.shared);
+    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("feed.png")});
+    await group.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await page.locator("button.room-scope").press("Enter");
+    await expect(panel).toBeFocused();
+    await expect(group).toBeChecked();
+    await panel.press("Escape");
+    await expect(trigger).toBeFocused();
+    expect(state.mutations).toEqual([]);
+  });
+}

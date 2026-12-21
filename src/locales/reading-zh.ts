@@ -688,6 +688,8 @@ export default {
   feed_marked: "已标为已查看",
   feed_mark: "标记为已查看",
   feed_refresh: "刷新列表",
+  feed_news: "新章节",
+  feed_dismiss: "关闭新章节通知",
   feed_filters: "更新筛选",
   nav_preferences: "导航",
   nav_start: "启动页面",

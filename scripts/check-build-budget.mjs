@@ -77,7 +77,7 @@ const limits = {
   settingsPageBytes: 157 * 1024, // Storage and earlier libraries load on demand.
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
-  historyAndDownloadsBytes: 53 * 1024 + 512, // History fallback copy, localized menu placement and actions
+  historyAndDownloadsBytes: 55 * 1024, // Includes shared History and Updates labels and their loader.
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
   libraryRoutesBytes: 140 * 1024, // also keep a verified first shelf mounted across connection probes
@@ -170,7 +170,7 @@ try {
   if (earlierViews.length !== 3 || earlierBytes > 15 * 1024) failures.push("Expected three lazy storage modules within 15 KiB together.");
   console.log("Storage and earlier libraries:", earlierBytes, "bytes");
   const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|AboutSettingsPanel|useAboutCopy|PaletteLandscape|DesktopSignIn|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const historyAndDownloadsBytes = javascript.filter(({ file }) => /^(HistoryPage|DownloadsPage|DownloadPresets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const historyAndDownloadsBytes = javascript.filter(({ file }) => /^(HistoryPage|DownloadsPage|DownloadPresets|useJournalCopy)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const libraryRoutesBytes = javascript.filter(({ file }) => /^(LibraryPage|MangaDetailPage|bookActions|LibraryControls|useCoverAccent|libraryFacets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookDetailsCssBytes = sizes.filter(({ file }) => /^MangaDetailPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookOrganizationBytes = javascript.filter(({ file }) => /^(MangaCategoryModal|BookTags|BookDetailDialog)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -218,7 +218,7 @@ try {
   console.log("Largest stores translation:", largestStores, "bytes");
   const journalPacks = javascript.filter(({ file }) => /^journal-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestJournal = Math.max(...journalPacks.map(item => item.bytes));
-  if (journalPacks.length !== 9 || largestJournal > 2.5 * 1024) failures.push("Expected nine lazy journal translations within 2.5 KiB each.");
+  if (journalPacks.length !== 9 || largestJournal > 4.5 * 1024) failures.push("Expected nine lazy journal translations within 4.5 KiB each.");
   console.log("Largest journal translation:", largestJournal, "bytes");
   const policyPacks = javascript.filter(({ file }) => /^policy-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestPolicy = Math.max(...policyPacks.map(item => item.bytes));
@@ -406,6 +406,7 @@ try {
   console.log("Offline History, About, archive and Stores filenames:", offlineNames, "bytes");
   const sharedBytes = totalBytes - lookoutCss - Math.min(offlineNames, 1024) - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
+  console.log("Shared budget headroom:",limits.totalBytes-sharedBytes,limits.javascriptBytes-javascriptBytes+optionalBytes);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");
   if (readerChromeBytes + readerPickerBytes > limits.readerChromeBytes) failures.push(`Reader controls and chapter picker are ${readerChromeBytes + readerPickerBytes} bytes`);

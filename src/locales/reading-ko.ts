@@ -688,6 +688,8 @@ export default {
   feed_marked: "확인 처리됨",
   feed_mark: "확인 처리",
   feed_refresh: "목록 새로고침",
+  feed_news: "새 챕터",
+  feed_dismiss: "새 챕터 알림 닫기",
   feed_filters: "신작 필터",
   nav_preferences: "탐색",
   nav_start: "시작 화면",

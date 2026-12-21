@@ -666,6 +666,8 @@ export default {
   feed_marked: "Marked as seen",
   feed_mark: "Mark as seen",
   feed_refresh: "Refresh feed",
+  feed_news: "New chapters",
+  feed_dismiss: "Dismiss new chapters notice",
   feed_filters: "Release filters",
   shelf_catalog: "Browse a catalog or add a source",
   shelf_import: "Import comics",

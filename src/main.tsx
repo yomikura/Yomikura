@@ -52,10 +52,7 @@ if ("serviceWorker" in navigator && runningInTauri) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("sw.js", { updateViaCache: "none" })
-      .then((reg) => {
-        console.log("ServiceWorker registered successfully: ", reg.scope);
-        window.dispatchEvent(new Event("yomikura:sw-ready"));
-      })
+      .then(() => { window.dispatchEvent(new Event("yomikura:sw-ready")); })
       .catch((err) => {
         console.error("ServiceWorker registration failed: ", err);
       });

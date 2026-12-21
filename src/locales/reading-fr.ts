@@ -688,6 +688,8 @@ export default {
   feed_marked: "Marqués comme vus",
   feed_mark: "Marquer comme vus",
   feed_refresh: "Actualiser le flux",
+  feed_news: "Nouveaux chapitres",
+  feed_dismiss: "Fermer l’avis de chapitres",
   feed_filters: "Filtres de sortie",
   nav_preferences: "Navigation",
   nav_start: "Écran de démarrage",

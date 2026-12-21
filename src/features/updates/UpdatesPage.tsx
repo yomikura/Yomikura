@@ -1,3 +1,4 @@
+import { useJournalCopy } from "../../locales/journal/useJournalCopy";
 import {EmptySpirit, SpiritVisit} from "../../components/spirit/EmptySpirit";
 import { InvertSelection } from "../../components/ui/InvertSelection";
 import { BatchStatus, Waiting } from "../../components/ui/Waiting";
@@ -77,12 +78,22 @@ export default function UpdatesPage() {
 
 function UpdateFeed({ backend }: { backend: ProgressBackend }) {
   const { t, language } = useTranslation();
+  const {copy, message} = useJournalCopy();
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLFieldSetElement>(null);
+  const enterFilters = useRef(false);
   const scope=useUpdateScope(backend);
   const mounted=useRef(false);
   useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   const current=()=>mounted.current && scope.current();
   const privacy=useSettingsStore(s=>s.experience.incognito || s.experience.privacyCurtain);
   const [openFilters,setOpenFilters]=useState(false);
+  useLayoutEffect(()=>{
+    if (openFilters && enterFilters.current) {
+      enterFilters.current=false;
+      panel.current?.focus();
+    }
+  },[openFilters]);
   const [seenNotice, setSeenNotice] = useState("");
   useEffect(() => {
     if (!seenNotice) return;
@@ -231,7 +242,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     selection.clear();
     if (!scope.key || privacy || scope.raw==="unavailable") {setTemporary(next);return;}
     try { storeLocal(scope.key,next); setTemporary(undefined); }
-    catch {notify("Could not save the release filters on this device.","error");}
+    catch {notify(copy.filterFailed,"error");}
   };
   const markSeen=async()=>{
     const save=async()=>{
@@ -248,7 +259,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       setSeenNotice(t(filtered || feed.hasNextPage ? "feed_marked" : "feed_caught_up"));
     };
     try { if(navigator.locks) await navigator.locks.request(seenKey,save); else await save(); }
-    catch {notify("Could not save seen chapters.","error");}
+    catch {notify(copy.seenFailed,"error");}
   };
   // Walk past fully hidden pages without silently draining an entire catalogue.
   const autoPages=useRef(0);
@@ -295,10 +306,10 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       report(undefined);
     }
     if(!current())return;
-    if (failure) notify(`${applied.length} of ${targets.length} chapters applied. ${failure}`, "error");
-    else if (awaitingSync) notify(`${awaitingSync} chapter changes saved on this device are waiting to sync.`, "info");
-    else notify(action === "device" || action === "server" ? `${applied.length} added to the ${action} download queue.`
-      : `${applied.length} chapter${applied.length === 1 ? "" : "s"} updated.`, "success");
+    if (failure) notify(message("batch",{done:applied.length,count:targets.length})+" "+failure, "error");
+    else if (awaitingSync) notify(message("pending",{count:awaitingSync}), "info");
+    else notify(action === "device" || action === "server" ? t(action === "device" ? "chap_queued_device" : "chap_queued_server",{count:applied.length})
+      : message("applied",{count:applied.length}), "success");
   };
 
   const downloadOne = async (chapter: UpdateRow["chapter"], onDevice: boolean) => {
@@ -359,7 +370,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         {selecting ? <span className="block">{chapter.name}</span>
           : <Link to={`/reader/${chapter.id}`} aria-label={t("read_chapter", { chapter: chapter.name })}>{chapter.name}</Link>}
         {chapter.scanlator && <small className="text-slate-400">{chapter.scanlator}</small>}
-        {!!seenKey && mode==="discovered" && seen.has(discoveryId(chapter)) && <small> · Seen</small>}
+        {!!seenKey && mode==="discovered" && seen.has(discoveryId(chapter)) && <small> · {copy.seen}</small>}
         {(progress || onDevice || chapter.isDownloaded || chapter.isBookmarked) && <div className="yomi-update-chapter-meta">
           {chapter.isBookmarked && <span>{t("chapter_bookmarked")}</span>}
           {progress && <span>{progress}</span>}{onDevice && <span>{t("on_device")}</span>}{chapter.isDownloaded && <span>{t("on_server")}</span>}
@@ -369,11 +380,11 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         <UpdateTime time={time} now={now} />
         {selecting
           ? <input type="checkbox" checked={selection.selected.has(chapter.id)} disabled={busy} className="h-5 w-5 accent-yomi-jade"
-            aria-label={`Select ${chapter.name} from ${chapter.manga.title}`}
+            aria-label={message("select",{chapter:chapter.name,book:chapter.manga.title})}
             onClick={(event) => selection.toggle(chapter.id, event.shiftKey)}
             onChange={() => undefined}
             onKeyDown={(event) => { if (rangeKey(event)) selection.toggle(chapter.id, true); }} />
-          : deviceState && job.userPaused ? <Link className="yomi-text-link flex items-center gap-1" to="/downloads"><TransferGlyph job={job} />Paused</Link> : saved || downloading || queued
+          : deviceState && job.userPaused ? <Link className="yomi-text-link flex items-center gap-1" to="/downloads"><TransferGlyph job={job} />{t("transfer_paused")}</Link> : saved || downloading || queued
             ? <span className="yomi-update-download" data-saved={saved || undefined} role="img" aria-label={liveJob?.waitingForNetwork ? t("transfer_wait") : status} data-tooltip="">
               <TransferGlyph job={liveJob} phase={liveJob ? undefined : saved ? "saved" : downloading ? "active" : "queued"}
                 fraction={serverState === DownloadState.Downloading ? queuedJob?.progress : undefined} />
@@ -390,7 +401,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     reading === "read" && t("read_status"),
     download === "server" && t("on_server"),
     download === "none" && t("not_downloaded"),
-    rules.respectGroups && "Scanlator filter",
+    rules.respectGroups && t("chapter_filter_scanlator"),
   ].filter(Boolean).join(" · ");
   const feedFilter = (Icon: LucideIcon, label: string, pressed: boolean, change: () => void) =>
     <button disabled={busy} aria-pressed={pressed} onClick={change}>
@@ -456,9 +467,9 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     </div>
     <div className="feed-actions">
       <div>
-        <button className="feed-filters" disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
+        <button ref={filterButton} className="feed-filters" disabled={busy} aria-expanded={openFilters} onClick={()=>setOpenFilters(!openFilters)}>
           <SlidersHorizontal size={16} aria-hidden="true" />
-          {t("feed_filters")}{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length) : ""}
+          {t("feed_filters")}{rules.include.length+rules.exclude.length ? " · "+(rules.include.length+rules.exclude.length).toLocaleString(language) : ""}
           <ChevronDown size={16} aria-hidden="true" />
         </button>
         {seenKey && mode==="discovered" && <label className="feed-toggle flex items-center gap-2">
@@ -477,30 +488,35 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         {selectionButton}
       </div>
     </div>
-    {!openFilters && hiddenScope && <button className="room-scope" onClick={() => setOpenFilters(true)}>{hiddenScope}</button>}
-    {staleRules && !collections.isFetching && <p className="mb-3 text-sm" role="alert">Release filters need review. Reconnect or reset the filters to continue.</p>}
-    {openFilters && <fieldset disabled={busy} className="yomi-surface room-release-panel mb-5 space-y-3 p-4 text-sm">
+    {!openFilters && hiddenScope && <button className="room-scope" disabled={busy} onClick={() => { enterFilters.current=true; setOpenFilters(true); }}>{hiddenScope}</button>}
+    {staleRules && !collections.isFetching && <p className="mb-3 text-sm" role="alert">{copy.reviewFilters}</p>}
+    {openFilters && <fieldset ref={panel} tabIndex={-1} aria-label={t("feed_filters")} disabled={busy} onKeyDown={event=>{
+      if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode===229) return;
+      event.preventDefault(); event.stopPropagation();
+      setOpenFilters(false);
+      filterButton.current?.focus();
+    }} className="yomi-surface room-release-panel mb-5 space-y-3 p-4 text-sm">
       <div className="yomi-updates-filters" role="group" aria-label={t("update_filters")}>{viewControls}</div>
-      <p>{scope.key && !privacy && scope.raw!=="unavailable" ? "Collections and scanlator choices also filter chapter notices and the unread badge on this device." : "Temporary filters for this feed."} Exclusions win.</p>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={rules.respectGroups} onChange={e=>updateRules({...rules,respectGroups:e.target.checked})}/>Use each book’s scanlator filter</label>
+      <p>{scope.key && !privacy && scope.raw!=="unavailable" ? copy.shared : copy.temporary}</p>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={rules.respectGroups} onChange={e=>updateRules({...rules,respectGroups:e.target.checked})}/>{copy.groups}</label>
       <div className="flex flex-wrap items-center gap-2">
         {collections.data && !isMetadataSnapshot(collections.data) && !collections.isError &&
-          [{id:0,name:"Uncategorized"},...collections.data.categories.nodes.filter(c=>c.id!==0)].map(({id,name})=>{
+          [{id:0,name:copy.without},...collections.data.categories.nodes.filter(c=>c.id!==0)].map(({id,name})=>{
             const included=rules.include.includes(id), excluded=rules.exclude.includes(id);
             return <button key={id} type="button" className="yomi-button yomi-button-secondary" onClick={()=>{
               const include=rules.include.filter(k=>k!==id), exclude=rules.exclude.filter(k=>k!==id);
               if(included) exclude.push(id); else if(!excluded) include.push(id);
               updateRules({...rules,include,exclude});
-            }}>{name} · {included?"Include":excluded?"Exclude":"Any"}</button>;
+            }}><bdi>{name}</bdi> · {included?copy.include:excluded?copy.exclude:copy.any}</button>;
           })}
-        {(collections.isError || !!collections.data && isMetadataSnapshot(collections.data)) && <p>Reconnect to load collections.</p>}
-        <button className="yomi-text-link" type="button" onClick={()=>updateRules(defaults)}>Reset release filters</button>
+        {(collections.isError || !!collections.data && isMetadataSnapshot(collections.data)) && <p>{copy.reconnect}</p>}
+        <button className="yomi-text-link" type="button" onClick={()=>updateRules(defaults)}>{copy.clearFeed}</button>
       </div>
-      <p>Refresh feed reloads the list. Check for updates checks the eligible library. Marking listed chapters seen includes collapsed groups and keeps your reading progress.</p>
+      <p>{copy.help}</p>
     </fieldset>}
-    {selecting && <div className="yomi-surface mb-5 flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Selected update actions">
+    {selecting && <div className="yomi-surface mb-5 flex flex-wrap items-center gap-2 p-3" role="group" aria-label={copy.feedActions}>
       <div className="flex w-full flex-wrap items-center gap-2">
-        <p className="me-auto text-sm" role="status">{selected.length} visible selected{hidden > 0 && ` · ${hidden} hidden by filters`}</p>
+        <p className="me-auto text-sm" role="status">{message("visible",{count:selected.length})}{hidden > 0 && " · "+message("hidden",{count:hidden})}</p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || !visible.length} onClick={selection.toggleVisible}>{t(selection.allVisible ? "chapter_deselect_visible" : "chapter_select_visible")}</button>
           <InvertSelection disabled={busy || !visible.length} invert={selection.invertVisible}/>
@@ -516,7 +532,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         {!storesOnDevice && bulkAction("server", t("download_on_server"), serverTargets.length)}
       </div>
       {batch && <BatchStatus message="wait_chapter_batch" {...batch}/>}
-      {!canAct && <p className="text-sm">Connect to your library to apply chapter actions.</p>}
+      {!canAct && <p className="text-sm">{copy.offline}</p>}
     </div>}
     {feed.isLoading && <Waiting message="loading_updates" shape="rows"/>}
     {feed.isError && <div role="alert" className="yomi-surface mb-4 p-4 text-sm text-amber-200">

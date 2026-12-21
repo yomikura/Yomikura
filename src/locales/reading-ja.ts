@@ -688,6 +688,8 @@ export default {
   feed_marked: "確認済みにしました",
   feed_mark: "確認済みにする",
   feed_refresh: "一覧を更新",
+  feed_news: "新着の話",
+  feed_dismiss: "新着通知を閉じる",
   feed_filters: "新着フィルター",
   nav_preferences: "ナビゲーション",
   nav_start: "起動画面",

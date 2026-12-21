@@ -688,6 +688,8 @@ export default {
   feed_marked: "Segnati come visti",
   feed_mark: "Segna come visti",
   feed_refresh: "Aggiorna elenco",
+  feed_news: "Nuovi capitoli",
+  feed_dismiss: "Chiudi avviso dei capitoli",
   feed_filters: "Filtri uscite",
   nav_preferences: "Navigazione",
   nav_start: "Schermata iniziale",

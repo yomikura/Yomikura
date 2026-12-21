@@ -90,7 +90,15 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const close = () => windowed ? navigate(-1) : navigate("/library", { replace: true });
+  // A resize may already have dismissed the select. More than one
+  // Escape can arrive before BrowserRouter commits the return to Library.
+  const leaving = useRef<string>();
+  const close = () => {
+    if (leaving.current === location.key) return;
+    leaving.current = location.key;
+    if (windowed) navigate(-1);
+    else navigate("/library", { replace: true });
+  };
   const [indexOpen, showIndex] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);

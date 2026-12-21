@@ -701,6 +701,8 @@ export default {
   feed_marked: "Просмотрено",
   feed_mark: "Отметить просмотренными",
   feed_refresh: "Обновить список",
+  feed_news: "Новые главы",
+  feed_dismiss: "Скрыть уведомление",
   feed_filters: "Фильтры выпусков",
   nav_preferences: "Навигация",
   nav_start: "Начальный экран",

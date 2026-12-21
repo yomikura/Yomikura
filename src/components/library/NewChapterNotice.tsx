@@ -1,3 +1,4 @@
+import {useTranslation} from "../../hooks/useTranslation";
 import {readLocal,seenReleases,storeLocal} from "../../features/updates/updateScope";
 import {assertLibrarySession} from "../../api/suwayomi/librarySession";
 import {signal as alertSignal} from "../../notifications/signal";
@@ -25,6 +26,7 @@ function subscribeToNotices(listener: () => void) {
 }
 
 export default function NewChapterNotice({ backend, completed, silent }: { silent?:boolean; backend: ProgressBackend; completed?: number }) {
+  const {t} = useTranslation();
   const preferences = useSettingsStore((state) => state.experience.chapterNotices);
   const scope=useUpdateScope(backend);
   const ready=useSettingsStore(state=>state.connectionStatus==="connected" && !state.experience.incognito && !state.experience.privacyCurtain);
@@ -89,7 +91,7 @@ export default function NewChapterNotice({ backend, completed, silent }: { silen
         };
         if(!await (navigator.locks?navigator.locks.request(seenKey,save):save()))return;
         await changeChapterNotice(key,prior=>current()?{checked:prior.checked}:prior);
-        return "Marked these releases as seen.";
+        return t("feed_marked");
       }},
     });
   },[eligible,pending,backend]);
@@ -99,9 +101,9 @@ export default function NewChapterNotice({ backend, completed, silent }: { silen
     setDismissed(pending);
     void changeChapterNotice(key, (previous) => previous.pending === pending ? { checked: previous.checked } : previous).catch(() => undefined);
   };
-  return <aside aria-label="New chapters" className="yomi-surface mx-5 mt-4 flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-    <Bell aria-hidden="true" className="h-4 w-4" /><p role="status" className="min-w-32 flex-1">Your library has new unread chapters.</p>
-    <Link to="/updates" className="yomi-text-link" onClick={dismiss}>View updates</Link>
-    <button type="button" aria-label="Dismiss new chapters notice" className="yomi-icon-button" onClick={dismiss}><X aria-hidden="true" /></button>
+  return <aside aria-label={t("feed_news")} className="yomi-surface mx-5 mt-4 flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+    <Bell aria-hidden="true" className="h-4 w-4" /><p role="status" className="min-w-32 flex-1">{t("alert_chapters")}</p>
+    <Link to="/updates" className="yomi-text-link" onClick={dismiss}>{t("alert_viewUpdates")}</Link>
+    <button type="button" aria-label={t("feed_dismiss")} className="yomi-icon-button" onClick={dismiss}><X aria-hidden="true" /></button>
   </aside>;
 }

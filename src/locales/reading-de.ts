@@ -688,6 +688,8 @@ export default {
   feed_marked: "Als gesehen markiert",
   feed_mark: "Als gesehen markieren",
   feed_refresh: "Liste aktualisieren",
+  feed_news: "Neue Kapitel",
+  feed_dismiss: "Kapitelhinweis schließen",
   feed_filters: "Releasefilter",
   nav_preferences: "Navigation",
   nav_start: "Startbildschirm",

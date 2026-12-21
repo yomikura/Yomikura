@@ -103,3 +103,29 @@ test("a pending Suwayomi request acknowledges input and ignores repeated presses
     expect(count).toBe(1);
   } finally {release()}
 });
+
+test("double-clicking a held server download queues once and stays retryable on rejection",async({page})=>{
+  await sourceActions(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve});
+  let count=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName!=="EnqueueChapterDownload")return route.fallback();
+    count++;
+    await gate;
+    await route.fulfill({json:{errors:[{message:"Download unavailable"}]}});
+  });
+  try {
+    await page.goto("/manga/42");
+    const button=page.getByRole("button",{name:"Download Read chapter through Suwayomi",exact:true});
+    await button.dblclick();
+    await expect(button).toHaveAttribute("aria-busy","true");
+    await expect(button.locator("svg")).toHaveAttribute("data-phase","queued");
+
+    await expect.poll(()=>count).toBe(1);
+    release();
+    await expect(button).toHaveAttribute("aria-busy","false");
+    await expect(button.locator("svg")).toHaveAttribute("data-phase","ready");
+    expect(count).toBe(1);
+  } finally {release()}
+});
