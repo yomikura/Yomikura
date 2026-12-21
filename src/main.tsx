@@ -67,22 +67,20 @@ const Tooltip = React.lazy(() => import("./components/ui/Tooltip").catch((error)
 function AppTooltips() {
   const [trigger, setTrigger] = React.useState<TooltipTrigger | null>(null);
   React.useEffect(() => {
+    const listeners = new AbortController();
     const activate = (event: Event) => {
       const target = event.target;
       if (!(target instanceof Element) || !target.closest("[data-tooltip]")) return;
       if (event instanceof PointerEvent && event.pointerType === "touch") return;
       const keyboard = event.type === "focusin";
       if (keyboard && !target.matches(":focus-visible")) return;
-      removeListeners();
+      listeners.abort();
       setTrigger(keyboard ? "focus" : "pointer");
     };
-    const removeListeners = () => {
-      document.removeEventListener("pointerover", activate, true);
-      document.removeEventListener("focusin", activate, true);
-    };
-    document.addEventListener("pointerover", activate, true);
-    document.addEventListener("focusin", activate, true);
-    return removeListeners;
+    const options = { capture: true, signal: listeners.signal };
+    document.addEventListener("pointerover", activate, options);
+    document.addEventListener("focusin", activate, options);
+    return () => listeners.abort();
   }, []);
   return trigger && <React.Suspense fallback={null}><Tooltip initialTrigger={trigger} /></React.Suspense>;
 }

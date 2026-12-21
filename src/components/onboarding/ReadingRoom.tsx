@@ -40,7 +40,7 @@ export function RoomChoices({ appearance, palette, onLight, onPalette }: {
     <fieldset><legend>{t("appearance_palette")}</legend>
       <div className="room-palettes">
         {PALETTES.map(({ id, name, swatches }) => (
-          <button key={id} type="button" aria-pressed={palette === id} aria-description={t(`tone_${id}`)} onClick={() => onPalette(id)}>
+          <button key={id} type="button" aria-pressed={palette === id} aria-description={t(`tone_${id}`) === `tone_${id}` ? undefined : t(`tone_${id}`)} onClick={() => onPalette(id)}>
             <span className="room-thumbnail"><PaletteLandscape id={id} /></span>
             {palette === id && <span className="room-tick"><Check aria-hidden="true" /></span>}
             <span className="room-palette-caption">{name}

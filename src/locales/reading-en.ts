@@ -1,6 +1,10 @@
 import { alertPrompts } from "./alertPrompts";
 import alertCopy from "./alerts/en.json";
 export default {
+  tone_ember: "Lantern light, warm ink and a little autumn.",
+  tone_forest: "Moss, sage and sunlit pages.",
+  tone_sakura: "Blossom, soft paper and quiet rose.",
+  tone_moonstone: "Evening ink and silver lavender.",
   onlyDownloads: "Downloaded books only",
   showAllBooks: "Show all books",
   ...alertPrompts,

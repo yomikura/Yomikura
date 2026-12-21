@@ -2,7 +2,11 @@ import { goToReaderPage } from "../../scripts/fixtures/reader-controls.mjs";
 import { expect, test } from "@playwright/test";
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { mockMode: true, serverBaseUrl: "http://127.0.0.1:4567", connectionStatus: "connected", autoDeleteReadChapters: false, autoDownloadCount: 0 } })));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: {
+      mockMode: true, serverBaseUrl: "http://127.0.0.1:4567", connectionStatus: "connected", autoDeleteReadChapters: false, autoDownloadCount: 0
+    } }));
+  });
 });
 test("desktop Settings stays local to the current book and returns focus on close", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 500 });
@@ -72,3 +76,117 @@ for (const [path, title] of [
   await page.getByRole("link", { name: "Open library", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeVisible();
 });
+
+test("a failed Reader and unavailable support module still leave a usable Library link",async({page})=>{
+  const failed:string[]=[];
+  await page.route(/\/(ReaderPage|SupportReport)-[^/]+\.js$/,route=>{
+    failed.push(route.request().url());
+    return route.abort("failed");
+  });
+  await page.goto("/reader/20001");
+  await expect.poll(()=>failed.some(url=>url.includes("ReaderPage-"))).toBe(true);
+  await expect.poll(()=>failed.some(url=>url.includes("SupportReport-"))).toBe(true);
+  const recovery=page.getByRole("heading",{name:"We couldn’t open this screen",exact:true});
+  await expect(recovery).toBeVisible();
+  await expect(page.getByRole("button",{name:"Reload page",exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Open library",exact:true}).press("Enter");
+  await expect(page.getByRole("heading",{name:"Library",exact:true})).toBeVisible();
+  await expect(recovery).toHaveCount(0);
+});
+
+test("recovery keeps diagnostics optional and reloads the same reader only on request", async ({page},info) => {
+  let blocked = true;
+  let navigations = 0;
+  page.on("request",req=>{ if(req.isNavigationRequest() && req.url().endsWith("/reader/20001")) navigations++; });
+  await page.route(/\/ReaderPage-[^/]+\.js$/, route=>blocked ? route.abort("failed") : route.continue());
+  await page.goto("/reader/20001");
+  const reload=page.getByRole("button",{name:"Reload page",exact:true});
+  await expect(reload).toBeVisible();
+  const preview=page.getByRole("button",{name:"Preview support report",exact:true});
+  await preview.press("Enter");
+  const contents=page.getByLabel("Report contents",{exact:true});
+  await expect(contents).toBeVisible();
+  await expect(contents).not.toContainText("127.0.0.1");
+  await expect(page.locator("body")).not.toContainText("ReaderPage-");
+  await page.screenshot({path:info.outputPath("screen.png")});
+  expect(navigations).toBe(1);
+  blocked=false;
+  await reload.press("Enter");
+  await expect(page.locator('[data-reading-surface] img').first()).toHaveCSS("opacity","1");
+  await expect(page).toHaveURL(/\/reader\/20001$/);
+  expect(navigations).toBe(2);
+});
+
+const recoveryLabels = {
+  "en": [
+    "We couldn’t open this screen",
+    "Reload page",
+    "Open library"
+  ],
+  "de": [
+    "Diese Ansicht lässt sich nicht öffnen",
+    "Seite neu laden",
+    "Bibliothek öffnen"
+  ],
+  "es": [
+    "No se pudo abrir la pantalla",
+    "Recargar página",
+    "Abrir la biblioteca"
+  ],
+  "fr": [
+    "Impossible d’ouvrir cet écran",
+    "Recharger la page",
+    "Ouvrir la bibliothèque"
+  ],
+  "it": [
+    "Impossibile aprire la schermata",
+    "Ricarica la pagina",
+    "Apri la libreria"
+  ],
+  "ja": [
+    "この画面を開けませんでした",
+    "再読み込み",
+    "ライブラリを開く"
+  ],
+  "ko": [
+    "화면을 열 수 없습니다",
+    "다시 불러오기",
+    "라이브러리 열기"
+  ],
+  "pt": [
+    "Não foi possível abrir a tela",
+    "Recarregar página",
+    "Abrir biblioteca"
+  ],
+  "ru": [
+    "Не удалось открыть экран",
+    "Обновить",
+    "Открыть библиотеку"
+  ],
+  "zh": [
+    "无法打开此页面",
+    "重新加载",
+    "打开书架"
+  ]
+};
+for (const [language,[title,reload,library]] of Object.entries(recoveryLabels)) {
+  test("screen recovery without diagnostic assets · "+language, async ({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto("/library");
+    await expect(page.locator(".yomi-book").first()).toBeVisible();
+    await page.route(/\/(ReaderPage|SupportReport)-[^/]+\.js$/,route=>route.abort("failed"));
+    await page.evaluate(lang=>{
+      const data=JSON.parse(localStorage.getItem("yomikura-settings")!);
+      data.state.language=lang;
+      localStorage.setItem("yomikura-settings",JSON.stringify(data));
+    },language);
+    await page.goto("/reader/20001");
+    await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:reload,exact:true})).toBeVisible();
+    const link=page.getByRole("link",{name:library,exact:true});
+    await expect(link).toBeInViewport();
+    if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("recover.png")});
+    await link.press("Enter");
+    await expect(page.locator(".yomi-book").first()).toBeVisible();
+  });
+}

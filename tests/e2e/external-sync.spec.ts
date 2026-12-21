@@ -211,3 +211,19 @@ test("another tab keeps a saved chapter change queued until the KOReader review 
   await expect.poll(() => state.book.chapter.isRead).toBe(true);
   expect(writes).toHaveLength(1);
 });
+
+test("a failed Reader import recovers to a pending KOReader review without writing",async({page})=>{
+  const state=await setup(page,true);
+  let offline=true;
+  await page.route(/\/ReaderPage-[^/]+\.js$/,route=>offline ? route.abort("failed") : route.continue());
+  await page.goto("/reader/12");
+  const reload=page.getByRole("button",{name:"Reload page",exact:true});
+  await expect(reload).toBeVisible();
+  expect(state.requests).not.toContain("UpdateChapterProgress");
+  offline=false;
+  await reload.press("Enter");
+  await expect(page.getByText(/My tablet/)).toBeVisible();
+  await expect(page.locator("[data-reading-surface] img").first()).toHaveCSS("opacity","1");
+  expect(state.requests).not.toContain("UpdateChapterProgress");
+  expect(state.book.trackCalls).toBe(0);
+});

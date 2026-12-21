@@ -18,6 +18,7 @@ export function AppearanceSettingsPanel({copy}: {copy: PreferenceCopy}) {
   const { t, language } = useTranslation();
   const { colorPalette, setColorPalette, showReadingSpirit, setShowReadingSpirit, coverDensity, setCoverDensity, themeMode, setThemeMode, highContrastMode, setHighContrastMode, reducedMotion, setReducedMotion, coverDynamicTheme, setCoverDynamicTheme, setLanguage, experience, updateExperience } = useSettingsStore();
   const selected = paletteFor(colorPalette);
+  const description = t(`tone_${selected.id}`);
   const requestedLanguage = useRef(language);
   const changeLanguage = (next: string) => {
     requestedLanguage.current = next;
@@ -32,7 +33,7 @@ export function AppearanceSettingsPanel({copy}: {copy: PreferenceCopy}) {
       </picture>
       <div className="prefs-caption">{t("reading_room")}</div>
       <h2 id="appearance-settings-title" aria-label={copy.themeTitle}>{selected.name}</h2>
-      <p>{t(`tone_${selected.id}`)}</p>
+      {description !== `tone_${selected.id}` && <p>{description}</p>}
     </div>
     <div className="prefs-colors">
       <strong>{t("appearance_palette")}</strong>

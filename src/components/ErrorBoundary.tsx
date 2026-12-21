@@ -1,7 +1,12 @@
-import React, { Component, ErrorInfo, ReactNode } from "react";
+import { Component, lazy, Suspense, type ReactNode } from "react";
+import { useTranslation } from "../hooks/useTranslation";
 import { Link } from "react-router-dom";
 
-const SupportReport = React.lazy(() => import("./settings/SupportReport"));
+// The same interruption can prevent both a route and diagnostics loading.
+// The fallback must be usable even when no further chunks are available.
+const SupportReport = lazy<(props: {stage: "screen"}) => ReactNode>(() => import("./settings/SupportReport").catch(() => ({
+  default: () => null,
+})));
 interface Props {
   children: ReactNode;
   resetKey: string;
@@ -26,35 +31,26 @@ export class ErrorBoundary extends Component<Props, State> {
     return { error };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error("Uncaught error captured by ErrorBoundary:", error, errorInfo);
+  public componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error("Screen failed", error, info);
   }
-
-  private handleReload = () => {
-    window.location.reload();
-  };
 
   public render() {
-    if (this.state.error) {
-      return (
-        <div className="flex min-h-[50vh] flex-col items-center justify-center p-6 text-center">
-          <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-8 max-w-md w-full">
-            <h2 className="text-xl font-semibold text-slate-100">We couldn’t open this screen</h2>
-            <p className="mt-2 text-sm text-slate-400">
-              Try reloading. If the problem continues, you can preview a support report here.
-            </p>
-            <div className="mt-4"><React.Suspense fallback={null}><SupportReport stage="screen" /></React.Suspense></div>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button onClick={this.handleReload} className="yomi-button yomi-button-primary">Reload page</button>
-              <Link to="/library" replace className="yomi-button yomi-button-secondary">Open library</Link>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
+    return this.state.error ? <Recovery /> : this.props.children;
   }
+}
+
+function Recovery() {
+  const { t } = useTranslation();
+  return <section className="mx-auto max-w-md space-y-4 p-6 text-center">
+    <h2 className="text-xl font-semibold">{t("screen_failed")}</h2>
+    <p role="alert">{t("screen_retry")}</p>
+    <div className="flex flex-wrap justify-center gap-3">
+      <button type="button" className="yomi-button yomi-button-primary" onClick={() => location.reload()}>{t("screen_reload")}</button>
+      <Link to="/library" replace className="yomi-button yomi-button-secondary">{t("open_library")}</Link>
+    </div>
+    <Suspense fallback={null}><SupportReport stage="screen" /></Suspense>
+  </section>;
 }
 
 export default ErrorBoundary;
