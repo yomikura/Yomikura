@@ -296,7 +296,9 @@ for (const failed of [false,true]) test("system releases and library results use
   });
   await page.goto("/updates");
   const alerts=()=>page.evaluate(async()=> (await (await navigator.serviceWorker.ready).getNotifications()).map(n=>[n.tag,n.body]));
-  await expect.poll(alerts,{timeout:10000}).toContainEqual(["yomikura.library","Checking your library · 0% · 0 of 1"]);
+  const deadline=Date.now()+10000;
+  await expect.poll(()=>page.evaluate(()=>(window as any).alertEvents),{timeout:10000}).toContain("sent yomikura.library");
+  await expect.poll(alerts,{timeout:Math.max(1,deadline-Date.now())}).toContainEqual(["yomikura.library","Checking your library · 0% · 0 of 1"]);
   state.running=false;
   await expect.poll(()=>page.evaluate(()=>(window as any).alertEvents.filter((event:string)=>event.endsWith("yomikura.library"))),{timeout:10000})
     .toEqual(["show yomikura.library","sent yomikura.library","close yomikura.library","show yomikura.library","sent yomikura.library"]);

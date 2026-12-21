@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 import { desktopPreview } from "./fixtures/desktopPreview";
@@ -254,7 +255,9 @@ test("OPDS clipboard denial leaves the feed address available for manual copy",a
   await page.goto("/settings/advanced");
   await button(page,"Copy URL").click();
   await expect(page.getByText(/Clipboard unavailable/)).toBeVisible();
-  await expect(page.getByText(server+"/api/opds/v1.2",{exact:true})).toBeVisible();
+  const address=page.getByRole("textbox",{name:"OPDS feed",exact:true});
+  await expect(address).toBeVisible();
+  await expect(address).toHaveValue(server+"/api/opds/v1.2");
 });
 
 test("a catalog refresh cannot retain consent for a replacement under the same ID", async ({page}) => {
@@ -649,3 +652,41 @@ for(const language of Object.keys(translations))for(const desktop of [true,false
     expect(log.writes).toEqual([4]);
   });
 }
+
+for (const palette of ["ember","forest","sakura","moonstone"]) for (const themeMode of ["light","dark"]) {
+  test("OPDS feed contrast and keyboard fallback · "+palette+" "+themeMode, async({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    await page.addInitScript(({palette,themeMode,server})=>{
+      localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+        mockMode:false,reducedMotion:true,activeProfileId:"one",serverBaseUrl:server,
+        profiles:[{id:"one",name:"Test",url:server}],connectionStatus:"connected",colorPalette:palette,themeMode
+      }}));
+      Object.defineProperty(navigator,"clipboard",{value:undefined});
+    },{palette,themeMode,server});
+    await setup(page,{openCatalog:false});
+    await page.goto("/settings/advanced");
+    const panel=page.locator("#advanced-opds").locator("..");
+    await panel.getByRole("button",{name:"Copy URL"}).press("Enter");
+    await expect(panel.getByRole("status")).toContainText("Clipboard unavailable");
+    const result=await new AxeBuilder({page}).include("#advanced-opds + div").withRules(["color-contrast"]).analyze();
+    expect(result.violations.flatMap(v=>v.nodes.map(n=>[n.target,n.failureSummary]))).toEqual([]);
+    const address=panel.getByRole("textbox",{name:"OPDS feed",exact:true});
+    await expect(address).toHaveValue(server+"/api/opds/v1.2");
+    await expect(address).toHaveAttribute("readonly","");
+    await address.focus();
+    await page.keyboard.press("Control+a");
+    expect(await address.evaluate(node=>{
+      const field=node as HTMLInputElement;
+      return field.value.slice(field.selectionStart!,field.selectionEnd!);
+    })).toBe(server+"/api/opds/v1.2");
+    await expect(panel.getByRole("link",{name:"Open feed"})).toHaveAttribute("href",server+"/api/opds/v1.2");
+    if(palette==="ember")await page.screenshot({path:info.outputPath("feed.png")});
+  });
+}
+test("demo does not advertise a live OPDS address",async({page})=>{
+  await desktopPreview(page,1024,768,"light");
+  await page.goto("/settings/advanced");
+  await expect(page.locator("#advanced-opds")).toBeVisible();
+  await expect(page.locator('a[href*="/api/opds/"]')).toHaveCount(0);
+  await expect(button(page,"Copy URL")).toHaveCount(0);
+});

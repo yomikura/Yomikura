@@ -1,6 +1,13 @@
 import type english from "./preferences-en";
 
 export default {
+  opds: "Catalogue OPDS",
+  opdsConnect: "Connectez-vous à Suwayomi pour voir l’adresse du catalogue.",
+  opdsHint: "Utilisez cette adresse dans une liseuse compatible OPDS 1.2.",
+  opdsCopy: "Copier l’adresse",
+  opdsOpen: "Ouvrir le catalogue",
+  opdsCopied: "Adresse copiée.",
+  opdsDenied: "Presse-papiers indisponible. Sélectionnez et copiez l’adresse manuellement.",
   integrations: "Services connectés",
   maintenance: "Stockage et entretien de la bibliothèque",
   dataFolder: "Dossier de données de la bibliothèque",

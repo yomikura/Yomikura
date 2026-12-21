@@ -216,9 +216,17 @@ test("chapter actions follow the active strip chapter in a compact reader", asyn
   await expect(source).toHaveAttribute("href", "https://reader-origin.example/chapter/12");
   await goToReaderPage(page, 4);
   await expect(fullPage(page, 13, 0)).toHaveCSS("opacity", "1");
+  // Move chapter 13 across the reading line with a single wheel gesture.
+  // A subsequent scrollIntoView can center this short page below that line,
+  // correctly returning the active position to chapter 12.
+  const next = fullPage(page, 13, 0);
   await page.mouse.move(180, 400);
-  await page.mouse.wheel(0, 800);
-  await fullPage(page, 13, 0).scrollIntoViewIfNeeded();
+  const distance = await next.evaluate(image => Math.round(image.getBoundingClientRect().top - 80));
+  await page.mouse.wheel(0, distance);
+  await expect.poll(() => next.evaluate(image => {
+    const rect = image.getBoundingClientRect();
+    return rect.top <= 160 && rect.bottom > 240;
+  })).toBe(true);
   await expect(page).toHaveURL(/\/reader\/13$/);
   await expect(source).toHaveAttribute("href", "https://reader-origin.example/chapter/13");
   await expect(source).toBeInViewport({ ratio: 1 });

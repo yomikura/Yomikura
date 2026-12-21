@@ -93,7 +93,7 @@ export function AdvancedSettingsPanel() {
             <summary id="advanced-sync" className="cursor-pointer font-semibold">SyncYomi · KOReader</summary>
             {syncOpen && <Suspense fallback={<p role="status">{t("wait_settings")}</p>}><ExternalSyncPanel/></Suspense>}
           </details>
-          <div><h3 className="mb-3 text-sm font-semibold text-slate-200" id="advanced-opds" tabIndex={-1}>{t("opds_feed")}</h3><OpdsPanel /></div>
+          <div><h3 className="mb-3 text-sm font-semibold text-slate-200" id="advanced-opds" tabIndex={-1}>{copy.opds}</h3><OpdsPanel labels={copy} /></div>
           <div className="border-t border-white/10 pt-6"><h3 className="mb-3 text-sm font-semibold text-slate-200" id="advanced-trackers" tabIndex={-1}>{t("tracker_settings")}</h3><TrackerSettingsPanel /></div>
           <div className="border-t border-white/10 pt-6"><h3 className="mb-3 text-sm font-semibold text-slate-200" id="advanced-health" tabIndex={-1}>{t("extension_health")}</h3><ExtensionHealthPanel /></div>
         </div>

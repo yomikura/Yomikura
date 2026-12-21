@@ -42,7 +42,7 @@ export default function NotificationMonitor(){
   // The shell may briefly test the connection after we already saw a run.
   // Retain its start only inside the same enabled library and preference scope.
   const observingConnection=online || connection==="testing";
-  const run=useMemo(()=>({start:undefined as number|undefined,stopped:false,running:false}),
+  const run=useMemo(()=>({start:undefined as number|undefined,stopped:false,running:false,progress:undefined as {done:number;total:number}|undefined}),
     [backend,profile,prefs,enabled,observingConnection]);
   const checks=enabled && live && (prefs.libraryDone || prefs.libraryError || prefs.libraryProgress || prefs.chapters);
   const key=["library-update-status",backend?.key,backend?.libraryId];
@@ -60,7 +60,7 @@ export default function NotificationMonitor(){
     const owner=quickOwner();
     const abort=new AbortController();
     const current=()=>!abort.signal.aborted && owner===quickOwner() && isSelectedLibrary(backend);
-    const emit=(event:Notice)=>{if(current() && event.kind!=="test" && prefs[event.kind])void sendAlert(event,owner)};
+    const emit=(event:Notice)=>{if(current() && event.kind!=="test" && prefs[event.kind])return sendAlert(event,owner)};
     const sdk=createGraphqlClient(backend.serverBaseUrl+"/api/graphql",{libraryId:backend.libraryId??null},backend.isDemo?"demo":"live");
     const signal=()=>AbortSignal.any([abort.signal,AbortSignal.timeout(15000)]);
     const transfers=prefs.downloadProgress || prefs.downloadDone || prefs.downloadError;
@@ -92,11 +92,20 @@ export default function NotificationMonitor(){
       if(verifying && verifying!==start)run.start=undefined;
       if(info.isRunning){
         requested=false;
+        if(!run.running || start!==run.start)run.progress=undefined;
         if(start!==run.start)run.stopped=false;
         run.start=start;
         if(run.stopped)return;
         run.running=true;
-        emit({kind:"libraryProgress",done:info.finishedJobs,total:info.totalJobs,percent:percentage(info.finishedJobs,info.totalJobs)});
+        // Polling can outlast the cross-window throttle. Coalesce unchanged
+        // counts until delivery fails, without letting a late reply reset a newer poll.
+        const {finishedJobs:done,totalJobs:total}=info;
+        if(!prefs.libraryProgress || (run.progress?.done===done && run.progress?.total===total))return;
+        const progress={done,total};
+        run.progress=progress;
+        void emit({kind:"libraryProgress",done,total,percent:percentage(done,total)})?.then(sent=>{
+          if(!sent && run.progress===progress)run.progress=undefined;
+        });
       }else if(run.running){
         run.running=false;
         void clearAlerts("library",true);
@@ -221,7 +230,7 @@ export default function NotificationMonitor(){
     const receive=(e:Event)=>{
       const {backend:source,kind,id,server,...detail}=(e as CustomEvent<Signal>).detail;
       if(!current() || !source || source.key!==backend.key || source.libraryId!==backend.libraryId)return;
-      if(kind==="watchLibrary"){requested=true;run.start=undefined;run.running=true;run.stopped=false;return}
+      if(kind==="watchLibrary"){requested=true;run.progress=undefined;run.start=undefined;run.running=true;run.stopped=false;return}
       if(kind==="closeLibrary"){requested=false;run.stopped=true;run.running=false;void clearAlerts("library",true);return}
       if(kind==="closeDevice"){void clearAlerts("device",true);return}
       if(kind==="watchServer"){if(id!=null && live && transfers){watched.add(id);observing=true;watch()}return}

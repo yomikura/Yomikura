@@ -1,6 +1,13 @@
 import type english from "./preferences-en";
 
 export default {
+  opds: "OPDS カタログ",
+  opdsConnect: "Suwayomi に接続するとカタログのアドレスを確認できます。",
+  opdsHint: "OPDS 1.2 対応のリーダーでこのアドレスを使えます。",
+  opdsCopy: "アドレスをコピー",
+  opdsOpen: "カタログを開く",
+  opdsCopied: "コピーしました。",
+  opdsDenied: "クリップボードを利用できません。アドレスを選択してコピーしてください。",
   integrations: "連携サービス",
   maintenance: "ストレージとライブラリの管理",
   dataFolder: "ライブラリのデータフォルダー",

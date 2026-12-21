@@ -1,4 +1,11 @@
 export default {
+  opds: "OPDS feed",
+  opdsConnect: "Connect to Suwayomi to get your OPDS catalog address.",
+  opdsHint: "Use this address in a reader that supports OPDS 1.2.",
+  opdsCopy: "Copy URL",
+  opdsOpen: "Open feed",
+  opdsCopied: "Feed address copied.",
+  opdsDenied: "Clipboard unavailable. Select the address and copy it manually.",
   integrations: "Connected services",
   maintenance: "Storage and library maintenance",
   dataFolder: "Library data folder",

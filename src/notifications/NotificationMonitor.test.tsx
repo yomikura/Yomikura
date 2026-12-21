@@ -111,3 +111,49 @@ it.each(["done","failure","new run","profile","private","cancelled","replacement
     }
   },
 );
+
+it("only repeats unchanged library progress after a failed delivery or a different run",async()=>{
+  vi.clearAllMocks();
+  localStorage.clear();
+  const client=new QueryClient();
+  const original=useSettingsStore.getState();
+  useSettingsStore.setState({mockMode:false,serverBaseUrl:server,hasHydrated:true,
+    activeProfileId:"reading",connectionStatus:"connected"});
+  rememberLibrary(server,{marker});
+  localStorage.setItem(choiceKey,JSON.stringify({...defaults,enabled:true,libraryProgress:true,private:false}));
+  const backend=progressBackend(server);
+  const key=["library-update-status",backend.key,marker];
+  client.setQueryData(key,status(true));
+  fixture.emit.mockResolvedValueOnce(false).mockResolvedValue(true);
+  const view=await render(<QueryClientProvider client={client}><MemoryRouter>
+    <NotificationMonitor/>
+  </MemoryRouter></QueryClientProvider>);
+  const update=async(start:number,done=0,total=1)=>{
+    const data=status(true,start);
+    Object.assign(data.libraryUpdateStatus.jobsInfo,{finishedJobs:done,totalJobs:total});
+    await act(async()=>{client.setQueryData(key,data)});
+  };
+  try {
+    await waitForRender(()=>expect(fixture.emit).toHaveBeenCalledTimes(1));
+    await update(1000);
+    expect(fixture.emit).toHaveBeenCalledTimes(2);
+    await update(1000);
+    expect(fixture.emit).toHaveBeenCalledTimes(2);
+    await update(1000,1,2);
+    expect(fixture.emit).toHaveBeenCalledTimes(3);
+    await update(2000,1,2);
+    expect(fixture.emit).toHaveBeenCalledTimes(4);
+    signal("closeLibrary",backend);
+    await update(2000,1,2);
+    expect(fixture.emit).toHaveBeenCalledTimes(4);
+    signal("watchLibrary",backend);
+    await update(2000,1,2);
+    expect(fixture.emit).toHaveBeenCalledTimes(5);
+  } finally {
+    await view.unmount();
+    fixture.emit.mockReset();
+    client.clear();
+    useSettingsStore.setState(original);
+    localStorage.clear();
+  }
+});

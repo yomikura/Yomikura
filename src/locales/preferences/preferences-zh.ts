@@ -1,6 +1,13 @@
 import type english from "./preferences-en";
 
 export default {
+  opds: "OPDS 目录",
+  opdsConnect: "连接 Suwayomi 以查看目录地址。",
+  opdsHint: "在支持 OPDS 1.2 的阅读器中使用此地址。",
+  opdsCopy: "复制地址",
+  opdsOpen: "打开目录",
+  opdsCopied: "地址已复制。",
+  opdsDenied: "剪贴板不可用。请选择地址并手动复制。",
   integrations: "已连接的服务",
   maintenance: "存储与书库维护",
   dataFolder: "书库数据文件夹",

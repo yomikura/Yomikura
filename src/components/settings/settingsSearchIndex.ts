@@ -125,7 +125,7 @@ export const settingsControls: SearchEntry[] = [
   { section: "advanced", id: "reset-settings", preference: "resetAll", keywords: "restore defaults" },
   { section: "reader", id: "reader-concurrent-downloads", preference:"parallel", keywords: "parallel queue", requires: "deviceCopies" },
   { section: "advanced", id: "advanced-sync", label: "SyncYomi · KOReader", keywords: "external sync server" },
-  { section: "advanced", id: "advanced-opds", label: "OPDS feed", keywords: "catalog", translation: "opds_feed" },
+  { section: "advanced", id: "advanced-opds", preference: "opds", keywords: "catalog" },
   { section: "advanced", id: "advanced-trackers", label: "Tracker accounts", keywords: "sign in", translation: "tracker_settings" },
   { section: "advanced", id: "advanced-health", label: "Extension health", keywords: "source diagnostics", translation: "extension_health" },
   { section: "advanced", id: "maintenance-title", preference: "maintenance", keywords: "migration duplicates" },

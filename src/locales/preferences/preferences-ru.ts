@@ -1,6 +1,13 @@
 import type english from "./preferences-en";
 
 export default {
+  opds: "Каталог OPDS",
+  opdsConnect: "Подключитесь к Suwayomi для получения адреса каталога.",
+  opdsHint: "Адрес для читалок с OPDS 1.2.",
+  opdsCopy: "Копировать адрес",
+  opdsOpen: "Открыть каталог",
+  opdsCopied: "Адрес скопирован.",
+  opdsDenied: "Буфер обмена недоступен. Выделите и скопируйте адрес вручную.",
   integrations: "Подключённые сервисы",
   maintenance: "Хранилище и обслуживание библиотеки",
   dataFolder: "Папка данных библиотеки",
