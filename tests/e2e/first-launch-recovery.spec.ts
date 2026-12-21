@@ -64,3 +64,32 @@ for(const [language,skip,action] of [["de","Direkt zur Einrichtung","Diese HTTPS
     expect(await current()).toBe(original);
   });
 }
+
+for (const reduced of [false, true]) {
+  test("setup keeps instructions opaque from the first frame · reduced motion "+reduced, async ({page})=>{
+    await page.emulateMedia({reducedMotion:reduced?"reduce":"no-preference"});
+    await page.setViewportSize({width:1024,height:768});
+    await page.route("**/api/graphql",route=>route.abort());
+    // Freeze only the real entrance at its starting keyframe. A fast
+    // connection result may already be visible while this is animating.
+    await page.addInitScript(()=>{
+      document.addEventListener("animationstart",event=>{
+        if(event.animationName!=="room-enter")return;
+        const node=event.target as Element;
+        for(const effect of node.getAnimations()){
+          effect.pause();
+          effect.currentTime=0;
+        }
+      },true);
+    });
+    await page.goto("/library");
+    await page.getByRole("button",{name:"Skip to library setup"}).click();
+    const form=page.locator("#welcome-connect-form");
+    await form.locator("input").fill("https://library.example.invalid");
+    await form.locator("input").press("Enter");
+    await expect(form.getByRole("alert")).toBeVisible();
+    const step=page.locator(".yomi-setup-panel section").filter({has:form});
+    await expect(step).toHaveCSS("animation-name",reduced?"none":"room-enter");
+    await expect(step).toHaveCSS("opacity","1");
+  });
+}

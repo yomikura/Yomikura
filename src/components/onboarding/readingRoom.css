@@ -75,7 +75,7 @@
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) .yomi-setup-panel section { animation: room-enter .18s ease-out; }
 }
-@keyframes room-enter { from { opacity: .4; transform: translateY(4px); } }
+@keyframes room-enter { from { transform: translateY(4px); } }
 @media (forced-colors: active) {
   .room-row[aria-pressed=true] i::after, .room-pages i[data-active=true] { background: Highlight; forced-color-adjust: none; }
   .yomi-setup-panel button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
