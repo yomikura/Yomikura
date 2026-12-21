@@ -249,3 +249,19 @@
 @media(prefers-reduced-motion:no-preference){
   :root:not(.reduce-motion) .reader-return { animation:room-settle var(--room-feedback) var(--room-ease) }
 }
+
+/* Only actionable risks live outside the hideable controls. Never resize the page. */
+.reader-warnings {
+  position: fixed;
+  z-index: 49;
+  inset-inline: min(14vw, 80px);
+  max-width: 420px;
+  height: fit-content;
+  max-height: calc(100dvh - var(--warning-gap));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.reader-warnings:empty { display: none }
+.reader-warnings > * + * { margin-top: 8px }
+[data-reader-session]:has(.reader-warnings > *) :is(.yomi-reader-mode-hint,.yomi-tap-hints) { display: none }

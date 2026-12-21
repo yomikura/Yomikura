@@ -9,7 +9,9 @@ import { queueDownloadCleanup, runDownloadCleanup } from "./downloadCleanup";
 
 import { assertLibrarySession, rememberedLibrary } from "./librarySession";
 
-const PROGRESS_CONFLICT = "Reading progress changed on the server. Compare the two positions before syncing.";
+export const PROGRESS_LIBRARY = "This update belongs to an earlier or unverified library. It is kept on this device for review.";
+export const PROGRESS_EDITION = "This chapter no longer matches its saved copy. Open the chapter and review its progress before trying again.";
+export const PROGRESS_CONFLICT = "Reading progress changed on the server. Compare the two positions before syncing.";
 
 type RemoteChapter = { id: number; name: string; chapterNumber: number; mangaId: number; sourceOrder: number; pageCount: number; isRead: boolean; lastPageRead: number; lastReadAt?: unknown;
   url?: string; localPath?: string; manga?: { title: string; sourceId?: unknown } | null };
@@ -133,14 +135,14 @@ async function sendOperation(backend: ProgressBackend, operation: ProgressOperat
   if (!await markProgressOperation(operation, owner, "sending")) return;
   const selectedLibrary = rememberedLibrary(backend.serverBaseUrl);
   if (!operation.libraryId || selectedLibrary && operation.libraryId !== selectedLibrary.marker) {
-    await markProgressOperation(operation, owner, "blocked", "This update belongs to an earlier or unverified library. It is kept on this device for review.");
+    await markProgressOperation(operation, owner, "blocked", PROGRESS_LIBRARY);
     progressChanged(backend, "error"); return;
   }
   await assertLibrarySession(backend.serverBaseUrl, operation.libraryId ?? undefined);
   const sdk = client(backend);
   const remote = (await sdk.GetChapter({ id: operation.chapter.chapterId })).chapter;
   if (!chapterIdentityMatches(operation.chapter, progressChapterIdentity(remote))) {
-    await markProgressOperation(operation, owner, "blocked", "This chapter no longer matches its saved copy. Open the chapter and review its progress before trying again.");
+    await markProgressOperation(operation, owner, "blocked", PROGRESS_EDITION);
     progressChanged(backend, "error");
     return;
   }

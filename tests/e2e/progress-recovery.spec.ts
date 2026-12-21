@@ -94,6 +94,49 @@ async function storedProgress(page: Page, server = first) {
   }, server);
 }
 
+test("interrupted sync stays in Activity and reconnect replays the saved page quietly", async ({ context, page }) => {
+  const servers = states();
+  const writes = await configure(context, servers);
+  await seedCache(page);
+  await page.goto("/reader/12");
+  await expect(fullPage(page, 1)).toHaveCSS("opacity", "1");
+  const activity = page.getByRole("button", { name: "Activity", exact: true });
+  const status = page.getByRole("status", { name: "Progress synchronization" });
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { readingInterruptions: seen });
+    const watch = new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof Element && node.matches('[aria-label="Progress synchronization"], .yomi-toast, [role="alert"]')) {
+          seen.push(node.outerHTML);
+        }
+      }
+    });
+    watch.observe(document.querySelector("[data-reader-session]")!, { childList: true, subtree: true });
+  });
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await storedProgress(page))?.patch.lastPageRead).toBe(1);
+  await expect(status).toHaveCount(0);
+  await activity.press("Enter");
+  await expect(status).toContainText("pending");
+  const offline = page.waitForEvent("requestfailed", req => req.url().endsWith("/api/graphql"));
+  await status.getByRole("button", { name: "Retry sync" }).click();
+  await offline;
+  await expect(status).toContainText("pending");
+  await page.keyboard.press("Escape");
+  await expect(activity).toBeFocused();
+  await expect(status).toHaveCount(0);
+  expect(writes).toEqual([]);
+  servers[first].online = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => servers[first].page).toBe(1);
+  await expect(activity).toBeFocused();
+  await expect(fullPage(page, 2)).toBeInViewport();
+  await expect(status).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).readingInterruptions)).toEqual([]);
+  expect(writes.filter(item => item.patch.lastPageRead === 1)).toHaveLength(1);
+});
+
 test("offline progress survives Chrome restart and remains isolated through profile switching", async ({ baseURL }, info) => {
   test.setTimeout(75_000);
   await mkdir(join(process.cwd(), ".cache"), { recursive: true });
@@ -183,6 +226,8 @@ for (const useSaved of [true, false]) test(`competing server progress requires a
   await page.keyboard.press("ArrowRight");
   await expect(fullPage(page, 2)).toHaveCSS("opacity", "1");
   await expect.poll(async () => (await storedProgress(page))?.patch.lastPageRead).toBe(1);
+  await page.keyboard.press("h");
+  await expect(page.locator(".yomi-reader-chrome")).toHaveAttribute("aria-hidden", "true");
   servers[first].page = 2; servers[first].online = true;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("status", { name: "Progress synchronization" })).toContainText("changed on the server");
@@ -199,7 +244,12 @@ test("failed local storage cannot report saved progress or send a server mutatio
   await seedCache(page);
   await page.goto("/reader/12");
   await expect(fullPage(page, 1)).toHaveCSS("opacity", "1");
-  await expect(page.getByRole("alert").filter({ hasText: "Reading progress could not be saved on this device" })).toBeVisible();
+  const warning = page.getByRole("alert").filter({ hasText: "Reading progress could not be saved on this device" });
+  await expect(warning).toBeInViewport({ratio:1});
+  await expect(warning.getByRole("button")).toBeVisible();
+  await page.keyboard.press("h");
+  await expect(warning).toBeInViewport({ratio:1});
+  await expect(page.getByText("Retry sync")).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 

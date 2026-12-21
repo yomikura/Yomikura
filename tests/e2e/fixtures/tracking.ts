@@ -84,6 +84,11 @@ export async function installTrackerFixture(page: Page, states: TrackerFixture[]
 
 export const readerImage = (page: Page, number: number) => page.locator('[id^="reader-page-"]').getByRole("img", { name: `Page ${number}`, exact: true });
 export const progressStatus = (page: Page) => page.getByRole("status", { name: "Progress synchronization", exact: true });
+export async function inspectReaderSync(page: Page) {
+  await expect(progressStatus(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Activity" }).getByRole("status", { name: "Progress synchronization" })).toBeVisible();
+}
 export async function finishTrackerChapter(page: Page) {
   await page.goto("/reader/12"); await expect(readerImage(page, 1)).toHaveCSS("opacity", "1");
   await page.keyboard.press("ArrowRight"); await expect(readerImage(page, 2)).toHaveCSS("opacity", "1");

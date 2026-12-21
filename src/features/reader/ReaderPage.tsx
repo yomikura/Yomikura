@@ -6,6 +6,7 @@ import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useCallb
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Waiting } from "../../components/ui/Waiting";
+import { extraReadingCopy } from "../../locales/translations";
 import { useTranslation } from "../../hooks/useTranslation";
 import { isTauri, useSettingsStore, FitMode, PageSpread, ReaderMode } from "../../stores/useSettingsStore";
 import { canSaveBrowserChapters, useDownloadStore } from "../../stores/useDownloadStore";
@@ -13,6 +14,7 @@ import { classifySourceProblem, getErrorMessage } from "../../api/suwayomi/error
 import { buildSuwayomiPageUrl, resolveBackendUrl } from "../../api/suwayomi/pageUrls";
 import { SourceRecoveryPanel } from "../../components/source/SourceRecoveryPanel";
 import { ReaderImage } from "./ReaderImage";
+import { ProgressSyncStatus } from "../../components/ProgressSyncStatus";
 import { ReaderOverlay } from "./ReaderOverlay";
 import { movedChapters, createProgressSnapshot, type ProgressSnapshot } from "./readerProgress";
 import { progressBackend, type ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -47,7 +49,7 @@ import { atPageEdge, useVerticalPager } from "./useVerticalPager";
 import { FIT_MODES, MAX_STRIP_PAGE_GAP, scrollsPagedImage } from "../../stores/readerExperience";
 
 const canTapReadingSurface = (target: EventTarget) => target instanceof Element &&
-  !target.closest("button,a,input,textarea,select,summary,.yomi-reader-chrome,[role=dialog],[role=alert],[role=listbox]");
+  !target.closest("button,a,input,textarea,select,summary,.yomi-reader-chrome,[role=dialog],[role=alert],.reader-warnings,[role=listbox]");
 const HorizontalStrip = lazy(() => import("./HorizontalStrip"));
 const ReaderSync=lazy(()=>import("./ReaderSync"));
 const ReaderChapterActions = lazy(() => import("./ReaderChapterActions"));
@@ -110,6 +112,14 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   trip?:Excursion; jumpChapter:(to:number,point:ExcursionOrigin,returning:boolean)=>void;
   startChapterId: string; sessionToken: string; incognitoAtEntry: boolean }) {
   const { t, language } = useTranslation();
+  // Recovery must still be usable when the selected language failed to load offline.
+  const recovery = extraReadingCopy(language) ?? {
+    sync_disk: "Reading progress could not be saved on this device. Check storage and retry before closing the reader.",
+    sync_old: "Review the earlier chapter record before saving progress.",
+    sync_reset: "Progress was reset elsewhere. Reopen this chapter.",
+    reader_retry_progress: "Retry saving progress",
+    reader_reopen_chapter: "Reopen chapter",
+  };
   const { confirm, notify } = useFeedback();
   const { chapterId: routeChapterId } = useParams<{ chapterId: string }>();
   const location = useLocation();
@@ -191,7 +201,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     setShowShortcuts(true);
   }, []);
   const lastSavedPagesRef = useRef(new Map<number, string>());
-  const [progressSaveError, setProgressSaveError] = useState("");
+  const [progressSaveError, setProgressSaveError] = useState<"sync_disk" | "sync_reset" | "sync_old">();
   const failedProgressRef = useRef<{ backend: ProgressBackend; progress: ProgressSnapshot } | null>(null);
   const scrollRef = useRef<number | null>(null);
   const bingeLoadingRef = useRef(false);
@@ -400,17 +410,18 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         deleteAfterAck: autoDeleteReadChapters && atEnd,
       });
       if (!result.accepted) {
-        if (result.reason === "incognito") { failedProgressRef.current = null; setProgressSaveError(""); return; }
-        setProgressSaveError(result.reason === "identity" ? "The saved progress belongs to an earlier chapter record. Review pending progress before saving this chapter." : "Progress was reset in another view. Reopen this chapter to begin a new reading session.");
+        if (result.reason === "incognito") { failedProgressRef.current = null; setProgressSaveError(undefined); return; }
+        failedProgressRef.current = null;
+        setProgressSaveError(result.reason === "identity" ? "sync_old" : "sync_reset");
         return;
       }
       failedProgressRef.current = null;
-      setProgressSaveError("");
+      setProgressSaveError(undefined);
       return result.head;
     } catch {
       failedProgressRef.current = { backend, progress };
       lastSavedPagesRef.current.delete(progress.chapterId);
-      setProgressSaveError("Reading progress could not be saved on this device. Check storage and retry before closing the reader.");
+      setProgressSaveError("sync_disk");
     }
   }, [autoDeleteReadChapters, incognitoAtEntry]);
 
@@ -527,12 +538,14 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
           mangaId:activeChapter.mangaId,name:row.name,chapterNumber:row.chapterNumber,sourceOrder:row.sourceOrder,
           scanlator:row.scanlator,unread:true,sourceId:chapter?.manga.sourceId==null ? undefined : String(chapter.manga.sourceId),
         }, true); }
-        catch { if (!closed) notify("Offline save needs attention. Check Downloads.","error"); }
+        catch {
+          // Keep-ahead is optional. Activity and Downloads show retained job failures.
+        }
       }
     })();
     return ()=>{closed=true;};
   },[canKeepAhead,deviceWindow,activeChapter,visiblePageReady,inView,connectionStatus,readingSequence.data,
-    experience.downloads,network.revision,profile,progressTarget,notify]);
+    experience.downloads,network.revision,profile,progressTarget]);
 
   // Auto-Download Queue effect
   useEffect(() => {
@@ -1531,23 +1544,25 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
       {transitionTarget && <section className="yomi-chapter-transition" aria-label={t("reader_transition_region")}><h2>{t("reader_transition_ready")}</h2><p>{t("reader_transition_detail", { chapter: activeChapter.name })}</p><div><button className="yomi-button yomi-button-secondary" onClick={() => setTransitionTarget(undefined)}>{t("reader_stay_here")}</button><button className="yomi-button yomi-button-primary" onClick={() => { if (horizontal && currentPage === pages.length-1 && transitionTarget === nextChapterId) navigatePage(1,true); else if (activeGap && transitionTarget === nextChapterId) void confirmNextGap(); else navigate(`/reader/${transitionTarget}`); }}>{t("continue_reading")}</button></div></section>}
       {readerPreferences.showPageNumber && !showOverlay && <output className="yomi-reader-page-number" aria-label={t("reader_position")}>{currentPage + 1} / {pages.length}{splitWide ? ` · ${splitHalf + 1}/2` : ""}</output>}
       {showOverlay && (display.fullscreenFailed || display.wakeState === "unavailable") && <p className="yomi-reader-capability-note" role="status">{t(display.fullscreenFailed ? "reader_fullscreen_unavailable" : "reader_awake_unavailable")}</p>}
-      {readingSequence.isError && <div role="alert" className="fixed bottom-5 left-4 z-[60] max-w-md rounded-lg border border-amber-300/30 bg-ink-950 p-3 text-sm text-slate-200"><p>{t("reader_continuation_failed")}</p><button type="button" className="mt-2 text-yomi-jade underline" onClick={() => void readingSequence.refetch()}>{t("reader_retry_chapter_list")}</button></div>}
-      {readingSequence.data?.offline && <p role="status" className="fixed bottom-3 left-3 z-30 rounded bg-ink-950/90 px-3 py-1 text-xs text-slate-300">{t("reader_saved_continuation")}</p>}
-      {syncConflict && <section aria-label="KOReader" className="yomi-reader-sync-notice">
-        <p>{t("reader_koreader_position", { device: syncConflict.deviceName, page: syncConflict.pageIndex + 1 })}</p>
-        <div>
-          <button type="button" className="yomi-button yomi-button-secondary" onClick={() => reviewSync()}>{t("reader_stay_here")}</button>
-          <button type="button" className="yomi-button yomi-button-primary" onClick={() => reviewSync(syncConflict.pageIndex)}>{t("reader_koreader_resume", { page: syncConflict.pageIndex + 1 })}</button>
-        </div>
-      </section>}
-      {progressSaveError && <div role="alert" className="fixed left-4 top-20 z-[60] max-w-md rounded-lg border border-red-400/30 bg-ink-950 p-3 text-sm text-slate-200">
-        <p>{language === "en" ? progressSaveError : t("reader_progress_failed")}</p>
-        <button type="button" className="mt-2 text-yomi-jade underline" onClick={() => {
-          const failed = failedProgressRef.current;
-          if (failed) void updateProgress(failed.backend, failed.progress);
-          else window.location.reload();
-        }}>{t(failedProgressRef.current ? "reader_retry_progress" : "reader_reopen_chapter")}</button>
-      </div>}
+      <div className="reader-warnings" style={{top:tapTop + 8, "--warning-gap":(tapTop + tapBottom + 16)+"px"} as CSSProperties}>
+        {syncConflict && <section aria-label="KOReader" className="yomi-reader-sync-notice">
+          <p>{t("reader_koreader_position", { device: syncConflict.deviceName, page: syncConflict.pageIndex + 1 })}</p>
+          <div>
+            <button type="button" className="yomi-button yomi-button-secondary" onClick={() => reviewSync()}>{t("reader_stay_here")}</button>
+            <button type="button" className="yomi-button yomi-button-primary" onClick={() => reviewSync(syncConflict.pageIndex)}>{t("reader_koreader_resume", { page: syncConflict.pageIndex + 1 })}</button>
+          </div>
+        </section>}
+        {progressSaveError && <div role="alert" className="yomi-content-surface p-3 text-sm">
+          <p>{recovery[progressSaveError]}</p>
+          <button type="button" className="mt-2 text-yomi-jade underline" onClick={() => {
+            const failed = failedProgressRef.current;
+            if (failed) void updateProgress(failed.backend, failed.progress);
+            else window.location.reload();
+          }}>{failedProgressRef.current ? recovery.reader_retry_progress : recovery.reader_reopen_chapter}</button>
+        </div>}
+        {!incognitoAtEntry && !experience.incognito && !experience.privacyCurtain &&
+          <ProgressSyncStatus chapter={activeChapter.id} />}
+      </div>
       <ReaderOverlay
         show={showOverlay}
         mangaId={activeChapter.mangaId}
@@ -1560,6 +1575,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
           download: !mockMode && !activeChapter.localPath && connectionStatus === "connected" && progressTarget.libraryId && !readingSequence.data?.offline
             ? {backend: progressTarget, profile, mangaId:activeChapter.mangaId, title:activeChapter.mangaTitle} : undefined,
           activeChapterId: activeChapter.id, currentPage, pending: readingSequence.isPending,
+          offline: !!readingSequence.data?.offline || connectionStatus === "error",
           failed: readingSequence.isError, onRetry: () => void readingSequence.refetch(),
         }}
         navigator={readerPreferences.verticalNavigator && pages.length > 1 ? {

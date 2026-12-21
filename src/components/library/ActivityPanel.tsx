@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { ProgressSyncStatus } from "../ProgressSyncStatus";
+import { Link, useMatch } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, HardDrive, Server, X } from "lucide-react";
 import { createGraphqlClient } from "../../api/graphql/client";
@@ -15,6 +16,7 @@ const UpdateReport=lazy(()=>import("../../features/updates/UpdateReport"));
 // Observe existing status queries only while open. Commands remain with their owners.
 export default function ActivityPanel({close}: {close: () => void}) {
   const {t,language} = useTranslation();
+  const reading = useMatch("/reader/:chapterId");
   const backend = useProgressBackend();
   const online = useSettingsStore(s => s.mockMode || s.connectionStatus === "connected");
   const privateMode = useSettingsStore(s => s.experience.incognito || s.experience.privacyCurtain);
@@ -46,6 +48,7 @@ export default function ActivityPanel({close}: {close: () => void}) {
     onCancel={event=>{event.preventDefault();close()}}>
     <div>
       <header><h2>{t("activity_hub")}</h2><button type="button" className="yomi-icon-button" aria-label={t("close")} onClick={close}><X/></button></header>
+      {reading && !privateMode && <ProgressSyncStatus activity />}
       <section data-idle={backend?.isDemo || enabled && !!info && !info.isRunning || undefined}>
         <h3><BookOpen/>{t("updates")}</h3>
         {backend?.isDemo ? t("no_activity") : !enabled || checks.isError ? unavailable : checks.isPending ? t("loading_updates") :

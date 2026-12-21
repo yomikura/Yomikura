@@ -318,7 +318,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
         {!isTauri() && <PwaUpdateNotice />}
         <LibraryUpdateNotice />
         <ReadingModeNotice />
-        <SettingsActivity><ProgressSyncStatus wide /></SettingsActivity>
+        <SettingsActivity><ProgressSyncStatus /></SettingsActivity>
         {mockMode && !location.pathname.startsWith("/reader/") && (
           <div className="yomi-demo-notice">
             <span><Sparkles aria-hidden="true" />{t("shell_demo")} <span className="yomi-demo-description">· {t("shell_demo_help")}</span></span>

@@ -491,14 +491,32 @@ test("floating tools and a chapter search keep the reading position until a chap
   await expect(fullPage(page, 611, 0)).toHaveCSS("opacity", "1");
 });
 
+test("an offline chapter explains the missing continuation at the end and can retry", async ({page}) => {
+  const data = await fixture(page, { offline: true, cachedCount: 1, paged: true });
+  await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
+  const end = page.getByRole("region",{name:"Chapter end"});
+  await expect(end).toHaveCount(0);
+  await expect(page.getByText("Offline continuation uses saved chapters only.")).toHaveCount(0);
+  await goToReaderPage(page,4);
+  await expect(end).toContainText("No further saved chapters.");
+  const retry = end.getByRole("button",{name:"Check chapter list"});
+  await expect(retry).toBeVisible();
+  data.setOnline(true);
+  await retry.click();
+  await expect(page.getByRole("link",{name:"Next",exact:true})).toHaveAttribute("href","/reader/13");
+  await expect(pagedImage(page,4)).toHaveCSS("opacity","1");
+});
+
 test("reconnecting restores uncached chapter continuation without resetting the active page", async ({ page }) => {
   const data = await fixture(page, { offline: true, cachedCount: 1 });
   await expect(fullPage(page, 12, 0)).toHaveCSS("opacity", "1");
-  await expect(page.getByText("Offline continuation uses saved chapters only.", { exact: true })).toBeVisible();
+  const offline = page.getByText("Offline continuation uses saved chapters only.", { exact: true });
+  await expect(offline).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Next", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Chapters", exact: true }).click();
   const picker = page.getByRole("region", { name: "Chapters", exact: true });
   await expect(picker.getByRole("button", { name: /^First chapter/ })).toBeVisible();
+  await expect(offline).toBeVisible();
   await expect(picker.getByRole("link")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await goToReaderPage(page, 2);

@@ -1,4 +1,6 @@
 export const englishReadingInterface = {
+  sync_name: "Progress synchronization",
+  sync_storage: "Progress storage is unavailable on this device.",
   welcome_background: "Opening your library in the background…",
   preview_support: "Preview support report",
   shell_demo: "Demo library",

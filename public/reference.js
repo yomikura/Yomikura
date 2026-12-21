@@ -41,7 +41,6 @@
     page=target;
     release();
     get("save-again").hidden=true;
-    if(active && !stale)get("hint").textContent=copy[12];
     seek.value=String(page);
     get("number").value=page.toLocaleString(document.documentElement.lang)+" / "+total.toLocaleString(document.documentElement.lang);
     seek.setAttribute("aria-valuetext",get("number").value);
@@ -80,7 +79,7 @@
       if(CSS.supports("color",data.accent))root.style.setProperty("--accent",data.accent);
       get("title").textContent=data.title;
       get("chapter").textContent=data.chapter;
-      get("hint").textContent=moving?copy[7]:copy[0];
+      if(!moving)get("hint").textContent=copy[0];
       get("pages").dir=rtl?"rtl":"ltr";
       if(rtl){get("prev").textContent="→";get("next").textContent="←"}
       for(const [id,i] of Object.entries({prev:1,next:2,smaller:3,larger:4,fit:5,width:6,retry:9,exit:10,seek:11})){
@@ -100,10 +99,13 @@
       get("hint").textContent=copy[12];
     }else if(moving && data.type==="conflict"){
       stale=true;
-      get("hint").textContent=copy[16];
+      get("save-again").hidden=true;
+      get("hint").textContent=copy[14];
     }else if(copy && data.seq===serial && !closed){
       if(active && !stale && (data.type==="saved" || data.type==="unsaved")){
-        get("hint").textContent=data.type==="saved"?copy[14]:copy[15];
+        const hint=get("hint");
+        const message=data.type==="saved"?copy[12]:copy[13];
+        if(hint.textContent!==message)hint.textContent=message;
         get("save-again").hidden=data.type==="saved";
         return;
       }
@@ -124,7 +126,6 @@
       // enable navigation together so the first key press is never dropped.
       if(!moving || active)reveal();
       if(moving && !stale){
-        if(active)get("hint").textContent=copy[13];
         confirm("shown");
       }
     }

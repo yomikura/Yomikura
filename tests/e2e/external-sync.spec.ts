@@ -1,5 +1,5 @@
 import {expect,test,type Page} from "@playwright/test";
-import {installTrackerFixture,trackerFixture,trackingHeads} from "./fixtures/tracking";
+import {inspectReaderSync,installTrackerFixture,trackerFixture,trackingHeads} from "./fixtures/tracking";
 
 const button=(page:Page,name:string)=>page.getByRole("button",{name,exact:true});
 async function setup(page:Page,conflict=false) {
@@ -178,6 +178,7 @@ test("a changed edition cannot inherit a retry after the provider fails",async({
   await page.goto("/reader/12");
   await expect(page.locator("[data-reading-surface] img").first()).toHaveCSS("opacity","1");
   await page.keyboard.press("ArrowRight");
+  await inspectReaderSync(page);
   await expect(page.getByText(/Tracker sync pending/)).toContainText("not confirmed");
   expect(state.trackCalls).toBe(1);
   state.records=[state.makeRecord(1,"999","Other edition")];

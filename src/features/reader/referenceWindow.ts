@@ -203,7 +203,7 @@ export async function openReference(book:ReaderChapter,backend:ExportBackend,sta
         accent:css.getPropertyValue("--room-accent"),light:document.documentElement.classList.contains("light-theme"),
         labels:[t("reference_hint"),t("reader_previous_page"),t("reader_next_page"),t("reader_zoom_out"),
           t("reader_zoom_in"),t("fit_page"),t("turn_full"),t("reader_opening_page"),t("reader_open_page_failed"),t("retry"),t("close"),t("reader_page_previews"),
-          t("reader_moved"),t("wait_saving"),t("reader_saved_here"),t("reader_progress_failed"),t("reader_move_changed")]});
+          t("reader_moved"),t("reader_progress_failed"),t("reader_move_changed")]});
   }
   bus.onmessage=async({data})=>{
     if(!current()){close();return}

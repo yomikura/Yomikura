@@ -27,12 +27,13 @@ export interface ChapterPickerProps {
   activeChapterId: number;
   currentPage: number;
   bookmarks?: Record<number, boolean>;
+  offline: boolean;
   pending: boolean;
   failed: boolean;
   onRetry: () => void;
 }
 
-export default function ReaderChapterPicker({ visitChapter,labelBook,download, bookmarks, chapters, activeChapterId, currentPage, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
+export default function ReaderChapterPicker({ visitChapter,labelBook,download, bookmarks, chapters, activeChapterId, currentPage, offline, pending, failed, onRetry, onClose }: ChapterPickerProps & { onClose: () => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [markedOnly, setMarkedOnly] = useState(false);
@@ -129,6 +130,7 @@ export default function ReaderChapterPicker({ visitChapter,labelBook,download, b
 
   return <>
     {editor}
+    {offline && <p>{t("reader_saved_continuation")}</p>}
     <div className="flex items-center gap-2">
       <input type="search" ref={search} className="yomi-field min-w-0 flex-1" aria-label={t("search_chapters")}
         placeholder={t("search_chapters")+" · #80 · 80–85"} value={query} onChange={event => setQuery(event.currentTarget.value)} />

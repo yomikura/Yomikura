@@ -6,7 +6,6 @@ import { Link } from "react-router-dom";
 import { Undo2, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Sliders, Play, Pause, BookOpen, Maximize, Minimize, Keyboard, LayoutPanelTop, X } from "lucide-react";
 import { FitMode, PageSpread, ReaderMode, type ImageFilters, useSettingsStore } from "../../stores/useSettingsStore";
 import { useReaderImageSource } from "./useReaderImageSource";
-import { ProgressSyncStatus } from "../../components/ProgressSyncStatus";
 import { ReaderRange, StripPageGap } from "../../components/settings/StripPageGap";
 import { FIT_MODES, READER_MODES, type ReaderExperience } from "../../stores/readerExperience";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -310,7 +309,6 @@ export function ReaderOverlay({
           <button className="yomi-icon-button folio-tools" type="button" aria-label={t("reader_controls")} aria-expanded={toolsOpen} onClick={() => { setToolsOpen(!toolsOpen); setActiveSubTab(undefined); }}><Sliders aria-hidden="true"/></button>
           {chapterActions}{pageTools}<ActivityButton /><button type="button" className="yomi-icon-button" aria-label={t("reader_shortcuts")} data-tooltip="" onClick={onOpenShortcuts}><Keyboard aria-hidden="true" /></button>{onToggleFullscreen && <button type="button" className="yomi-icon-button" aria-label={t(fullscreen ? "reader_leave_fullscreen" : "reader_enter_fullscreen")} data-tooltip="" onClick={onToggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</button>}</div>
         </div>
-        <ProgressSyncStatus />
       </div>
 
       <div ref={onFooterRef} className="yomi-reader-bottom yomi-reader-dock">

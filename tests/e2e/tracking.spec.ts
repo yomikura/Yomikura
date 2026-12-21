@@ -2,7 +2,7 @@ import { chooseOption } from "./fixtures/themedSelect";
 import { chromium, expect, test } from "@playwright/test";
 import { mkdtemp } from "node:fs/promises";
 import { resolve } from "node:path";
-import { finishTrackerChapter, installTrackerFixture, largeRemoteId, progressStatus, readerImage, trackerBackend, trackerFixture, trackingHeads } from "./fixtures/tracking";
+import { inspectReaderSync, finishTrackerChapter, installTrackerFixture, largeRemoteId, progressStatus, readerImage, trackerBackend, trackerFixture, trackingHeads } from "./fixtures/tracking";
 
 test("linking searches one provider and binds the chosen work with its remote ID and privacy", async ({ page }, info) => {
   const state = trackerFixture(); await installTrackerFixture(page, [state]); await page.goto("/manga/42");
@@ -87,6 +87,7 @@ test("acknowledged reader completion synchronizes once and rereading does not du
 
 test("HTTP success with stale provider progress retains a retry while reading remains saved", async ({ page }, info) => {
   const state = trackerFixture({ linked: true, failure: true }); await installTrackerFixture(page, [state]); await finishTrackerChapter(page);
+  await inspectReaderSync(page);
   await expect(progressStatus(page)).toContainText("Tracker sync pending");
   await expect(progressStatus(page)).toContainText("not confirmed"); expect(state.chapter.isRead).toBe(true); expect(state.remote.get(501)).toBe(0);
   expect((await trackingHeads(page))[0].trackingAttempts).toBeGreaterThan(0);
@@ -97,6 +98,7 @@ test("HTTP success with stale provider progress retains a retry while reading re
 
 test("expired tracker authentication retains completion without claiming external success", async ({ page }) => {
   const state = trackerFixture({ linked: true, expired: true }); await installTrackerFixture(page, [state]); await finishTrackerChapter(page);
+  await inspectReaderSync(page);
   await expect(progressStatus(page)).toContainText("Sign in"); expect(state.trackCalls).toBe(0); expect(state.chapter.isRead).toBe(true);
   state.providers[0].isTokenExpired = false; await progressStatus(page).getByRole("button", { name: "Retry sync", exact: true }).click();
   await expect(progressStatus(page)).toHaveCount(0); expect(state.remote.get(501)).toBe(1);
@@ -114,6 +116,7 @@ test("pending tracker synchronization survives a full Chrome restart", async ({}
   let context = await launch();
   try {
     let page = context.pages()[0]; await installTrackerFixture(page, [state]); await finishTrackerChapter(page);
+    await inspectReaderSync(page);
     await expect(progressStatus(page)).toContainText("not confirmed"); await context.close();
     context = await launch(); page = context.pages()[0]; await installTrackerFixture(page, [state]); await page.goto("/manga/42");
     await expect(progressStatus(page)).toContainText("Tracker sync pending");
@@ -127,7 +130,7 @@ test("pending tracker synchronization survives a full Chrome restart", async ({}
 
 test("overlapping backend IDs retain separate tracker retries through profile switching", async ({ page }) => {
   const first = trackerFixture({ linked: true, failure: true }); const second = trackerFixture({ linked: true, backend: "http://127.0.0.1:45678", title: "Second tracker fixture" });
-  await installTrackerFixture(page, [first, second]); await finishTrackerChapter(page); await expect(progressStatus(page)).toContainText("not confirmed");
+  await installTrackerFixture(page, [first, second]); await finishTrackerChapter(page); await inspectReaderSync(page); await expect(progressStatus(page)).toContainText("not confirmed");
   await page.goto("/settings/reader"); await chooseOption(page.getByRole("combobox", { name: "Server profile", exact: true }), "second");
   await finishTrackerChapter(page); await expect.poll(() => second.remote.get(501)).toBe(1); await expect(progressStatus(page)).toHaveCount(0);
   expect(first.remote.get(501)).toBe(0);
