@@ -366,9 +366,11 @@ for (const preference of ["system", "app", "neither"]) {
     await expect(filter).toHaveCSS("scale", "none");
     const panel = page.getByRole("region",{name:"Filters",exact:true});
     await expect(panel).toBeVisible();
-    const movement = await panel.evaluate(el => getComputedStyle(el).animationName);
-    if (preference === "neither") expect(movement).toContain("room-arrive");
-    else expect(movement).not.toContain("room-arrive");
+    // Press feedback belongs to the trigger. The open panel has stable hit
+    // areas even when motion is enabled or a previous action was interrupted.
+    await expect(panel).toHaveCSS("animation-name", "none");
+    await expect(panel).toHaveCSS("translate", "none");
+    await expect(panel).toHaveCSS("opacity", "1");
     await page.keyboard.press("Escape");
     await expect(filter).toBeFocused();
     await expect(panel).toBeHidden();

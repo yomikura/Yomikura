@@ -264,3 +264,28 @@ test("delayed menu cleanup respects an immediate focus move inside Settings", as
   await page.keyboard.type("font");
   await expect(search).toHaveValue("font");
 });
+
+test("a focused option can dismiss the list before the document listener attaches", async ({page}) => {
+  await page.goto("/library");
+  await page.getByRole("link", {name:"Settings", exact:true}).click();
+  const settings = page.getByRole("dialog",{name:"Settings",exact:true});
+  const trigger = settings.getByRole("combobox",{name:"Language",exact:true});
+  // Simulate the gap before the library's document-level handler attaches.
+  // The option still receives a bubbling keyboard event in this interval.
+  await trigger.evaluate(element => {
+    const capture = document.addEventListener.bind(document);
+    document.addEventListener = ((type:string, listener:EventListener, options?:boolean | AddEventListenerOptions) => {
+      if (type === "keydown" && (options === true || (typeof options === "object" && options.capture))) return;
+      capture(type, listener, options);
+    }) as typeof document.addEventListener;
+  });
+  await trigger.click();
+  const list = page.getByRole("listbox", {name:"Language",exact:true});
+  await expect(list).toBeVisible();
+  await expect.poll(()=>list.evaluate(node=>node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+});

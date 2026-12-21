@@ -48,6 +48,17 @@ export function ThemedSelect({ value, defaultValue, onValueChange, onCloseAutoFo
   const selected = choices.find((choice) => choice.value === current);
   const keyboardChoice = selected && !selected.disabled ? selected : choices.find((choice) => !choice.disabled);
   const label = selected?.label ?? placeholder;
+  function dismissList(event: KeyboardEvent) {
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.isComposing || event.keyCode === 229) return;
+    // Radix normally restores focus on a timer. Finish dismissing this
+    // layer before a second Escape can land outside the parent dialog.
+    flushSync(() => setOpen(false));
+    const button = trigger.current;
+    if (button?.ownerDocument.activeElement === document.body) button.focus({ preventScroll: true });
+  }
+
   const triggerId = id ?? `select-${generatedId}`;
 
   return <Select.Root open={open} value={encode(current)} onValueChange={(next) => {
@@ -68,17 +79,12 @@ export function ThemedSelect({ value, defaultValue, onValueChange, onCloseAutoFo
           // A rapid Tab or another dialog may have moved focus already.
           if (button && button.ownerDocument.activeElement !== button.ownerDocument.body) event.preventDefault();
         }} className="yomi-select-popup" data-input={input} position="popper" sideOffset={6} collisionPadding={12} aria-label={buttonProps["aria-label"]} aria-labelledby={buttonProps["aria-label"] ? undefined : triggerId}
-        onEscapeKeyDown={event => {
+        onEscapeKeyDown={dismissList}
+        onKeyDown={event => {
           event.stopPropagation();
-          event.preventDefault();
-          if (event.isComposing) return;
-          // Radix normally restores focus on a timer. Finish dismissing this
-          // layer before a second Escape can land outside the parent dialog.
-          flushSync(() => setOpen(false));
-          const button = trigger.current;
-          if (button?.ownerDocument.activeElement === document.body) button.focus({ preventScroll: true });
-        }}
-        onKeyDown={(event) => event.stopPropagation()}>
+          // Options can have focus before the document listener attaches.
+          if (event.key === "Escape" && !event.defaultPrevented) dismissList(event.nativeEvent);
+        }}>
         <Select.ScrollUpButton className="yomi-select-scroll"><ChevronUp aria-hidden="true" /></Select.ScrollUpButton>
         <Select.Viewport className="yomi-select-options">
           {sections.map((section, index) => {

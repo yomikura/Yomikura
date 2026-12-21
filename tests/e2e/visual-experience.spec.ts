@@ -384,10 +384,10 @@ test("Library toolbar groups actions, restores focus and respects reduced motion
   const panel = page.getByRole("region", { name: "Filters", exact: true });
   await filter.press("Enter");
   await expect(panel).toBeFocused();
-  // A single keyframe animation opens the Web panel. A simultaneous transition
-  // would apply the old offset as well and can keep the panel around on Escape.
-  await expect(panel).toHaveCSS("animation-name", "room-arrive");
-  await expect(panel).toHaveCSS("animation-duration", "0.16s");
+  // Interactive rows must be readable and stationary as soon as they accept focus.
+  await expect(panel).toHaveCSS("animation-name", "none");
+  await expect(panel).toHaveCSS("opacity", "1");
+  await expect(panel).toHaveCSS("translate", "none");
   await expect(panel).toHaveCSS("transition-duration", "0s");
   await panel.getByRole("button", { name: "Read status: Unread", exact: true }).click();
   await expect(filter).toHaveAttribute("aria-expanded", "true");
@@ -486,6 +486,7 @@ test("Library menus keep page geometry stable with classic scrollbars", async ({
     await expect(settings).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(settings).toBeHidden();
+    await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeFocused();
     await expect.poll(libraryGeometry).toEqual(baseline);
   } finally {
     await browser.close();
