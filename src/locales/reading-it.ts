@@ -2,6 +2,10 @@ import alertCopy from "./alerts/it.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "Luce di lanterna, inchiostro caldo e un tocco d’autunno.",
+  tone_forest: "Muschio, salvia e pagine al sole.",
+  tone_sakura: "Fiori, carta morbida e rosa tenue.",
+  tone_moonstone: "Inchiostro della sera e lavanda argentata.",
   preview_support: "Anteprima del rapporto di assistenza",
   onlyDownloads: "Solo libri scaricati",
   showAllBooks: "Mostra tutti i libri",

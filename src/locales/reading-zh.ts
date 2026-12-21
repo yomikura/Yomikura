@@ -2,6 +2,10 @@ import alertCopy from "./alerts/zh.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "灯笼微光，暖墨秋意。",
+  tone_forest: "青苔、鼠尾草和洒满阳光的书页。",
+  tone_sakura: "樱花、柔纸与淡粉。",
+  tone_moonstone: "暮色墨韵与银紫薰衣草。",
   preview_support: "预览支持报告",
   onlyDownloads: "仅显示已下载的作品",
   showAllBooks: "显示全部作品",

@@ -2,6 +2,10 @@ import alertCopy from "./alerts/fr.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "Lueur des lanternes, encre chaude et soupçon d’automne.",
+  tone_forest: "Mousse, sauge et pages au soleil.",
+  tone_sakura: "Fleurs, papier doux et rose tendre.",
+  tone_moonstone: "Encre du soir et lavande argentée.",
   preview_support: "Aperçu du rapport d’assistance",
   onlyDownloads: "Livres téléchargés uniquement",
   showAllBooks: "Afficher tous les livres",

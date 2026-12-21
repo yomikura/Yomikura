@@ -2,6 +2,10 @@ import alertCopy from "./alerts/es.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "Faroles, tinta cálida y un toque de otoño.",
+  tone_forest: "Musgo, salvia y páginas al sol.",
+  tone_sakura: "Flores, papel suave y rosa tenue.",
+  tone_moonstone: "Tinta del atardecer y lavanda plateada.",
   preview_support: "Ver informe de soporte",
   onlyDownloads: "Solo libros descargados",
   showAllBooks: "Mostrar todos los libros",

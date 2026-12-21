@@ -2,6 +2,10 @@ import alertCopy from "./alerts/ko.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "등불과 따뜻한 먹빛, 은은한 가을 기운.",
+  tone_forest: "이끼와 세이지, 햇살이 비치는 책장.",
+  tone_sakura: "꽃잎과 부드러운 종이, 연한 장밋빛.",
+  tone_moonstone: "저녁의 먹빛과 은빛 라벤더.",
   preview_support: "지원 보고서 미리 보기",
   onlyDownloads: "다운로드한 작품만",
   showAllBooks: "모든 작품 보기",

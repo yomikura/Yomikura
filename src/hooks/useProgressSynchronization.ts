@@ -45,7 +45,11 @@ export function useProgressSynchronization() {
     const changed = (event: Event) => {
       const detail = (event as CustomEvent<{ backendKey: string; kind: string }>).detail;
       if (detail?.backendKey !== backend.key) return;
-      void client.invalidateQueries({ queryKey: ["progress-sync", backend.key] });
+      // Invalidating alone can reuse a first read that predates this event.
+      // Retire only the status snapshot, never the pending write or its lease.
+      const status = { queryKey: ["progress-sync", backend.key] };
+      void client.cancelQueries(status);
+      void client.invalidateQueries(status);
       if (detail.kind === "tracking") {
         void client.invalidateQueries({ queryKey: ["manga-trackers"] });
         return;

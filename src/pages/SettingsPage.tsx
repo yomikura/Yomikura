@@ -785,7 +785,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
             </div>
           )}
 
-          {activeTab === "appearance" && <AppearanceSettingsPanel />}
+          {activeTab === "appearance" && <AppearanceSettingsPanel copy={sharedLabels} />}
 
           {activeTab === "reader" && <ReaderSettingsPanel />}
           {activeTab === "library" && <Suspense fallback={<p role="status">{t("wait_settings")}</p>}><LibrarySettingsPanel /></Suspense>}

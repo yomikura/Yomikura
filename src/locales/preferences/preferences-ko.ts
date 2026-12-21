@@ -1,6 +1,15 @@
 import type english from "./preferences-en";
 
 export default {
+  themeTitle: "화면과 테마",
+  spiritToggle: "독서 요정 표시",
+  spiritHint: "책장과 쉬어 가는 화면에 친구가 나타납니다.",
+  blackHint: "검은 배경에서도 팔레트의 강조색을 유지합니다.",
+  dateFormat: "챕터 날짜 형식",
+  dateDevice: "기기 설정 따르기",
+  dateIso: "년-월-일",
+  dateLong: "전체 날짜",
+  atmosphere: "표지 색으로 분위기 연출",
   curtain: "창 전환 시 작품 숨기기",
   trackingAuto: "읽은 후 연동 서비스 업데이트",
   trackingManual: "읽음으로 표시할 때 연동 서비스 업데이트",

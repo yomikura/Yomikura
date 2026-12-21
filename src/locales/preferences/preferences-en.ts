@@ -1,4 +1,13 @@
 export default {
+  themeTitle: "Appearance and theme",
+  spiritToggle: "Show reading spirit",
+  spiritHint: "Show your companion on the shelf and quiet screens.",
+  blackHint: "Keep the palette’s accents on a black background.",
+  dateFormat: "Chapter date format",
+  dateDevice: "Follow my device",
+  dateIso: "Year-month-day",
+  dateLong: "Full date",
+  atmosphere: "Atmosphere from book cover",
   curtain: "Hide books when you switch away",
   trackingAuto: "Update linked trackers after reading",
   trackingManual: "Update linked trackers when I mark chapters read",

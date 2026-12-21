@@ -1,3 +1,4 @@
+import type { PreferenceCopy } from "../../locales/preferences/usePreferenceCopy";
 import { NavigationPreferencesPanel } from "./NavigationPreferencesPanel";
 import { ThemedSelect } from "../ui/ThemedSelect";
 import { Check, Globe, Monitor, Moon, Sun } from "lucide-react";
@@ -8,11 +9,15 @@ import { useSettingsStore } from "../../stores/useSettingsStore";
 import { PALETTES, paletteFor } from "../../theme/palettes";
 import { PaletteLandscape } from "../PaletteLandscape";
 
-export function AppearanceSettingsPanel() {
+const languages = [
+  ["en", "English"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"], ["ja", "日本語"],
+  ["pt", "Português"], ["zh", "中文"], ["ru", "Русский"], ["it", "Italiano"], ["ko", "한국어"],
+] as const;
+
+export function AppearanceSettingsPanel({copy}: {copy: PreferenceCopy}) {
   const { t, language } = useTranslation();
-  const { colorPalette, setColorPalette, showReadingSpirit, setShowReadingSpirit, coverDensity, setCoverDensity, themeMode, setThemeMode, highContrastMode, setHighContrastMode, reducedMotion, setReducedMotion, coverDynamicTheme, setCoverDynamicTheme, setLanguage } = useSettingsStore();
+  const { colorPalette, setColorPalette, showReadingSpirit, setShowReadingSpirit, coverDensity, setCoverDensity, themeMode, setThemeMode, highContrastMode, setHighContrastMode, reducedMotion, setReducedMotion, coverDynamicTheme, setCoverDynamicTheme, setLanguage, experience, updateExperience } = useSettingsStore();
   const selected = paletteFor(colorPalette);
-  const { experience, updateExperience } = useSettingsStore();
   const requestedLanguage = useRef(language);
   const changeLanguage = (next: string) => {
     requestedLanguage.current = next;
@@ -26,8 +31,8 @@ export function AppearanceSettingsPanel() {
         <img alt="" src={"identity/sanctuary-" + selected.id + (themeMode === "light" ? "-day" : selected.id === "ember" ? "" : "-dark") + ".webp"} />
       </picture>
       <div className="prefs-caption">{t("reading_room")}</div>
-      <h2 id="appearance-settings-title" aria-label="Appearance and theme">{selected.name}</h2>
-      <p>{selected.description}</p>
+      <h2 id="appearance-settings-title" aria-label={copy.themeTitle}>{selected.name}</h2>
+      <p>{t(`tone_${selected.id}`)}</p>
     </div>
     <div className="prefs-colors">
       <strong>{t("appearance_palette")}</strong>
@@ -51,24 +56,26 @@ export function AppearanceSettingsPanel() {
     </fieldset>
     <div className="yomi-appearance-section yomi-companion-setting">
       <img className="yomi-palette-spirit" src={`identity/spirit-reading-${selected.id}.webp`} alt="" />
-      <div><h3>{t("appearance_spirit")}</h3><p className="yomi-setting-description">Show your companion on the shelf and quiet screens.</p></div>
-      <label className="yomi-switch"><input id="appearance-spirit" type="checkbox" checked={showReadingSpirit} onChange={(event) => setShowReadingSpirit(event.target.checked)} aria-label="Show reading spirit" /><span aria-hidden="true" /></label>
+      <div><h3>{t("appearance_spirit")}</h3><p className="yomi-setting-description" id="spirit-description">{copy.spiritHint}</p></div>
+      <label className="yomi-switch"><input id="appearance-spirit" type="checkbox" checked={showReadingSpirit} onChange={(event) => setShowReadingSpirit(event.target.checked)} aria-label={copy.spiritToggle} aria-describedby="spirit-description" /><span aria-hidden="true" /></label>
     </div>
     <NavigationPreferencesPanel />
     <fieldset id="appearance-density" tabIndex={-1} className="yomi-appearance-section prefs-density">
       <legend>{t("appearance_density")}</legend><div className="prefs-density-sample" aria-hidden="true">
         {Array.from({length:coverDensity === "compact" ? 5 : coverDensity === "normal" ? 4 : 3}, (_,i) => <i key={i}/>)}
-      </div><div className="yomi-density-options">{(["compact", "normal", "spacious"] as const).map((density) => <button key={density} type="button" aria-pressed={coverDensity === density} onClick={() => setCoverDensity(density)}>{density[0].toUpperCase() + density.slice(1)}</button>)}</div>
+      </div><div className="yomi-density-options">{(["compact", "normal", "spacious"] as const).map((density) => <button key={density} type="button" aria-pressed={coverDensity === density} onClick={() => setCoverDensity(density)}>{t(`lib_${density}`)}</button>)}</div>
     </fieldset>
-    <fieldset className="yomi-appearance-section"><legend>{t("appearance_background")}</legend><label className="yomi-preference-toggle"><span><strong>{t("appearance_black")}</strong><small>Keep the palette’s accents with a quieter black background.</small></span><input type="checkbox" id="appearance-black" aria-label={t("appearance_black")} checked={experience.pureBlack} onChange={(event) => updateExperience({ pureBlack: event.target.checked })} /></label><label className="yomi-preference-choice">Chapter dates<ThemedSelect id="appearance-chapter-dates" aria-label="Chapter date format" value={experience.chapterDateFormat} onValueChange={(value) => updateExperience({ chapterDateFormat: value as typeof experience.chapterDateFormat })}><option value="locale">Follow my device</option><option value="iso">Year-month-day</option><option value="long">Full date</option></ThemedSelect></label></fieldset>
+    <fieldset className="yomi-appearance-section"><legend>{t("appearance_background")}</legend><label className="yomi-preference-toggle"><span><strong>{t("appearance_black")}</strong><small id="black-description">{copy.blackHint}</small></span><input type="checkbox" id="appearance-black" aria-label={t("appearance_black")} aria-describedby="black-description" checked={experience.pureBlack} onChange={(event) => updateExperience({ pureBlack: event.target.checked })} /></label><label className="yomi-preference-choice">{copy.dateFormat}<ThemedSelect id="appearance-chapter-dates" aria-label={copy.dateFormat} value={experience.chapterDateFormat} onValueChange={(value) => updateExperience({ chapterDateFormat: value as typeof experience.chapterDateFormat })}><option value="locale">{copy.dateDevice}</option><option value="iso">{copy.dateIso}</option><option value="long">{copy.dateLong}</option></ThemedSelect></label></fieldset>
     <fieldset className="yomi-appearance-section">
       <legend>{t("appearance_comfort")}</legend>
       <div className="yomi-comfort-options">
-        {([["appearance-high-contrast", highContrastMode, setHighContrastMode, t("high_contrast")], ["appearance-reduce-motion", reducedMotion, setReducedMotion, t("reduce_motion")], ["appearance-cover-atmosphere", coverDynamicTheme, setCoverDynamicTheme, "Atmosphere from book cover"]] as const).map(([id, checked, setter, label]) => <label key={id}><input id={id} type="checkbox" checked={checked} onChange={(event) => setter(event.target.checked)} /><span>{label}</span></label>)}
+        {([["appearance-high-contrast", highContrastMode, setHighContrastMode, t("high_contrast")], ["appearance-reduce-motion", reducedMotion, setReducedMotion, t("reduce_motion")], ["appearance-cover-atmosphere", coverDynamicTheme, setCoverDynamicTheme, copy.atmosphere]] as const).map(([id, checked, setter, label]) => <label key={id}><input id={id} type="checkbox" checked={checked} onChange={(event) => setter(event.target.checked)} /><span>{label}</span></label>)}
       </div>
     </fieldset>
     <div className="yomi-appearance-section">
-      <label htmlFor="appearance-language">{t("language")}</label><div className="yomi-language-control"><Globe aria-hidden="true" /><ThemedSelect aria-label={t("language")} id="appearance-language" value={language} onValueChange={changeLanguage} className="yomi-field"><option value="en"><span lang="en">English</span></option><option value="es"><span lang="es">Español</span></option><option value="fr"><span lang="fr">Français</span></option><option value="de"><span lang="de">Deutsch</span></option><option value="ja"><span lang="ja">日本語</span></option><option value="pt"><span lang="pt">Português</span></option><option value="zh"><span lang="zh">中文</span></option><option value="ru"><span lang="ru">Русский</span></option><option value="it"><span lang="it">Italiano</span></option><option value="ko"><span lang="ko">한국어</span></option></ThemedSelect></div>
+      <label htmlFor="appearance-language">{t("language")}</label><div className="yomi-language-control"><Globe aria-hidden="true" /><ThemedSelect aria-label={t("language")} id="appearance-language" value={language} onValueChange={changeLanguage} className="yomi-field">
+        {languages.map(([code, name]) => <option key={code} value={code}><span lang={code}>{name}</span></option>)}
+      </ThemedSelect></div>
     </div>
   </section>;
 }

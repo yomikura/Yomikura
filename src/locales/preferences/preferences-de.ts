@@ -1,6 +1,15 @@
 import type english from "./preferences-en";
 
 export default {
+  themeTitle: "Darstellung und Design",
+  spiritToggle: "Lesegeist anzeigen",
+  spiritHint: "Dein Begleiter im Regal und auf ruhigen Seiten.",
+  blackHint: "Die Akzentfarben bleiben auf schwarzem Grund erhalten.",
+  dateFormat: "Datumsformat für Kapitel",
+  dateDevice: "Wie auf dem Gerät",
+  dateIso: "Jahr-Monat-Tag",
+  dateLong: "Vollständiges Datum",
+  atmosphere: "Stimmung vom Buchcover übernehmen",
   curtain: "Bücher beim Fensterwechsel ausblenden",
   trackingAuto: "Leselisten nach dem Lesen aktualisieren",
   trackingManual: "Leselisten beim Markieren als gelesen aktualisieren",

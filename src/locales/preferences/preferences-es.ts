@@ -1,6 +1,15 @@
 import type english from "./preferences-en";
 
 export default {
+  themeTitle: "Apariencia y tema",
+  spiritToggle: "Mostrar el espíritu lector",
+  spiritHint: "Tu compañero aparece en la estantería y en las pantallas de descanso.",
+  blackHint: "Conserva los colores de la paleta sobre un fondo negro.",
+  dateFormat: "Formato de fecha de los capítulos",
+  dateDevice: "Usar el del dispositivo",
+  dateIso: "Año-mes-día",
+  dateLong: "Fecha completa",
+  atmosphere: "Ambiente de la portada",
   curtain: "Ocultar libros al cambiar de ventana",
   trackingAuto: "Actualizar servicios vinculados tras leer",
   trackingManual: "Actualizar servicios al marcar capítulos como leídos",

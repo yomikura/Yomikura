@@ -2,6 +2,10 @@ import alertCopy from "./alerts/ja.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "灯りと温かな墨に、ほんのり秋の気配。",
+  tone_forest: "苔とセージ、木漏れ日の差すページ。",
+  tone_sakura: "桜の花とやわらかな紙、淡い桃色。",
+  tone_moonstone: "宵の墨と銀色のラベンダー。",
   preview_support: "サポート用レポートを確認",
   onlyDownloads: "ダウンロード済みのみ",
   showAllBooks: "すべての作品を表示",

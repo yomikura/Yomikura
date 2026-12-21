@@ -1,6 +1,15 @@
 import type english from "./preferences-en";
 
 export default {
+  themeTitle: "外观与主题",
+  spiritToggle: "显示阅读精灵",
+  spiritHint: "在书架和休息时的界面上显示阅读伙伴。",
+  blackHint: "在黑色背景上保留配色的强调色。",
+  dateFormat: "章节日期格式",
+  dateDevice: "跟随设备",
+  dateIso: "年-月-日",
+  dateLong: "完整日期",
+  atmosphere: "根据封面调整氛围色",
   curtain: "切换窗口时隐藏作品",
   trackingAuto: "阅读后更新已关联的追踪服务",
   trackingManual: "标为已读时更新追踪服务",

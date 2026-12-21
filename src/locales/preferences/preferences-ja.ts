@@ -1,6 +1,15 @@
 import type english from "./preferences-en";
 
 export default {
+  themeTitle: "外観とテーマ",
+  spiritToggle: "読書の精を表示",
+  spiritHint: "本棚やひと息つける画面に仲間が現れます。",
+  blackHint: "黒い背景でもパレットのアクセントカラーを保ちます。",
+  dateFormat: "チャプターの日付形式",
+  dateDevice: "端末の設定に従う",
+  dateIso: "年-月-日",
+  dateLong: "長い日付",
+  atmosphere: "表紙の色を背景に反映",
   curtain: "他の画面に移るとき作品を隠す",
   trackingAuto: "読了後に連携サービスを更新",
   trackingManual: "既読にするときに連携サービスを更新",

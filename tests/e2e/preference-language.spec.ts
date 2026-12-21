@@ -148,3 +148,44 @@ test("warm Settings returns to the Quick Open launcher across repeated searches"
     await expect(i===2?page.locator(".yomi-library-header input"):launch).toBeFocused();
   }
 });
+
+for (const language of Object.keys(translations)) for (const desktop of [false, true]) {
+  test("Appearance labels, calendar and search follow " + language + (desktop ? " desktop" : " web"), async ({page}, info) => {
+    const labels: typeof english = (await import("../../src/locales/preferences/preferences-"+language)).default;
+    if (desktop) await desktopPreview(page, 1024, 768, "light", language);
+    else {
+      await page.setViewportSize({width: 1024, height: 768});
+      await page.addInitScript(language => localStorage.setItem("yomikura-settings",JSON.stringify({
+        version:0,state:{language,mockMode:true,themeMode:"dark",reducedMotion:true}
+      })),language);
+    }
+    await page.goto("/settings/appearance");
+    await expect(page.getByRole("heading",{name:labels.themeTitle,exact:true})).toBeVisible();
+    const spirit=page.getByRole("checkbox",{name:labels.spiritToggle,exact:true});
+    await expect(spirit).toHaveAccessibleDescription(labels.spiritHint);
+    await expect(page.locator("#appearance-black")).toHaveAccessibleDescription(labels.blackHint);
+    const description=page.locator(".prefs-scene p");
+    const original=await description.innerText();
+    await page.getByRole("button",{name:"Moonstone",exact:true}).press("Enter");
+    await expect(description).not.toHaveText(original);
+    if(language!=="en") await expect(description).not.toContainText("Evening ink");
+    const search=page.locator('input[role="combobox"]');
+    await search.fill(labels.dateFormat);
+    await page.getByRole("option").filter({hasText:labels.dateFormat}).first().click();
+    const date=page.getByRole("combobox",{name:labels.dateFormat,exact:true});
+    await expect(date).toBeFocused();
+    await date.press("Enter");
+    const iso=page.getByRole("option",{name:labels.dateIso,exact:true});
+    await expect(iso).toBeVisible();
+    await expect(page.getByRole("option",{name:labels.dateLong,exact:true})).toBeVisible();
+    await expect(page.getByRole("option",{name:labels.dateDevice,exact:true})).toBeVisible();
+    await iso.press("Enter");
+    await expect(date).toHaveAttribute("data-value","iso");
+    await expect(date).toBeFocused();
+    const density=page.locator(".yomi-density-options");
+    if (language!=="en") await expect(density).not.toContainText("Spacious");
+    await expect(page.getByRole("checkbox",{name:labels.atmosphere,exact:true})).toBeVisible();
+    expect(await page.locator(".yomi-appearance").evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+    if(["de","ru","ja"].includes(language)) await page.screenshot({path:info.outputPath("appearance.png")});
+  });
+}

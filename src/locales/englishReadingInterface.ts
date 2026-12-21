@@ -1,5 +1,9 @@
 export const englishReadingInterface = {
   welcome_background: "Opening your library in the background…",
+  tone_ember: "Lantern light, warm ink and a little autumn.",
+  tone_forest: "Moss, sage and sunlit pages.",
+  tone_sakura: "Blossom, soft paper and quiet rose.",
+  tone_moonstone: "Evening ink and silver lavender.",
   preview_support: "Preview support report",
   shell_demo: "Demo library",
   shell_demo_help: "Explore with original sample books. Your library stays separate.",

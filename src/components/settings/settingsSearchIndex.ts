@@ -74,11 +74,11 @@ const depends: Partial<Record<ReaderPreference,Requirement>> = {
 export const settingsControls: SearchEntry[] = [
   { section: "appearance", id: "appearance-spirit", translation:"appearance_spirit", label: "Reading spirit", keywords: "companion mascot" },
   { section: "appearance", id: "appearance-palette", translation:"appearance_palette", label: "Color palette", keywords: "theme ink ember forest sakura moonstone dark light system" },
-  { section: "appearance", id: "appearance-cover-atmosphere", label: "Atmosphere from book cover" },
+  { section: "appearance", id: "appearance-cover-atmosphere", label: english.atmosphere, preference: "atmosphere" },
   { section: "appearance", id: "appearance-language", label: "Language", translation: "language", keywords: "locale translation" },
   { section: "appearance", id: "appearance-high-contrast", label: "High contrast mode", translation: "high_contrast" },
   { section: "appearance", id: "appearance-reduce-motion", label: "Reduce motion", keywords: "animation", translation: "reduce_motion" },
-  { section: "appearance", id: "appearance-chapter-dates", label: "Chapter date format" },
+  { section: "appearance", id: "appearance-chapter-dates", label: english.dateFormat, preference: "dateFormat" },
   { section: "reader", id: "reader-reading-mode", translation:"reader_mode", label: "Reading mode", keywords: "webtoon long strip vertical rtl ltr direction" },
   { section: "reader", id: "reader-page-scaling", preference:"scaling", label: english.scaling, keywords: "fit size width height original smart" },
   { section: "reader", id: "reader-navigation-zones", preference:"zones", label: english.zones, keywords: "tap click" },

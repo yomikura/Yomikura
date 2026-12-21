@@ -2,6 +2,10 @@ import alertCopy from "./alerts/de.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  tone_ember: "Laternenschein, warme Tinte und ein Hauch von Herbst.",
+  tone_forest: "Moos, Salbei und sonnige Seiten.",
+  tone_sakura: "Blüten, zartes Papier und sanftes Rosa.",
+  tone_moonstone: "Abendblaue Tinte und silbriger Lavendel.",
   preview_support: "Supportbericht ansehen",
   onlyDownloads: "Nur heruntergeladene Bücher",
   showAllBooks: "Alle Bücher anzeigen",
