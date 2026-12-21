@@ -133,3 +133,20 @@ test("leaving demo mode never presents its cached queue as a pending live respon
     release(); await page.getByRole("button", {name:/^On server/}).click(); await expect(page.getByText("Live queue title", { exact: true })).toBeVisible();
   } finally { release(); }
 });
+
+test("cancelling storage removal preserves both libraries and returns focus", async ({page}) => {
+  await fixture(page);
+  await page.goto("/settings/offline");
+  const remove=page.getByRole("button",{name:"Remove offline copies for this library",exact:true});
+  await expect(remove).toBeEnabled();
+  const before = await cacheState(page);
+  expect(before.chapters).toHaveLength(2);
+  await remove.press("Enter");
+  const dialog=page.getByRole("alertdialog",{name:"Clear this server's saved chapters?",exact:true});
+  await expect(dialog).toContainText("including pinned copies");
+  await expect(dialog).toContainText("same library share its copies");
+  await expect(dialog.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  expect(await cacheState(page)).toEqual(before);
+});

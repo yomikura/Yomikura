@@ -63,7 +63,16 @@ test("replacement library quarantines offline progress and retains earlier pages
   await recovery.getByRole("button", { name: "Next page", exact: true }).click();
   await expect(recovery.getByRole("alert")).toContainText("missing from device storage");
   expect(pageRequests).toBe(requestsBeforeRecovery);
-  await page.keyboard.press("Escape"); await expect(recovery).toHaveCount(0);
+  const next = recovery.getByRole("button", { name: "Next page", exact: true });
+  await expect(next).toBeFocused();
+  await expect(next).toBeDisabled();
+  await next.press("Enter");
+  await expect(recovery.getByRole("alert")).toContainText("missing from device storage");
+  await page.keyboard.press("Escape");
+  await expect(recovery).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read saved copy", exact:true })).toBeFocused();
+  expect(pageRequests).toBe(requestsBeforeRecovery);
   await page.goto("/manga/42"); await page.getByText("My notes", { exact: false }).click();
   await expect(page.getByRole("textbox", { name: "A note for Shared title", exact: true })).not.toHaveValue("Earlier library thought");
   expect(writes).toHaveLength(0);

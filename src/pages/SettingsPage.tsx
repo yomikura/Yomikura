@@ -35,8 +35,6 @@ import { useDownloadStore } from "../stores/useDownloadStore";
 
 import { SettingsStatusPanel } from "../components/settings/SettingsStatusPanel";
 import { StorageLocations } from "../components/settings/StorageLocations";
-import { OfflineSettingsPanel } from "../components/settings/OfflineSettingsPanel";
-import { EarlierLibraryData } from "../components/settings/EarlierLibraryData";
 import { withRestoreLock, beginLibraryRestore, checkRestoreCanStart, recordLibraryRestore, finishLibraryRestore } from "../api/suwayomi/restoreIdentity";
 import type { BackupMessage } from "../components/settings/BackupSettingsPanel";
 import { useFeedback } from "../components/ui/FeedbackProvider";
@@ -49,6 +47,8 @@ import { AppearanceSettingsPanel } from "../components/settings/AppearanceSettin
 import { BrowseSettingsPanel } from "../components/settings/BrowseSettingsPanel";
 import { DownloadSettingsPanel } from "../components/settings/DownloadSettingsPanel";
 import { ReaderSettingsPanel } from "../components/settings/ReaderSettingsPanel";
+const OfflineSettingsPanel = lazy(() => import("../components/settings/OfflineSettingsPanel"));
+const EarlierLibraryData = lazy(() => import("../components/settings/EarlierLibraryData"));
 const AboutSettingsPanel = lazy(() => import("../components/settings/AboutSettingsPanel"));
 const LibrarySettingsPanel = lazy(() => import("../components/settings/LibrarySettingsPanel"));
 import { PrivacySettingsPanel } from "../components/settings/PrivacySettingsPanel";
@@ -813,7 +813,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
           )}
 
           {activeTab === "offline" && (
-            <><StorageLocations chapters={cachedChapters} /><DownloadSettingsPanel /><OfflineSettingsPanel
+            <><StorageLocations chapters={cachedChapters} /><DownloadSettingsPanel /><Suspense fallback={<p role="status">{t("wait_settings")}</p>}><OfflineSettingsPanel
               cachedChapters={cachedChapters}
               pendingJobs={Object.keys(activeDownloads).length}
               storageUsage={storageUsage}
@@ -833,7 +833,9 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                 } catch(error){notify(error instanceof Error ? error.message : "Saved chapter could not be removed.","error");}
               }}
               confirm={confirm}
-              /><EarlierLibraryData /></>
+              />{!mockMode &&
+                <EarlierLibraryData key={JSON.stringify([serverBaseUrl,activeProfileId,auth,libraryId])} serverBaseUrl={serverBaseUrl} />
+              }</Suspense></>
           )}
 
           {activeTab === "advanced" && <AdvancedSettingsPanel />}
