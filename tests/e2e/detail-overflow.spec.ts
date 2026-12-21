@@ -449,3 +449,68 @@ test("chapter range keeps keyboard focus at both ends of a localized list",async
   expect(await select.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await expect(page).toHaveURL(/manga\/42$/);
 });
+
+for (const failed of [false,true]) test("a late clipboard read cannot reopen a discarded preview · rejected="+failed, async ({page})=>{
+  await fixture(page);
+  await page.evaluate(failed=>{
+    let finish!:()=>void;
+    const gate=new Promise<void>(resolve=>{finish=resolve});
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{read:async()=>{
+      (window as any).readingCover=true;
+      await gate;
+      if(failed)throw new Error("Test clipboard unavailable");
+      return [{types:["image/png"],getType:async()=>new Blob(["older"],{type:"image/png"})}];
+    }}});
+    (window as any).finishPaste=finish;
+  },failed);
+  await page.getByRole("button",{name:"Preview cover",exact:true}).click();
+  const panel=page.getByRole("dialog",{name:"Cover preview"});
+  const paste=panel.getByRole("button",{name:"Paste image"});
+  await paste.click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).readingCover)).toBe(true);
+  await paste.evaluate(async el=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=24;
+    const blob=await new Promise<Blob>(resolve=>canvas.toBlob(b=>resolve(b!)));
+    const data=new DataTransfer();
+    data.items.add(new File([blob],"cover.png",{type:"image/png"}));
+    el.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true}));
+  });
+  await expect(panel.getByRole("img",{name:"Proposed cover"})).toBeVisible();
+  await panel.getByRole("button",{name:"Discard preview"}).press("Enter");
+  await page.evaluate(async()=>{
+    (window as any).finishPaste();
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  });
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await expect(panel.getByRole("img",{name:"Proposed cover"})).toHaveCount(0);
+  await expect(paste).toBeFocused();
+  await expect(panel.getByRole("button",{name:"Restore original"})).toHaveCount(0);
+});
+
+for(const [language,preview] of [
+  ["de","Cover ansehen"],["en","Preview cover"],["es","Ver portada"],["fr","Voir la couverture"],
+  ["it","Anteprima copertina"],["ja","表紙をプレビュー"],["ko","표지 미리보기"],["pt","Ver capa"],
+  ["ru","Посмотреть обложку"],["zh","预览封面"],
+]) test("localized cover tools reject invalid files without changing the original · "+language,async({page},info)=>{
+  const copy:typeof import("../../src/locales/editions/editions-en").default=(await import("../../src/locales/editions/editions-"+language)).default;
+  await page.setViewportSize({width:1024,height:768});
+  await fixture(page,1,false,{language});
+  const trigger=page.getByRole("button",{name:preview,exact:true});
+  await trigger.press("Enter");
+  const tools=page.getByRole("group",{name:copy.coverActions,exact:true});
+  await expect(tools.getByRole("button",{name:copy.pasteCover,exact:true})).toBeVisible();
+  const edit=tools.getByRole("button",{name:copy.editCover,exact:true});
+  const picker=page.waitForEvent("filechooser");
+  await edit.press("Enter");
+  await (await picker).setFiles({name:"invalid.png",mimeType:"image/png",buffer:Buffer.from("not a picture")});
+  await expect(tools.getByRole("alert")).toHaveText(copy.invalidCover);
+  await expect(tools.getByRole("alert")).toBeInViewport({ratio:1});
+  await expect(edit).toBeFocused();
+  await expect(tools.getByRole("button",{name:copy.restoreCover})).toHaveCount(0);
+  await expect(page.getByRole("dialog").locator("img").first()).toHaveAttribute("src",/long-title\.svg/);
+  expect(await tools.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  if(["de","ru","ja"].includes(language))await page.screenshot({path:info.outputPath("cover-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

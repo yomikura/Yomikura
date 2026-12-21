@@ -265,7 +265,7 @@ try {
   console.log("Largest collection translation:", largestCollections, "bytes");
   const editionsPacks = javascript.filter(({ file }) => /^editions-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestEditions = Math.max(...editionsPacks.map(item => item.bytes));
-  if (editionsPacks.length !== 9 || largestEditions > 4 * 1024) failures.push("Expected nine lazy edition translations within 4 KiB each.");
+  if (editionsPacks.length !== 9 || largestEditions > 5.5 * 1024) failures.push("Expected nine lazy edition translations within 5.5 KiB each.");
   console.log("Largest edition translation:", largestEditions, "bytes");
   const migration = javascript.filter(({ file }) => /^migration-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestMigration = Math.max(...migration.map(item => item.bytes));

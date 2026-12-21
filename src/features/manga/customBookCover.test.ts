@@ -66,6 +66,6 @@ it("moves a managed cover with its library and exports the selected bytes offlin
 it("retains the last cover after an unsupported replacement", async () => {
   await changeCustomCover(scope(), book, custom, signal);
   const file = new File(["<svg xmlns='http://www.w3.org/2000/svg'/>"], "cover.png", { type: "image/png" });
-  await expect(changeCustomCover(scope(), book, file, signal)).rejects.toThrow("JPEG");
+  await expect(changeCustomCover(scope(), book, file, signal)).rejects.toMatchObject({ reason: "invalidCover" });
   expect(await (await readCover(scope(), customCoverStorageKey(book)))?.arrayBuffer()).toEqual(await custom.arrayBuffer());
 });
