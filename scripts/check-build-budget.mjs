@@ -10,7 +10,9 @@ const updatesRouteAllowance = 12 * 1024;
 const startupLifecycleAllowance = 3 * 1024;
 const libraryRoutesAllowance = 88 * 1024;
 // Move another 17 KiB of existing catalog code to the bounded Discover routes.
-const searchRoutesAllowance = 39 * 1024;
+// Transfer 5.5 KiB of the former 5950-byte source settings chunk to
+// Discover. The shell also indexes the separate settings and catalog chunks.
+const searchRoutesAllowance = (39 + 5.5) * 1024;
 const extensionRoutesAllowance = 27 * 1024;
 // Writes must check the address-change journal even before Connection settings opens.
 const remoteLibraryJournalAllowance = 3 * 1024;
@@ -194,8 +196,10 @@ try {
   const readingTranslationsBytes = readingTranslations.reduce((sum, item) => sum + item.bytes, 0);
   // Additional dictionaries load only for the selected non-English locale.
   const failures = [];
-  const discoverControls = javascript.filter(({ file }) => /^DiscoverControls-[\w-]+\.js$/.test(path.basename(file)));
-  if (discoverControls.length !== 1 || discoverControls[0].bytes > 7.75 * 1024) failures.push("Expected one shared lazy Discover controls chunk within 7.75 KiB.");
+  const discoverControls = javascript.filter(({ file }) => /^Discover(?:Controls|Copy)-[\w-]+\.js$/.test(path.basename(file)));
+  const discoverBytes = discoverControls.reduce((sum, item) => sum + item.bytes, 0);
+  if (discoverControls.length !== 2 || new Set(discoverControls.map(({file}) => path.basename(file).split("-")[0])).size !== 2 || discoverBytes > 8.5 * 1024) failures.push("Expected lazy Discover labels and catalog controls within 8.5 KiB combined.");
+  console.log("Discover controls and labels:", discoverBytes, "bytes");
   // Limit backup screens independently of other Settings routes and preserve startup caps.
   const backupViews = javascript.filter(({ file }) => /^(BackupSettingsPanel|useBackupCopy|BackupSchedulePanel)-[\w-]+\.js$/.test(path.basename(file)));
   const backupViewBytes = backupViews.reduce((sum,item) => sum + item.bytes, 0);
@@ -277,7 +281,7 @@ try {
   console.log("Largest Privacy translation:", largestPrivacy, "bytes");
   const discover = javascript.filter(({ file }) => /^discover-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestDiscover = Math.max(...discover.map(item => item.bytes));
-  if (discover.length !== 9 || largestDiscover > 7 * 1024) failures.push("Expected nine lazy Discover translations within 7 KiB each.");
+  if (discover.length !== 9 || largestDiscover > 8 * 1024) failures.push("Expected nine lazy Discover translations within 8 KiB each.");
   console.log("Largest Discover translation:", largestDiscover, "bytes");
   const insights = javascript.filter(({ file }) => /^insights-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestInsights = Math.max(...insights.map(item => item.bytes));
@@ -295,7 +299,7 @@ try {
   // Both dialogs load on demand. Shared search code stays in its original route budget.
   const commandBytes = javascript.filter(({file}) => /^(QuickOpen|ReaderShortcutHelp|readerKeyLabels)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const commandCss = sizes.filter(({file}) => /^(QuickOpen|ReaderShortcutHelp)-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const searchRoutes = javascript.filter(({file}) => /^(GlobalSearchPage|SourcesPage|SourceBrowsePage|SourceVisibility|CatalogReview)-[\w-]+\.js$/.test(path.basename(file)));
+  const searchRoutes = javascript.filter(({file}) => /^(GlobalSearchPage|SourcesPage|SourceBrowsePage|SourcePrefsPage|SourceVisibility|CatalogReview)-[\w-]+\.js$/.test(path.basename(file)));
   const searchBytes = searchRoutes.reduce((sum, item) => sum + item.bytes, 0);
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
@@ -307,7 +311,7 @@ try {
 
   if (chapterTools.length !== 4 || chapterBytes > 15 * 1024) failures.push("Book and download tools must be separate and stay under 15 KiB");
   console.log("Book and download tools: " + chapterBytes + " bytes");
-  if (searchRoutes.length !== 5 || searchBytes > 65 * 1024) failures.push("Discover search routes must be separate and stay under 65 KiB");
+  if (searchRoutes.length !== 6 || searchBytes > 73 * 1024) failures.push("Discover search routes must be separate and stay under 73 KiB");
   console.log("Discover search routes: " + searchBytes + " bytes");
   if (commandBytes > 10 * 1024 || commandCss > 4 * 1024) failures.push("Quick Open and shortcut help exceed the dialog budget");
   console.log("Quick Open and shortcut help: " + commandBytes + " JS bytes, " + commandCss + " CSS bytes");

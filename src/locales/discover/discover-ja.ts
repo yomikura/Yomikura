@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "検索結果に戻る",
+  prefTitle: "配信元の設定",
+  prefInfo: "配信元が提供する設定です。",
+  prefLoad: "設定を読み込めませんでした。",
+  prefReload: "設定を再読み込み",
+  prefGroup: "配信元の設定",
+  prefSetting: "設定",
+  prefOn: "オン",
+  prefOff: "オフ",
+  prefMask: "隠す",
+  prefReveal: "表示",
+  prefSave: "保存",
+  prefEmpty: "変更できる設定はありません。",
+  prefError: "変更を確認できませんでした。設定を再読み込みして内容を確認してから、もう一度お試しください。",
+  prefSaved: "変更を確認しました。",
   filterForm: "カタログの絞り込み",
   emptyFilter: "選択肢がありません。",
   unsupported: "このサーバーでは利用できません。",

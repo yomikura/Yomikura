@@ -1,3 +1,4 @@
+import { chooseOption } from "./fixtures/themedSelect";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { installTrackerFixture, trackerFixture } from "./fixtures/tracking";
@@ -44,4 +45,65 @@ test("extension catalogs load beyond the first page and expose publisher and con
   await expect(page.getByText("1 matching", { exact: true })).toBeVisible();
   await expect(page.getByText("First extension", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Third extension", { exact: true })).toBeVisible();
+});
+
+test("a replaced source field cannot inherit a draft or a revealed password",async({page})=>{
+  const {fields,changes}=await preferences(page);
+  await page.goto(`/browse/source/${id}/settings`);
+  const previous=page.getByLabel("Source password",{exact:true});
+  await previous.fill("private-draft");
+  await page.getByRole("button",{name:"Show Source password"}).click();
+  await expect(previous).toHaveAttribute("type","text");
+  Object.assign(fields[4],{key:"token",title:"Access token",valueString:"replacement-value"});
+  await page.getByRole("checkbox",{name:"High quality"}).click();
+  const replacement=page.getByLabel("Access token",{exact:true});
+  await expect(replacement).toHaveAttribute("type","password");
+  await expect(replacement).toHaveValue("replacement-value");
+  await expect(page.getByRole("button",{name:"Save Access token"})).toBeDisabled();
+  expect(changes).toEqual([{source:id,change:{position:2,switchState:true}}]);
+});
+
+test("changed source choices cannot overwrite a newer preference",async({page})=>{
+  const {fields,changes}=await preferences(page);
+  await page.goto(`/browse/source/${id}/settings`);
+  const choice=page.getByRole("checkbox",{name:"Japanese"});
+  await expect(choice).not.toBeChecked();
+  Object.assign(fields[1],{valueStrings:["fr"],entries:["French","Japanese"],entryValues:["fr","ja"]});
+  await choice.click();
+  await expect(page.getByRole("alert")).toContainText("wasn’t confirmed");
+  expect(changes).toEqual([]);
+});
+
+for (const [language,save,reload,mask] of [
+  ["en","Save","Reload settings","Show"],["de","Speichern","Einstellungen neu laden","Anzeigen"],
+  ["fr","Enregistrer","Recharger les paramètres","Afficher"],["es","Guardar","Recargar ajustes","Mostrar"],
+  ["it","Salva","Ricarica impostazioni","Mostra"],["pt","Salvar","Recarregar opções","Mostrar"],
+  ["ru","Сохранить","Обновить настройки","Показать"],["ja","保存","設定を再読み込み","表示"],
+  ["ko","저장","설정 새로고침","표시"],["zh","保存","重新加载设置","显示"],
+]) test("source settings keep a rejected draft only in its original field · "+language,async({page})=>{
+  const {changes}=await preferences(page,true);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/settings/appearance");
+  await chooseOption(page.locator("#appearance-language"),language);
+  await expect(page.locator("html")).toHaveAttribute("lang",language);
+  await page.goto(`/browse/source/${id}/settings`);
+  const input=page.getByLabel("Source password",{exact:true});
+  await expect(page.getByRole("button",{name:mask+" Source password",exact:true})).toBeVisible();
+  const chunks=await page.evaluate(()=>performance.getEntriesByType("resource")
+    .flatMap(entry=>entry.name.match(/\/(DiscoverCopy|DiscoverControls|discover-\w\w)-/)?.[1]??[]));
+  expect(chunks.sort()).toEqual(language==="en"?["DiscoverCopy"]:["DiscoverCopy","discover-"+language]);
+  await input.fill("draft-only");
+  const reveal=page.getByRole("button",{name:mask+" Source password",exact:true});
+  await reveal.click();
+  await expect(input).toHaveAttribute("type","text");
+  await page.getByRole("button",{name:save+" Source password",exact:true}).click();
+  const retry=page.getByRole("button",{name:reload,exact:true});
+  await expect(retry).toBeVisible();
+  await retry.press("Enter");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(input).toHaveAttribute("type","password");
+  await expect(input).toHaveValue("draft-only");
+  await expect(input).toBeFocused();
+  await expect(page.getByRole("button",{name:save+" Source password",exact:true})).toBeEnabled();
+  expect(changes).toHaveLength(1);
 });

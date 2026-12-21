@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "Voltar aos resultados",
+  prefTitle: "Configurações da fonte",
+  prefInfo: "Estas opções são fornecidas pela fonte.",
+  prefLoad: "Não foi possível carregar as opções.",
+  prefReload: "Recarregar opções",
+  prefGroup: "Configurações da fonte",
+  prefSetting: "Opção",
+  prefOn: "Sim",
+  prefOff: "Não",
+  prefMask: "Ocultar",
+  prefReveal: "Mostrar",
+  prefSave: "Salvar",
+  prefEmpty: "Esta fonte não tem opções para alterar.",
+  prefError: "Alteração não confirmada. Recarregue e confira as opções antes de tentar novamente.",
+  prefSaved: "Alteração confirmada.",
   filterForm: "Filtros do catálogo",
   emptyFilter: "Sem opções disponíveis.",
   unsupported: "Este servidor não aceita este controle.",

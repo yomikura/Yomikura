@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "Retour aux résultats",
+  prefTitle: "Paramètres de la source",
+  prefInfo: "Ces paramètres sont fournis par la source.",
+  prefLoad: "Impossible de charger ces paramètres.",
+  prefReload: "Recharger les paramètres",
+  prefGroup: "Paramètres de la source",
+  prefSetting: "Paramètre",
+  prefOn: "Activé",
+  prefOff: "Désactivé",
+  prefMask: "Masquer",
+  prefReveal: "Afficher",
+  prefSave: "Enregistrer",
+  prefEmpty: "Cette source ne propose aucun réglage.",
+  prefError: "Modification non confirmée. Rechargez et vérifiez les paramètres avant de réessayer.",
+  prefSaved: "Réglage confirmé.",
   filterForm: "Filtres du catalogue",
   emptyFilter: "Aucune option disponible.",
   unsupported: "Ce serveur ne prend pas en charge cette option.",

@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "返回搜索结果",
+  prefTitle: "书源设置",
+  prefInfo: "这些设置由书源提供。",
+  prefLoad: "无法加载设置。",
+  prefReload: "重新加载设置",
+  prefGroup: "书源设置",
+  prefSetting: "设置项",
+  prefOn: "开",
+  prefOff: "关",
+  prefMask: "隐藏",
+  prefReveal: "显示",
+  prefSave: "保存",
+  prefEmpty: "此书源没有可调整的设置。",
+  prefError: "未能确认更改。请重新加载并核对设置后重试。",
+  prefSaved: "已确认更改。",
   filterForm: "目录筛选",
   emptyFilter: "暂无选项。",
   unsupported: "当前服务器不支持此项。",

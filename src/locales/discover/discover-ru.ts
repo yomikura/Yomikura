@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "К результатам",
+  prefTitle: "Настройки источника",
+  prefInfo: "Эти настройки предоставляет источник.",
+  prefLoad: "Не удалось загрузить настройки.",
+  prefReload: "Обновить настройки",
+  prefGroup: "Настройки источника",
+  prefSetting: "Параметр",
+  prefOn: "Вкл.",
+  prefOff: "Выкл.",
+  prefMask: "Скрыть",
+  prefReveal: "Показать",
+  prefSave: "Сохранить",
+  prefEmpty: "У этого источника нет изменяемых настроек.",
+  prefError: "Изменение не подтверждено. Обновите и проверьте настройки перед новой попыткой.",
+  prefSaved: "Изменение подтверждено.",
   filterForm: "Фильтры каталога",
   emptyFilter: "Нет вариантов.",
   unsupported: "Сервер не поддерживает этот параметр.",

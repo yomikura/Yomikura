@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "Volver a los resultados",
+  prefTitle: "Ajustes de la fuente",
+  prefInfo: "La fuente proporciona estos ajustes.",
+  prefLoad: "No se pudieron cargar los ajustes.",
+  prefReload: "Recargar ajustes",
+  prefGroup: "Ajustes de la fuente",
+  prefSetting: "Ajuste",
+  prefOn: "Sí",
+  prefOff: "No",
+  prefMask: "Ocultar",
+  prefReveal: "Mostrar",
+  prefSave: "Guardar",
+  prefEmpty: "Esta fuente no tiene ajustes configurables.",
+  prefError: "El cambio no se confirmó. Vuelve a cargar los ajustes y revísalos antes de intentarlo de nuevo.",
+  prefSaved: "Ajuste confirmado.",
   filterForm: "Filtros del catálogo",
   emptyFilter: "No hay opciones.",
   unsupported: "Este servidor no admite este control.",

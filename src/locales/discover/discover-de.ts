@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "Zurück zu den Ergebnissen",
+  prefTitle: "Quelleneinstellungen",
+  prefInfo: "Diese Einstellungen stammen von der Quelle.",
+  prefLoad: "Einstellungen konnten nicht geladen werden.",
+  prefReload: "Einstellungen neu laden",
+  prefGroup: "Quelleneinstellungen",
+  prefSetting: "Einstellung",
+  prefOn: "Ein",
+  prefOff: "Aus",
+  prefMask: "Ausblenden",
+  prefReveal: "Anzeigen",
+  prefSave: "Speichern",
+  prefEmpty: "Diese Quelle hat keine anpassbaren Einstellungen.",
+  prefError: "Die Änderung wurde nicht bestätigt. Lade die Einstellungen neu und prüfe sie vor einem weiteren Versuch.",
+  prefSaved: "Einstellung bestätigt.",
   filterForm: "Katalogfilter",
   emptyFilter: "Keine Optionen verfügbar.",
   unsupported: "Dieser Server unterstützt diese Einstellung nicht.",

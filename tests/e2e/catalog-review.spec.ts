@@ -508,7 +508,7 @@ for (const language of Object.keys(translations)) for (const desktop of [false, 
     const { log } = await setup(page, { openCatalog: false });
     const loaded: string[] = [];
     page.on("request", r => {
-      if (r.resourceType() === "script" && /\/(DiscoverControls|discover-\w\w)-/.test(r.url())) loaded.push(r.url());
+      if (r.resourceType() === "script" && /\/(DiscoverCopy|DiscoverControls|discover-\w\w)-/.test(r.url())) loaded.push(r.url());
     });
     await page.goto("/library");
     await expect(page.locator(".yomi-library-header h1").first()).toBeVisible();
@@ -516,6 +516,7 @@ for (const language of Object.keys(translations)) for (const desktop of [false, 
     await page.goto("/browse/sources");
     const visibility = button(page, copy.visibility);
     await expect(visibility).toBeVisible();
+    expect(loaded.filter(url => url.includes("DiscoverCopy-"))).toHaveLength(1);
     expect(loaded.filter(url => url.includes("DiscoverControls-"))).toHaveLength(1);
     expect(loaded.filter(url => url.includes("/discover-"))).toHaveLength(language === "en" ? 0 : 1);
     const title = page.getByRole("searchbox", { name: copy.titles, exact: true });

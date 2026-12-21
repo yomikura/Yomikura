@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "Torna ai risultati",
+  prefTitle: "Impostazioni della fonte",
+  prefInfo: "La fonte fornisce queste impostazioni.",
+  prefLoad: "Impossibile caricare le impostazioni.",
+  prefReload: "Ricarica impostazioni",
+  prefGroup: "Impostazioni della fonte",
+  prefSetting: "Impostazione",
+  prefOn: "Sì",
+  prefOff: "No",
+  prefMask: "Nascondi",
+  prefReveal: "Mostra",
+  prefSave: "Salva",
+  prefEmpty: "Questa fonte non ha impostazioni modificabili.",
+  prefError: "Modifica non confermata. Ricarica le impostazioni e controllale prima di riprovare.",
+  prefSaved: "Impostazione confermata.",
   filterForm: "Filtri del catalogo",
   emptyFilter: "Nessuna opzione disponibile.",
   unsupported: "Questo server non supporta il controllo.",

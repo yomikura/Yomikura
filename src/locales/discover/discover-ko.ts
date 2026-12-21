@@ -1,6 +1,21 @@
 import type english from "./discover-en";
 
 export default {
+  prefResults: "결과로 돌아가기",
+  prefTitle: "소스 설정",
+  prefInfo: "소스에서 제공하는 설정입니다.",
+  prefLoad: "설정을 불러오지 못했습니다.",
+  prefReload: "설정 새로고침",
+  prefGroup: "소스 설정",
+  prefSetting: "설정",
+  prefOn: "켜짐",
+  prefOff: "꺼짐",
+  prefMask: "숨기기",
+  prefReveal: "표시",
+  prefSave: "저장",
+  prefEmpty: "변경할 수 있는 설정이 없습니다.",
+  prefError: "변경 사항이 확인되지 않았습니다. 설정을 새로고침하고 확인한 후 다시 시도하세요.",
+  prefSaved: "변경이 확인되었습니다.",
   filterForm: "목록 필터",
   emptyFilter: "선택 항목이 없습니다.",
   unsupported: "이 서버에서는 사용할 수 없습니다.",
