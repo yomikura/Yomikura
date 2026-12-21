@@ -5,15 +5,15 @@ const denied = {data:null,errors:[{message:"Exception while fetching data (/cate
 const about = {name:"Suwayomi-Server",version:"v2.4.2373"};
 const button = (page:Page,name:string) => page.getByRole("button",{name,exact:true});
 
-async function setup(page:Page, base:string, path:string, first=false) {
+async function setup(page:Page, base:string, path:string, first=false, language="en") {
   const address = base + path;
-  if(!first) await page.addInitScript(url=>{
+  if(!first) await page.addInitScript(({url,language})=>{
     if(localStorage.getItem("yomikura-settings")) return;
     localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
-      activeProfileId:"one",mockMode:false,serverBaseUrl:url,profiles:[
+      language,activeProfileId:"one",mockMode:false,serverBaseUrl:url,profiles:[
         {id:"one",name:"Reading",url},{id:"two",name:"Elsewhere",url:url+"/other"}],
     }}));
-  },address);
+  },{url:address,language});
   const state = {identityReads:0,failRead:false,version:about.version,issued:0,renewals:0,expired:false,down:false,reject:false,wrong:0,successes:0,attempts:0};
   await page.route("**/api/graphql",async route=>{
     const req = route.request(), body = req.postDataJSON();
@@ -58,7 +58,12 @@ async function setup(page:Page, base:string, path:string, first=false) {
     await button(page,"Continue").click();
     await expect(page.getByText("Suwayomi detected at this address")).toBeVisible();
     await button(page,"Connect to library").click();
-  }else await page.getByText("Sign in to a protected library",{exact:true}).click();
+  }else {
+    const panel=page.locator("#library-login-summary");
+    const copy=(await import("../../src/locales/profiles/profiles-"+language)).default;
+    await expect(panel).toHaveText(copy.loginHeading);
+    if (!await panel.evaluate(el=>el.parentElement?.hasAttribute("open"))) await panel.click();
+  }
   return state;
 }
 async function signIn(page:Page){
@@ -328,3 +333,51 @@ test("closing profile review respects a newer focus target", async ({ page, base
   expect(focus).toBe(true);
   await expect(dialog).toHaveCount(0);
 });
+
+for (const language of ["en","de","es","fr","it","pt","ru","ja","ko","zh"]) {
+  test("protected library login keeps focus and sends no credentials to an unsupported server · "+language,async({page,baseURL},info)=>{
+    const copy:typeof import("../../src/locales/profiles/profiles-en").default=(await import("../../src/locales/profiles/profiles-"+language)).default;
+    await page.setViewportSize({width:1024,height:768});
+    const state=await setup(page,baseURL!,"/proxy",false,language);
+    state.version="3.0.0";
+    let probes=0;
+    let release!:()=>void;
+    const held=new Promise<void>(resolve=>{release=resolve});
+    await page.route("**/proxy/api/graphql",async route=>{
+      if(route.request().postDataJSON().operationName==="LibraryLoginServer"){probes++;await held}
+      await route.fallback();
+    });
+    const panel=page.locator("details:has(> #library-login-summary)");
+    const password=panel.getByLabel(copy.loginPassword,{exact:true});
+    const username=panel.getByLabel(copy.loginUser,{exact:true});
+    const submit=button(page,copy.loginSubmit);
+    await username.fill("قارئ");
+    await expect(username).toHaveCSS("direction","rtl");
+    await expect(password).toHaveAttribute("type","password");
+    await password.fill("fixture-password");
+    try {
+      await submit.press("Enter");
+      const pending=button(page,copy.loginPending);
+      await expect(pending).toBeFocused();
+      await expect(pending).toBeDisabled();
+      await expect(username).toHaveJSProperty("readOnly",true);
+      await expect(password).toHaveJSProperty("readOnly",true);
+      await page.keyboard.press("Enter");
+      await expect.poll(()=>probes).toBe(1);
+      await expect(password).toHaveValue("");
+    } finally { release() }
+    const warning=page.getByRole("alert").filter({hasText:copy.loginVersion});
+    await expect(warning).toHaveCount(1);
+    await expect(warning).toBeInViewport({ratio:1});
+    if(language!=="en")await expect(page.getByText(/UI Login needs a supported/)).toHaveCount(0);
+    await expect(submit).toBeFocused();
+    await expect(username).toBeEditable();
+    await expect(password).toBeEditable();
+    await expect(submit).toBeEnabled();
+    expect(probes).toBe(1);
+    expect(state.issued).toBe(0);
+    expect(state.wrong).toBe(0);
+    expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/fixture-password|قارئ/);
+    if(["de","ru","ja"].includes(language))await page.screenshot({path:info.outputPath("protected-"+language+".png")});
+  });
+}

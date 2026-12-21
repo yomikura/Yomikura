@@ -73,7 +73,7 @@ self.addEventListener("message", (event) => {
 self.addEventListener("install", (event) => {
   // A worker waits until its entire generation is available. Existing tabs keep
   // their previous worker until they close; no reading session is force-reloaded.
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS.map((url) => new Request(url, { cache: "reload" })))));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS.map((url) => new Request(url, { cache: "reload", priority: "low" })))));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {

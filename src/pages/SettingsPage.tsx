@@ -1,5 +1,5 @@
 import { usePreferenceCopy } from "../locales/preferences/usePreferenceCopy";
-import { useProfileCopy } from "../locales/profiles/useProfileCopy";
+import { unsupportedLogin, useProfileCopy } from "../locales/profiles/useProfileCopy";
 import {SettingsIndex} from "./SettingsIndex";
 import {signal as alertSignal} from "../notifications/signal";
 import { SettingsActivitySlot } from "../components/settings/SettingsActivity";
@@ -762,7 +762,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                     <p role="status" className="mt-2 text-sm text-slate-300">{t("connection_https_hint")}</p>
                   )}
 
-                  {connectionStatus === "error" && errorMessage && (
+                  {connectionStatus === "error" && errorMessage && errorMessage !== unsupportedLogin && (
                     <div className="mt-2 flex items-start gap-3 rounded-md border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-400">
                       <ServerCrash className="mt-0.5 h-4.5 w-4.5 shrink-0" />
                       <div>

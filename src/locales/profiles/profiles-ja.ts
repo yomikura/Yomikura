@@ -1,6 +1,23 @@
 import type english from "./profiles-en";
 
 export default {
+  loginHeading: "保護されたライブラリにログイン",
+  loginHelp: "Basic Auth または Simple Login の場合は、",
+  loginOpen: "Suwayomi を開き",
+  loginContinue: "ログインしてから、ここで接続をやり直してください。",
+  loginSame: "UI Login を使うには、Suwayomi ライブラリと同じ安全なウェブアドレスで Yomikura を開いてください。",
+  loginSigned: "ログインしました。時間切れ、プロフィールの切り替え、再読み込み、再起動の後は再ログインが必要な場合があります。",
+  loginOut: "Suwayomi からログアウト",
+  loginMode: "ログイン方式",
+  loginGuide: "再読み込みやプロフィールの切り替えで UI Login からログアウトします。保存した章はこの端末に残ります。",
+  loginLegacy: "HTTPS で Suwayomi のユーザー名とパスワードを入力してください。",
+  loginUser: "ユーザー名",
+  loginPassword: "パスワード",
+  loginPending: "ログイン中…",
+  loginSubmit: "Suwayomi にログイン",
+  loginFailed: "ログインできませんでした。ライブラリのアドレス、ログイン方式、入力内容を確認してください。",
+  loginVersion: "UI Login には、ライブラリが 1 つの対応版 Suwayomi が必要です。",
+  loginDetails: "技術情報",
   intro: "ライブラリごとにアドレスを保存して、ここで切り替えられます。",
   active: "使用中",
   switchTo: "サーバーを切り替える",

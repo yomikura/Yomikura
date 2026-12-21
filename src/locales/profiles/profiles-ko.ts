@@ -1,6 +1,23 @@
 import type english from "./profiles-en";
 
 export default {
+  loginHeading: "보호된 서재에 로그인",
+  loginHelp: "Basic Auth 또는 Simple Login을 사용한다면",
+  loginOpen: "Suwayomi 열기",
+  loginContinue: "링크에서 로그인한 후 여기에서 다시 연결하세요.",
+  loginSame: "UI Login을 사용하려면 Suwayomi 서재와 같은 보안 웹 주소에서 Yomikura를 여세요.",
+  loginSigned: "로그인했습니다. 세션 만료, 프로필 전환, 새로고침 또는 재시작 후 다시 로그인해야 할 수 있습니다.",
+  loginOut: "Suwayomi에서 로그아웃",
+  loginMode: "로그인 방식",
+  loginGuide: "새로고침하거나 프로필을 전환하면 UI Login에서 로그아웃됩니다. 저장한 회차는 이 기기에 남습니다.",
+  loginLegacy: "HTTPS를 통해 Suwayomi 사용자 이름과 비밀번호를 입력하세요.",
+  loginUser: "사용자 이름",
+  loginPassword: "비밀번호",
+  loginPending: "로그인 중…",
+  loginSubmit: "Suwayomi에 로그인",
+  loginFailed: "로그인하지 못했습니다. 서재 주소, 로그인 방식과 입력한 정보를 확인하세요.",
+  loginVersion: "UI Login에는 서재가 하나인 지원 버전의 Suwayomi가 필요합니다.",
+  loginDetails: "기술 정보",
   intro: "라이브러리마다 주소를 저장하고 여기서 전환하세요.",
   active: "사용 중",
   switchTo: "서버 전환",

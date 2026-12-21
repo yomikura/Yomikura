@@ -1,6 +1,23 @@
 import type english from "./profiles-en";
 
 export default {
+  loginHeading: "登录受保护的书库",
+  loginHelp: "如使用 Basic Auth 或 Simple Login，请",
+  loginOpen: "打开 Suwayomi",
+  loginContinue: "并在那里登录，然后回到这里重新连接。",
+  loginSame: "如需使用 UI Login，请通过与 Suwayomi 书库相同的安全网址打开 Yomikura。",
+  loginSigned: "已登录此书库。会话超时、切换配置、刷新或重启后可能需要重新登录。",
+  loginOut: "退出 Suwayomi",
+  loginMode: "登录方式",
+  loginGuide: "刷新或切换配置将退出 UI Login。已保存的章节会保留在此设备上。",
+  loginLegacy: "请通过 HTTPS 使用 Suwayomi 用户名和密码。",
+  loginUser: "用户名",
+  loginPassword: "密码",
+  loginPending: "正在登录…",
+  loginSubmit: "登录 Suwayomi",
+  loginFailed: "登录失败。请检查书库地址、登录方式和登录信息，然后重试。",
+  loginVersion: "UI Login 需要受支持的单书库版 Suwayomi。",
+  loginDetails: "技术详情",
   intro: "为每个书库保存地址，在此切换。",
   active: "当前",
   switchTo: "切换服务器",

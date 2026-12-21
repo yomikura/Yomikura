@@ -6,26 +6,27 @@ import type { TooltipTrigger } from "./components/ui/Tooltip";
 import "./fonts.css";
 import "./styles.css";
 import "./readingRoomWeb.css";
-import { applyPalette, legacyPalette, paletteFor } from "./theme/palettes";
+import { applyPalette, legacyPalette } from "./theme/palettes";
 import { prepareReadingCopy, supportedLanguage } from "./locales/translations";
 
 // Apply saved appearance before the first React paint. Native recovery can
 // refine it later; local storage remains the authoritative immediate mirror.
+const rootElement = document.documentElement;
 let initialLanguage = "en";
 try {
   const saved = JSON.parse(localStorage.getItem("yomikura-settings") || "null")?.state;
   const dark = saved?.themeMode !== "light" && (saved?.themeMode !== "system" || matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("light-theme", !dark);
-  document.documentElement.classList.toggle("reduce-motion", saved?.reducedMotion === true);
-  document.documentElement.classList.toggle("high-contrast", saved?.highContrastMode === true);
-  applyPalette(document.documentElement, paletteFor(saved?.colorPalette ?? legacyPalette(saved?.accentColor)).id, dark, saved?.experience?.pureBlack === true);
+  rootElement.classList.toggle("light-theme", !dark);
+  rootElement.classList.toggle("reduce-motion", saved?.reducedMotion === true);
+  rootElement.classList.toggle("high-contrast", saved?.highContrastMode === true);
+  applyPalette(rootElement, saved?.colorPalette ?? legacyPalette(saved?.accentColor), dark, saved?.experience?.pureBlack === true);
   initialLanguage = supportedLanguage(saved?.language);
-} catch { applyPalette(document.documentElement, "ember", true); }
+} catch { applyPalette(rootElement, "ember", true); }
 
 const runningInTauri = "__TAURI_INTERNALS__" in window;
 
 // Both hosts share presentation. Lifecycle and service workers stay separate.
-document.documentElement.classList.add("web-room");
+rootElement.classList.add("web-room");
 void import("./app/webMotion").then(({ installWebMotion }) => {
   const dispose = installWebMotion();
   import.meta.hot?.dispose(dispose);

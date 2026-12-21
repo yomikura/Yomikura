@@ -6,6 +6,8 @@ export const profilesPacks = import.meta.glob<typeof english>(
   ["./profiles-*.ts", "!./profiles-en.ts"], { import: "default" },
 );
 
+export const unsupportedLogin = english.loginVersion;
+
 export function useProfileCopy(active: boolean) {
   const { language } = useTranslation();
   const load = profilesPacks["./profiles-" + language + ".ts"];

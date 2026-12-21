@@ -1,6 +1,23 @@
 import type english from "./profiles-en";
 
 export default {
+  loginHeading: "Iniciar sesión en una biblioteca protegida",
+  loginHelp: "Para Basic Auth o Simple Login,",
+  loginOpen: "abre Suwayomi",
+  loginContinue: "e inicia sesión allí. Después, vuelve a conectarte aquí.",
+  loginSame: "Para UI Login, abre Yomikura en la misma dirección web segura que tu biblioteca de Suwayomi.",
+  loginSigned: "Sesión iniciada. Puede que debas volver a entrar si la sesión caduca, cambias de perfil, recargas o reinicias.",
+  loginOut: "Cerrar sesión en Suwayomi",
+  loginMode: "Método de acceso",
+  loginGuide: "Al recargar o cambiar de perfil se cierra la sesión de UI Login. Los capítulos guardados se quedan en este dispositivo.",
+  loginLegacy: "Usa tu nombre de usuario y contraseña de Suwayomi mediante HTTPS.",
+  loginUser: "Nombre de usuario",
+  loginPassword: "Contraseña",
+  loginPending: "Iniciando sesión…",
+  loginSubmit: "Iniciar sesión en Suwayomi",
+  loginFailed: "No se pudo iniciar sesión. Comprueba la dirección de la biblioteca, el método de acceso y tus datos.",
+  loginVersion: "UI Login requiere una versión compatible de Suwayomi con una sola biblioteca.",
+  loginDetails: "Detalles técnicos",
   intro: "Guarda una dirección por biblioteca y cambia entre ellas aquí.",
   active: "Activo",
   switchTo: "Cambiar servidor",

@@ -174,7 +174,7 @@ try {
   const earlierBytes = earlierViews.reduce((sum,item) => sum + item.bytes,0);
   if (earlierViews.length !== 3 || earlierBytes > 15 * 1024) failures.push("Expected three lazy storage modules within 15 KiB together.");
   console.log("Storage and earlier libraries:", earlierBytes, "bytes");
-  const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|AboutSettingsPanel|useAboutCopy|PaletteLandscape|DesktopSignIn|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|AboutSettingsPanel|useAboutCopy|PaletteLandscape|DesktopSignIn|ProfileCopy|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const historyAndDownloadsBytes = javascript.filter(({ file }) => /^(HistoryPage|DownloadsPage|DownloadPresets|useJournalCopy)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const libraryRoutesBytes = javascript.filter(({ file }) => /^(LibraryPage|MangaDetailPage|bookActions|LibraryControls|useCoverAccent|libraryFacets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookDetailsCssBytes = sizes.filter(({ file }) => /^MangaDetailPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -207,7 +207,7 @@ try {
   console.log("Backup controls and schedule:", backupViewBytes, "bytes");
   const profilesPacks = javascript.filter(({ file }) => /^profiles-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestProfiles = Math.max(...profilesPacks.map(item => item.bytes));
-  if (profilesPacks.length !== 9 || largestProfiles > 2.5 * 1024) failures.push("Expected nine lazy profile translations within 2.5 KiB each.");
+  if (profilesPacks.length !== 9 || largestProfiles > 4 * 1024) failures.push("Expected nine lazy profile translations within 4 KiB each.");
   console.log("Largest profiles translation:", largestProfiles, "bytes");
   const archivePacks = javascript.filter(({ file }) => /^archive-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestArchive = Math.max(...archivePacks.map(item => item.bytes));
