@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 const backend = "http://127.0.0.1:45679";
-async function fixture(page: Page) {
+async function fixture(page: Page,language = "en") {
   const chapters = Array.from({ length: 80 }, (_, i) => ({ id: i + 1, mangaId: 10002, name: `Chapter ${i + 1}`, chapterNumber: i + 1, sourceOrder: i + 1, isRead: i < 50, isBookmarked: false, isDownloaded: false, lastPageRead: i < 50 ? 2 : 1, pageCount: 3, uploadDate: "2026-10-25", scanlator: "Fixture" }));
   let note = "Original note", notesOnline = true, writesOnline = true, refreshCount = 0;
   const noteWrites: string[] = [];
   const noteRevisions = new Map<string, string>();
-  await page.addInitScript((backend) => { if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: backend, mockMode: false, connectionStatus: "connected" } })); }, backend);
+  await page.addInitScript(({backend,language}) => { if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { language, serverBaseUrl: backend, mockMode: false, connectionStatus: "connected" } })); }, {backend,language});
   await page.route("**/api/graphql", async (route) => {
     const { query, variables = {}, operationName } = route.request().postDataJSON();
     const name = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1] || "ConnectionTest";
@@ -96,11 +96,12 @@ test("notes retain local edits across reload and require review before replacing
   await editor.evaluate((element: HTMLTextAreaElement) => { element.focus(); element.setSelectionRange(0, 8); });
   await page.getByRole("dialog", { name: "My notes", exact: true }).getByRole("button", { name: "Bold", exact: true }).click();
   await expect(editor).toHaveValue("**Original** note");
+  expect(await editor.evaluate((field: HTMLTextAreaElement)=>[field.selectionStart,field.selectionEnd])).toEqual([2,10]);
   await editor.fill("My local thoughts");
   await expect(page.getByRole("status").filter({ hasText: "Saved on this device. Sync" })).toBeVisible();
   await page.reload(); await open(); await expect(editor).toHaveValue("My local thoughts");
   state.setNotesOnline(false); await page.getByRole("button", { name: "Sync note", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Your library couldn’t be reached" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Sync could not be confirmed" })).toBeVisible();
   state.setNotesOnline(true); state.setNote("Changed on another device"); await page.getByRole("button", { name: "Sync note", exact: true }).click();
   await expect(page.locator(".yomi-note-conflict")).toContainText("Changed on another device"); expect(state.noteWrites).toEqual([]);
   await page.getByRole("button", { name: "Replace library note with mine", exact: true }).click();
@@ -149,4 +150,97 @@ test("disabled and selection-only chapter swipes never change read state", async
   expect(state.chapters[50]).toMatchObject({isRead:false,isBookmarked:false});
   await expect(page).toHaveURL(/manga\/10002$/);
   await session.detach();
+});
+
+const notesHeadings = {
+  en:"My notes", de:"Meine Notizen", es:"Mis notas", fr:"Mes notes", it:"Le mie note",
+  ja:"自分のメモ", ko:"내 메모", pt:"Minhas notas", ru:"Мои заметки", zh:"我的笔记",
+};
+for(const [language,heading] of Object.entries(notesHeadings)){
+  test("book note draft, failure and comparison · "+language,async({page},info)=>{
+    const copy=(await import("../../src/locales/notes/notes-"+language)).default;
+    const data=await fixture(page,language);
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto("/manga/10002");
+    const open=page.getByRole("button",{name:heading,exact:true});
+    await open.press("Enter");
+    const panel=page.getByRole("dialog",{name:heading,exact:true});
+    const field=panel.getByRole("textbox",{name:copy.forBook.replace("{title}","Comic actions fixture")});
+    const sync=panel.getByRole("button",{name:copy.sync,exact:true});
+    const status=panel.getByRole("status");
+    await expect(field).toHaveValue("Original note");
+    await field.fill("هذه ملاحظة");
+    await expect(field).toHaveCSS("direction","rtl");
+    await expect(status).toHaveText(copy.saved);
+    await expect(panel.getByRole("button",{name:copy.bold,exact:true})).toBeVisible();
+    data.setNotesOnline(false);
+    await sync.press("Enter");
+    await expect(status).toHaveText(copy.unconfirmed);
+    await expect(field).toHaveValue("هذه ملاحظة");
+    await expect(sync).toBeFocused();
+    data.setNotesOnline(true);
+    data.setNote("Other version");
+    await sync.press("Enter");
+    await expect(status).toHaveText(copy.review);
+    await expect(panel.getByRole("button",{name:copy.replace,exact:true})).toBeVisible();
+    expect(await panel.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    if (["de","ja","ru"].includes(language)) await page.screenshot({path:info.outputPath("notes.png")});
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+    await open.press("Enter");
+    await expect(field).toHaveValue("هذه ملاحظة");
+    expect(data.noteWrites).toEqual([]);
+  });
+}
+test("a delayed note sync retains keyboard focus and cannot be submitted twice",async({page})=>{
+  const data=await fixture(page);
+  await page.goto("/manga/10002");
+  await page.getByRole("button",{name:"My notes",exact:true}).click();
+  const editor=page.getByRole("textbox",{name:"A note for Comic actions fixture"});
+  await expect(editor).toHaveValue("Original note");
+  await editor.fill("New thought");
+  await expect(page.locator(".yomi-note-status")).toContainText("Saved on this device");
+  const sync=page.getByRole("button",{name:"Sync note",exact:true});
+  let release!:()=>void;
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  let sent=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName==="SaveBookNoteRevision"){sent++;await wait;}
+    await route.fallback();
+  });
+  try{
+    await sync.press("Enter");
+    await expect.poll(()=>sent).toBe(1);
+    await expect(sync).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(sync).toHaveAttribute("aria-busy","true");
+    await expect(editor).toHaveJSProperty("readOnly",true);
+    await editor.focus();
+  } finally {release();}
+  await expect(editor).toBeFocused();
+  await expect(page.locator(".yomi-note-status")).toContainText("Saved to your library and this device.");
+  await expect(editor).toBeEditable();
+  expect(sent).toBe(1);
+  expect(data.noteWrites).toEqual(["New thought"]);
+});
+
+test("failed draft storage keeps the text available without sending it to the library",async({page})=>{
+  const data=await fixture(page);
+  await page.goto("/manga/10002");
+  await page.getByRole("button",{name:"My notes",exact:true}).click();
+  const editor=page.getByRole("textbox",{name:"A note for Comic actions fixture"});
+  await expect(editor).toHaveValue("Original note");
+  await page.evaluate(()=>{
+    const put=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(...args){
+      if(this.transaction.db.name==="yomikura-book-notes")throw new DOMException("Full","QuotaExceededError");
+      return put.apply(this,args);
+    };
+  });
+  await editor.fill("Copy me");
+  await expect(page.locator(".yomi-note-status")).toContainText("Keep a copy");
+  await page.getByRole("button",{name:"Sync note",exact:true}).click();
+  await expect(editor).toBeEditable();
+  await expect(editor).toHaveValue("Copy me");
+  expect(data.noteWrites).toEqual([]);
 });

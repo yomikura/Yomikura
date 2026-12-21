@@ -33,7 +33,7 @@ void import("./app/webMotion").then(({ installWebMotion }) => {
 
 if (runningInTauri) {
   void import("./app/desktopQuit").then(({registerQuitCheckpoint}) => registerQuitCheckpoint())
-    .catch(() => console.warn("Desktop close coordination is unavailable."));
+    .catch(() => console.warn("Desktop quit handler failed"));
 }
 
 // Only the website uses a service worker. Windows already retires any worker
@@ -54,13 +54,13 @@ if ("serviceWorker" in navigator && runningInTauri) {
       .register("sw.js", { updateViaCache: "none" })
       .then(() => { window.dispatchEvent(new Event("yomikura:sw-ready")); })
       .catch((err) => {
-        console.error("ServiceWorker registration failed: ", err);
+        console.error("Worker registration failed", err);
       });
   });
 }
 
 const Tooltip = React.lazy(() => import("./components/ui/Tooltip").catch((error) => {
-  console.warn("Could not load tooltips", error);
+  console.warn("Tooltip load failed", error);
   return { default: () => null };
 }));
 
