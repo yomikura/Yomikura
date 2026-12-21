@@ -210,4 +210,10 @@ export default {
   bookCount: "{n} books",
   singleBook: "1 book",
   singleSuggestion: "1 suggestion",
+  deviceRecovery: "Device recovery",
+  serverBackups: "Automatic backups on Suwayomi",
+  backupSections: "Choose backup sections",
+  connectionTimeout: "Connection check timeout",
+  connectionRetry: "Retry a failed connection check once",
+  backupSchedule: "Device backup schedule",
 };

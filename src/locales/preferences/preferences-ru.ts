@@ -212,4 +212,10 @@ export default {
   bookCount: "Книг · {n}",
   singleBook: "1 книга",
   singleSuggestion: "1 вариант",
+  deviceRecovery: "Восстановление устройства",
+  serverBackups: "Автокопии на Suwayomi",
+  backupSections: "Выбрать разделы для копирования",
+  connectionTimeout: "Время ожидания проверки",
+  connectionRetry: "Повторить проверку один раз при ошибке",
+  backupSchedule: "Расписание копирования на устройство",
 } satisfies typeof english;

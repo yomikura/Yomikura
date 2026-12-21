@@ -74,7 +74,7 @@ const limits = {
   readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
-  settingsPageBytes: 191 * 1024, // duplicate scanner is budgeted with the lazy migration tools
+  settingsPageBytes: 171 * 1024, // includes the English connection profile prompts. Backups load separately.
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
   historyAndDownloadsBytes: 51 * 1024 + 512,
@@ -87,7 +87,8 @@ const limits = {
   startupAttemptsBytes: 3 * 1024,
   portableStorageBytes: 4 * 1024,
   conditionalProgressBytes: 2 * 1024,
-  deviceRecoveryBytes: 32 * 1024,
+  // Localized progress comparison and focus recovery. Keep the shared dialog capacity check below.
+  deviceRecoveryBytes: 35 * 1024,
   restoreToolsBytes: 8 * 1024,
   pageArchiveBytes: 5 * 1024,
   coverActionsBytes: 9 * 1024,
@@ -164,7 +165,7 @@ try {
   const readerPageBytes = javascript.filter(({ file }) => /^(ReaderPage|ReaderSync|HorizontalStrip|spreadExport)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readerPickerBytes = javascript.filter(({ file }) => /^ReaderChapterPicker-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readerChromeBytes = sizes.filter(({ file }) => /^ReaderPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|PaletteLandscape|BackupSchedulePanel|DesktopSignIn|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|PaletteLandscape|DesktopSignIn|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const historyAndDownloadsBytes = javascript.filter(({ file }) => /^(HistoryPage|DownloadsPage|DownloadPresets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const libraryRoutesBytes = javascript.filter(({ file }) => /^(LibraryPage|MangaDetailPage|bookActions|LibraryControls|useCoverAccent|libraryFacets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookDetailsCssBytes = sizes.filter(({ file }) => /^MangaDetailPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -188,6 +189,23 @@ try {
   const failures = [];
   const discoverControls = javascript.filter(({ file }) => /^DiscoverControls-[\w-]+\.js$/.test(path.basename(file)));
   if (discoverControls.length !== 1 || discoverControls[0].bytes > 7 * 1024) failures.push("Expected one shared lazy Discover controls chunk within 7 KiB.");
+  // Limit backup screens independently of other Settings routes and preserve startup caps.
+  const backupViews = javascript.filter(({ file }) => /^(BackupSettingsPanel|useBackupCopy|BackupSchedulePanel)-[\w-]+\.js$/.test(path.basename(file)));
+  const backupViewBytes = backupViews.reduce((sum,item) => sum + item.bytes, 0);
+  if (!backupViews.some(({ file }) => path.basename(file).startsWith("BackupSettingsPanel-")) || backupViewBytes > 29 * 1024) failures.push("Expected separate Backups view and schedule within 29 KiB.");
+  console.log("Backup controls and schedule:", backupViewBytes, "bytes");
+  const profilesPacks = javascript.filter(({ file }) => /^profiles-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestProfiles = Math.max(...profilesPacks.map(item => item.bytes));
+  if (profilesPacks.length !== 9 || largestProfiles > 2.5 * 1024) failures.push("Expected nine lazy profile translations within 2.5 KiB each.");
+  console.log("Largest profiles translation:", largestProfiles, "bytes");
+  const recoveryPacks = javascript.filter(({ file }) => /^recovery-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestRecovery = Math.max(...recoveryPacks.map(item => item.bytes));
+  if (recoveryPacks.length !== 9 || largestRecovery > 5 * 1024) failures.push("Expected nine lazy recovery translations within 5 KiB each.");
+  console.log("Largest recovery translation:", largestRecovery, "bytes");
+  const backupPacks = javascript.filter(({ file }) => /^backup-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const largestBackup = Math.max(...backupPacks.map(item => item.bytes));
+  if (backupPacks.length !== 9 || largestBackup > 9 * 1024) failures.push("Expected nine lazy backup translations within 9 KiB each.");
+  console.log("Largest backup translation:", largestBackup, "bytes");
   const collections = javascript.filter(({ file }) => /^collections-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestCollections = Math.max(...collections.map(item => item.bytes));
   if (collections.length !== 9 || largestCollections > 4 * 1024) failures.push("Expected nine lazy collection translations within 4 KiB each.");
@@ -233,7 +251,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];

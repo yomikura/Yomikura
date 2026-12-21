@@ -1,3 +1,5 @@
+import { useBackupCopy } from "../../locales/backup/useBackupCopy";
+import { usePreferenceCopy } from "../../locales/preferences/usePreferenceCopy";
 import { isTauri } from "../../stores/useSettingsStore";
 import { hasDesktopAuth } from "../../api/suwayomi/desktopAuth";
 import { backupOwner } from "../../api/suwayomi/backupOwner";
@@ -44,7 +46,9 @@ export function BackupSettingsPanel({
   restoreSavedBackup,
 }: BackupSettingsPanelProps) {
   const { mockMode, connectionStatus, backupIntervalHours, setBackupIntervalHours, lastScheduledBackupAt, scheduledBackupStatus, scheduledBackupError } = useSettingsStore();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const labels = usePreferenceCopy();
+  const { copy, message } = useBackupCopy();
   const [scheduleOpen,showSchedule] = useState(false);
   const [custom,customize] = useState(false);
   const [flags,select] = useState(libraryFlags);
@@ -82,8 +86,8 @@ export function BackupSettingsPanel({
       </div>
 
       {!isTauri() && <div className="room-coverage">
-        <div><strong>Library backup</strong><p>By default, books, collections, history, progress, bookmarks and tracker links.</p></div>
-        <div><strong>Device recovery</strong><p>Export notes, preferences and saved pages separately before clearing browser data.</p></div>
+        <div><strong>{copy.library}</strong><p>{copy.libraryHint}</p></div>
+        <div><strong>{labels.deviceRecovery}</strong><p>{copy.deviceHint}</p></div>
       </div>}
 
       {request?.kind === "backup" && <section className="yomi-content-surface space-y-2 p-4" aria-labelledby="opened-backup-title">
@@ -97,11 +101,11 @@ export function BackupSettingsPanel({
         </div>
       </section>}
       {backend && isTauri() && hasDesktopAuth(backend.serverBaseUrl) && <p className="text-sm text-slate-400">
-        Protected Desktop connections can receive server backups up to 32 MiB. If the safety copy is larger, restore stops before upload. Use the hosted reader on your server for larger archives.
+        {copy.limit}
       </p>}
       {openError && <p role="alert" className="text-sm text-red-400">{openError}</p>}
 
-      {isTauri() && <p className="text-sm text-slate-400">For automatic chapter checks, open <SettingsLink to="/settings/library">Library update preferences</SettingsLink>.</p>}
+      {isTauri() && <p className="text-sm text-slate-400"><SettingsLink to="/settings/library">{copy.updates}</SettingsLink></p>}
 
       {backupMessage && (
         <div role={backupMessage.kind === "error" ? "alert" : "status"} className={`flex items-start gap-3 rounded-md border p-4 text-sm ${
@@ -110,45 +114,46 @@ export function BackupSettingsPanel({
             : "border-yomi-jade/20 bg-yomi-jade/10 text-yomi-jade"
         }`}>
           <div>
-            <p className="font-medium">{backupMessage.kind === "success" ? "Success" : backupMessage.kind === "error" ? "Failed" : "In progress"}</p>
+            <p className="font-medium">{backupMessage.kind === "success" ? copy.success : backupMessage.kind === "error" ? copy.failure : copy.busy}</p>
             <p className="mt-1">{backupMessage.text}</p>
           </div>
         </div>
       )}
 
       <div className="rounded-xl border border-white/10 bg-ink-950/35 p-4">
-        <label htmlFor="backup-schedule" className="text-sm font-semibold text-slate-200">Device backup schedule</label>
+        <label htmlFor="backup-schedule" className="text-sm font-semibold text-slate-200">{labels.backupSchedule}</label>
         <p className="mt-1 text-xs leading-5 text-slate-400">
-          Yomikura checks for due device backups on startup and while open. Suwayomi has its own schedule and saves backups on the server while it runs.
+          {copy.deviceScheduleHint}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <ThemedSelect aria-label="Device backup schedule" id="backup-schedule" value={backupIntervalHours} onValueChange={(value) => setBackupIntervalHours(Number(value))} className="yomi-field min-w-52">
-            <option value={0}>Off</option>
-            <option value={12}>Every 12 hours</option>
-            <option value={24}>Daily</option>
-            <option value={168}>Weekly</option>
+          <ThemedSelect aria-label={labels.backupSchedule} id="backup-schedule" value={backupIntervalHours} onValueChange={(value) => setBackupIntervalHours(Number(value))} className="yomi-field min-w-52">
+            <option value={0}>{copy.off}</option>
+            <option value={12}>{copy.halfDay}</option>
+            <option value={24}>{copy.daily}</option>
+            <option value={168}>{copy.weekly}</option>
           </ThemedSelect>
           <span className="text-xs text-slate-400" role="status">
-            {scheduledBackupStatus === "running" ? "Creating device backup…" : scheduledBackupStatus === "error" ? `Device backup failed. ${scheduledBackupError}` : lastScheduledBackupAt ? `Last device backup: ${new Date(lastScheduledBackupAt).toLocaleString()}` : "No scheduled device backup yet"}
+            {scheduledBackupStatus === "running" ? copy.creating
+              : scheduledBackupStatus === "error" ? <>{copy.deviceFailed} {scheduledBackupError}</>
+              : lastScheduledBackupAt ? message("last", { date: new Date(lastScheduledBackupAt).toLocaleString(language) }) : copy.never}
           </span>
         </div>
       </div>
 
       {!mockMode && <details className="yomi-content-surface p-4" onToggle={e=>showSchedule(e.currentTarget.open)}>
-        <summary id="server-backup-schedule" className="cursor-pointer font-semibold">Automatic backups on Suwayomi</summary>
+        <summary id="server-backup-schedule" className="cursor-pointer font-semibold">{labels.serverBackups}</summary>
         {scheduleOpen && (backend?.libraryId && connectionStatus==="connected" ?
-          <Suspense fallback={<p>Checking schedule…</p>}><ServerSchedule key={backend.libraryId} backend={backend}/></Suspense>
-          : <p>Connect a verified library to view server backups.</p>)}
+          <Suspense fallback={<p>{copy.checking}</p>}><ServerSchedule key={backend.libraryId} backend={backend}/></Suspense>
+          : <p>{copy.connect}</p>)}
       </details>}
 
       <div className="space-y-3">
         {isTauri() && <p className="text-sm text-slate-400">
-          The default library backup includes books, collections, reading history, chapter progress, bookmarks and tracker links.
-          Use Device recovery for device settings, notes and downloaded chapters.
+          {copy.libraryHint} {copy.desktopHint}
         </p>}
         <label className="flex items-center gap-2 text-sm"><input id="backup-sections" type="checkbox" checked={custom} disabled={backupUnavailable}
-          onChange={e=>{customize(e.target.checked);setIncludeHost(false);select(libraryFlags);}}/>Choose backup sections</label>
-        {custom ? <Suspense fallback={<p>Loading sections…</p>}><SectionChoices value={flags} onChange={select} disabled={backupUnavailable}/></Suspense> : <div>
+          onChange={e=>{customize(e.target.checked);setIncludeHost(false);select(libraryFlags);}}/>{labels.backupSections}</label>
+        {custom ? <Suspense fallback={<p>{copy.loading}</p>}><SectionChoices value={flags} onChange={select} disabled={backupUnavailable}/></Suspense> : <div>
           <label className="flex items-start gap-2 text-sm text-slate-200">
             <input
               type="checkbox"
@@ -158,10 +163,10 @@ export function BackupSettingsPanel({
               onChange={(event) => setIncludeHost(event.target.checked)}
               aria-describedby="host-backup-detail"
             />
-            Include server settings and client metadata
+            {copy.host}
           </label>
-          <p id="host-backup-detail" className="ml-5 mt-1 text-xs leading-5 text-slate-400">
-            Use this option to recover a Suwayomi server. The file can contain private server configuration, so keep it private.
+          <p id="host-backup-detail" className="ms-5 mt-1 text-xs leading-5 text-slate-400">
+            {copy.hostHint}
           </p>
         </div>}
       </div>
@@ -181,7 +186,7 @@ export function BackupSettingsPanel({
           {t("create_backup")}
         </button>
 
-        <label className="yomi-button yomi-button-secondary flex-1 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+        <label className="yomi-button yomi-button-secondary flex-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-4 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
           {restoringBackup ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
           {t("upload_restore_backup")}
           <input
@@ -194,9 +199,9 @@ export function BackupSettingsPanel({
         </label>
       </div>
 
-      {mockMode && <p className="text-sm text-slate-400">Connect to Suwayomi to create or restore a backup.</p>}
+      {mockMode && <p className="text-sm text-slate-400">{copy.demo}</p>}
 
-      <button type="button" onClick={exportLibraryCsv} className="yomi-button yomi-button-secondary w-full sm:w-auto">Export library list as CSV</button>
+      <button type="button" onClick={exportLibraryCsv} className="yomi-button yomi-button-secondary w-full sm:w-auto">{copy.csv}</button>
       <SavedBackupsPanel busy={creatingBackup || restoringBackup} onRestore={restoreSavedBackup} />
       <Suspense fallback={<p role="status" className="text-sm text-slate-400">{t("loading_device_recovery")}</p>}><DeviceRecoveryPanel /></Suspense>
       <NotePortabilityPanel />

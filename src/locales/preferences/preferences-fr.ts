@@ -212,4 +212,10 @@ export default {
   bookCount: "{n} livres",
   singleBook: "1 livre",
   singleSuggestion: "1 suggestion",
+  deviceRecovery: "Récupération de l’appareil",
+  serverBackups: "Sauvegardes automatiques sur Suwayomi",
+  backupSections: "Choisir les sections à sauvegarder",
+  connectionTimeout: "Délai du test de connexion",
+  connectionRetry: "Réessayer une fois en cas d’échec",
+  backupSchedule: "Calendrier des sauvegardes de l’appareil",
 } satisfies typeof english;

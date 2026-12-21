@@ -1,4 +1,5 @@
-import { describeSections } from "../../api/suwayomi/backupFlags";
+import { useBackupCopy } from "../../locales/backup/useBackupCopy";
+import { useTranslation } from "../../hooks/useTranslation";
 import { backupOwner, checkBackupOwner } from "../../api/suwayomi/backupOwner";
 import { assertLibrarySession } from "../../api/suwayomi/librarySession";
 import { useEffect, useState } from "react";
@@ -13,6 +14,8 @@ import { progressBackend } from "../../api/suwayomi/backendIdentity";
 import { readLibraryIdentity } from "../../api/suwayomi/libraryIdentity";
 
 export function SavedBackupsPanel({ busy, onRestore }: { busy: boolean; onRestore: (file: File) => Promise<void> }) {
+  const { t, language } = useTranslation();
+  const { copy, describe, message: format } = useBackupCopy();
   const { serverBaseUrl, mockMode, connectionStatus } = useSettingsStore();
   const server = normalizeCacheServerUrl(serverBaseUrl);
   const client = useQueryClient();
@@ -49,30 +52,30 @@ export function SavedBackupsPanel({ busy, onRestore }: { busy: boolean; onRestor
     await onRestore(new File([new Uint8Array(bytes)], backup.fileName, { type: "application/gzip" }));
   };
 
-  return <section aria-label="Saved backups" className="space-y-3 border-t border-white/10 pt-5">
-    <h3 className="font-semibold text-slate-200">Saved backups</h3>
+  return <section aria-label={copy.saved} className="space-y-3 border-t border-white/10 pt-5">
+    <h3 className="font-semibold text-slate-200">{copy.saved}</h3>
     <p className="text-xs leading-5 text-slate-400">
-      {isTauri() ? "Copies are retained in this app’s backup folder." : "Copies are retained in this browser. Export a copy to keep it if browser data is cleared."}
-      {" "}Copies from earlier libraries are kept for recovery. Check the origin shown on each copy before restoring it. Device notes are a separate snapshot; review them before adding them to this library. Downloaded pages and Yomikura settings are not included.
+      {isTauri() ? copy.folderHint : copy.browserHint}
+      {" "}{copy.originHint}
     </p>
-    {isTauri() && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(openLibraryBackupFolder)}>Open backup folder</button>}
+    {isTauri() && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(openLibraryBackupFolder)}>{copy.folder}</button>}
     {(message || backups.error) && <p role="alert" className="text-sm text-red-400">{message || backupErrorMessage(backups.error)}</p>}
-    {!!backups.data?.skipped && <p role="alert">Some saved backup records are unreadable. The original files have been kept.</p>}
-    {identity.isError && <p role="status" className="text-sm text-slate-400">Backup origins could not be checked. You can still export your retained copies.</p>}
-    {backups.isPending && !mockMode ? <p className="text-sm text-slate-400">Loading saved backups…</p> : !backups.data?.records.length && <p className="text-sm text-slate-400">No saved backups for this server.</p>}
+    {!!backups.data?.skipped && <p role="alert">{copy.skipped}</p>}
+    {identity.isError && <p role="status" className="text-sm text-slate-400">{copy.originError}</p>}
+    {backups.isPending && !mockMode ? <p className="text-sm text-slate-400">{copy.loadingSaved}</p> : !backups.data?.records.length && <p className="text-sm text-slate-400">{copy.noSaved}</p>}
     <ul className="space-y-3">
       {backups.data?.records.map((backup) => <li key={backup.id} className="rounded-lg border border-white/10 p-3">
-        <p className="break-all text-sm font-medium text-slate-200">{backup.fileName}</p>
-        {backup.sections && <p className="text-xs text-slate-400">Requested sections · {describeSections(backup.sections)}</p>}
-        <p className="mt-1 text-xs text-slate-400">{!backup.libraryId ? "Earlier copy · library origin unverified" : connectionStatus !== "connected" || !identity.data ? "Library origin not checked" : identity.data.marker === backup.libraryId ? "Matches connected library" : "From another library · kept for recovery"}</p>
-        <p className="mt-1 text-xs text-slate-400">{backup.purpose === "safety" ? "Safety copy" : backup.purpose === "scheduled" ? "Automatic" : "Manual"} · {new Date(backup.createdAt).toLocaleString()} · {Math.ceil(backup.size / 1024)} KB</p>
+        <p className="break-all text-sm font-medium text-slate-200" dir="auto">{backup.fileName}</p>
+        {backup.sections && <p className="text-xs text-slate-400">{copy.requested} · {describe(backup.sections)}</p>}
+        <p className="mt-1 text-xs text-slate-400">{!backup.libraryId ? copy.earlier : connectionStatus !== "connected" || !identity.data ? copy.unchecked : identity.data.marker === backup.libraryId ? copy.match : copy.other}</p>
+        <p className="mt-1 text-xs text-slate-400">{backup.purpose === "safety" ? copy.safety : backup.purpose === "scheduled" ? copy.auto : copy.manual} · {new Date(backup.createdAt).toLocaleString(language)} · {Math.ceil(backup.size / 1024).toLocaleString(language)} KiB</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(() => exportLibraryBackup(server, backup.id))}>Export</button>
-          <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working || mockMode} onClick={() => void run(() => restore(backup))}>Restore</button>
-          {backup.notesSnapshot && <><button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(async () => downloadNoteExport((await readLibraryBackup(server, backup.id)).backup.notesSnapshot!, backup.fileName.replace(/\.tachibk$/, "-notes.json")))}>Export saved notes</button><button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working || mockMode} onClick={() => void run(async () => {
+          <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(() => exportLibraryBackup(server, backup.id))}>{copy.export}</button>
+          <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working || mockMode} onClick={() => void run(() => restore(backup))}>{copy.restore}</button>
+          {backup.notesSnapshot && <><button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(async () => downloadNoteExport((await readLibraryBackup(server, backup.id)).backup.notesSnapshot!, backup.fileName.replace(/\.tachibk$/, "-notes.json")))}>{copy.exportNotes}</button><button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working || mockMode} onClick={() => void run(async () => {
             const owner=backupOwner(), backend=progressBackend(server);
             if (!backup.libraryId || backup.libraryId!==backend.libraryId) throw new LibraryBackupError("Use the original library to import these notes, or export them for review.");
-            if (await confirm({ title: "Add missing notes from backup?", detail: "Book names and IDs must match the selected library. Existing device notes are kept; imported notes remain drafts. You can export saved notes to compare older versions.", confirmLabel: "Add missing notes" })) {
+            if (await confirm({ title: copy.addTitle, detail: copy.addHint, confirmLabel: copy.addNotes, cancelLabel: t("cancel") })) {
               checkBackupOwner(owner);
               const retained = (await readLibraryBackup(server, backup.id)).backup;
               if (retained.libraryId!==backend.libraryId) throw Error("The saved library changed. Review this copy again.");
@@ -81,12 +84,12 @@ export function SavedBackupsPanel({ busy, onRestore }: { busy: boolean; onRestor
               const result = await importNoteExport(retained.notesSnapshot!, backend, ()=>checkBackupOwner(owner));
               notify(`${result.added} notes added; ${result.kept} existing notes kept; ${result.unmatched} unmatched books skipped.`, "success");
             }
-          })}>Add missing notes</button></>}
+          })}>{copy.addNotes}</button></>}
           <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(async () => {
-            if (await confirm({ title: "Remove saved backup?", detail: `Remove “${backup.fileName}” from this device? Keep an exported recovery copy before removing it.`, confirmLabel: "Remove backup", danger: true })) {
+            if (await confirm({ title: copy.removeTitle, detail: format("removeFile", { file: "\u2068" + backup.fileName + "\u2069" }), confirmLabel: copy.removeConfirm, cancelLabel: t("cancel"), danger: true })) {
               await removeLibraryBackup(server, backup.id);
             }
-          })}>Remove</button>
+          })}>{copy.remove}</button>
         </div>
       </li>)}
     </ul>

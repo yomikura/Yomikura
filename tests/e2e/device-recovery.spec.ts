@@ -1,3 +1,5 @@
+import { translations } from "../../src/locales/translations";
+import type english from "../../src/locales/recovery/recovery-en";
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createRecoveryFile, describeRecoveryPage, openRecoveryFile } from "../../src/api/suwayomi/deviceRecoveryFormat";
@@ -12,18 +14,18 @@ const identity = { chapterId: 12, chapterName: "Recovery chapter", mangaId: 42, 
 const pages = [0, 1].map((index) => `${server}/api/v1/manga/42/chapter/1/page/${index}`);
 const bytes = async () => new Uint8Array(await readFile("public/demo/paper-garden-page.webp"));
 
-async function fixture(page: Page, rebuilt = false) {
+async function fixture(page: Page, rebuilt = false, language = "en") {
   const remote = { read:false, marker: rebuilt ? rebuiltMarker : marker, online: true, page: 0, ambiguous: false };
   const writes: { lastPageRead?: number; isRead?: boolean; id: number }[] = [];
-  await page.addInitScript(({ server, marker }) => {
-    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: server, mockMode: false, connectionStatus: "connected", themeMode: "dark" } }));
+  await page.addInitScript(({ server, marker, language }) => {
+    if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { language, serverBaseUrl: server, mockMode: false, connectionStatus: "connected", themeMode: "dark" } }));
     if (!localStorage.getItem("yomikura-library-sessions-v1")) localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [server]: { marker } }));
     const put = Cache.prototype.put;
     Cache.prototype.put = function (request, response) {
       if (String(request).includes("/page/1?") && String(request).includes("__yomi_recovery") && localStorage.getItem("fixture-quota")) throw new DOMException("Fixture full storage", "QuotaExceededError");
       return put.call(this, request, response);
     };
-  }, { server, marker: remote.marker });
+  }, { server, marker: remote.marker, language });
   await page.route(`${server}/api/graphql`, async (route) => {
     if (!remote.online) return route.abort("connectionrefused");
     const { operationName: name, variables } = route.request().postDataJSON();
@@ -213,3 +215,37 @@ test("a recovered read preserves the saved chapter bytes and leaves other editio
   expect(sideEffects).toEqual([]);
   expect(await digest()).toEqual(before);
 });
+
+for (const language of Object.keys(translations)) {
+  test("device recovery compares pages and preserves the file on Escape · " + language, async ({page}, info) => {
+    const copy: typeof english = (await import("../../src/locales/recovery/recovery-" + language)).default;
+    const { writes } = await fixture(page, false, language);
+    await page.setViewportSize({width:1024, height:768});
+    await page.goto("/settings/backup");
+    const picker = page.getByLabel(copy.open, {exact:true});
+    await expect(picker).toBeAttached();
+    const file = await archive();
+    await picker.setInputFiles({name:"fixture.yomirecovery",mimeType:file.type,buffer:Buffer.from(await file.arrayBuffer())});
+    await expect(page.getByRole("heading",{name:copy.staged,exact:true})).toBeVisible();
+    const review = page.getByRole("button",{name:copy.reviewFor.replace("{chapter}",identity.chapterName),exact:true});
+    await review.press("Enter");
+    const dialog = page.getByRole("alertdialog",{name:copy.applyTitle});
+    await expect(dialog).toContainText(copy.page.replace("{number}", "1"));
+    await expect(dialog).toContainText(copy.page.replace("{number}", "2"));
+    await expect(dialog).toContainText(copy.unmarked);
+    const cancel: Record<string,string> = { en:"Cancel", de:"Abbrechen", es:"Cancelar", fr:"Annuler", it:"Annulla", ja:"キャンセル", ko:"취소", pt:"Cancelar", ru:"Отмена", zh:"取消" };
+    await expect(dialog.getByRole("button", { name: cancel[language], exact: true })).toBeFocused();
+    if (["de","ru","ja"].includes(language)) await page.screenshot({path:info.outputPath("progress-"+language+".png")});
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(review).toBeFocused();
+    const remove = page.getByRole("button",{name:copy.remove,exact:true});
+    await remove.press("Enter");
+    await expect(page.getByRole("alertdialog",{name:copy.removeTitle})).toContainText(copy.removeHint);
+    await page.keyboard.press("Escape");
+    await expect(remove).toBeFocused();
+    await page.reload();
+    await expect(review).toBeEnabled();
+    expect(writes).toEqual([]);
+  });
+}

@@ -1,3 +1,6 @@
+import { translations } from "../../src/locales/translations";
+import type englishBackup from "../../src/locales/backup/backup-en";
+import type englishPrefs from "../../src/locales/preferences/preferences-en";
 import { chooseOption } from "./fixtures/themedSelect";
 import { chromium, expect, test, type BrowserContext } from "@playwright/test";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
@@ -9,13 +12,13 @@ const backend = "http://127.0.0.1:45679";
 const archive = gzipSync("Synthetic library backup fixture");
 const reviewRestore = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: "Choose what to restore" }).getByRole("button", { name: "Review restore" }).click();
 
-async function connectFixture(context: BrowserContext, options: { offline?: boolean; failStorage?: boolean; restoreFails?: boolean; expiredStatus?: boolean; missingSource?: string; invalidBackup?: boolean } = {}) {
+async function connectFixture(context: BrowserContext, options: { language?: string; offline?: boolean; failStorage?: boolean; restoreFails?: boolean; expiredStatus?: boolean; missingSource?: string; invalidBackup?: boolean } = {}) {
   const state = { flags:undefined as Record<string,boolean>|undefined, validations: 0, restores: 0, safetyVerifiedBeforeRestore: false, exports: 0, marker: "11111111-1111-4111-8111-111111111111",
     restoreState: options.expiredStatus ? null : options.restoreFails ? "FAILURE" : "SUCCESS" };
-  await context.addInitScript(({ backend, failStorage }) => {
+  await context.addInitScript(({ backend, failStorage, language }) => {
     if (!localStorage.getItem("yomikura-library-sessions-v1")) localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: "11111111-1111-4111-8111-111111111111" } }));
     if (!localStorage.getItem("yomikura-settings")) {
-      localStorage.setItem("yomikura-settings", JSON.stringify({ state: { serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", backupIntervalHours: 0 }, version: 0 }));
+      localStorage.setItem("yomikura-settings", JSON.stringify({ state: { language, serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", backupIntervalHours: 0 }, version: 0 }));
     }
     if (failStorage) {
       const original = indexedDB.open.bind(indexedDB);
@@ -24,7 +27,7 @@ async function connectFixture(context: BrowserContext, options: { offline?: bool
         return original(name, version);
       };
     }
-  }, { backend, failStorage: !!options.failStorage });
+  }, { backend, failStorage: !!options.failStorage, language: options.language ?? "en" });
   await context.route(`${backend}/**`, async (route) => {
     if (options.offline) return route.abort("connectionrefused");
     if (route.request().url().includes("/export/")) return route.fulfill({ contentType: "application/gzip", body: archive });
@@ -531,4 +534,116 @@ test("phone review sends one validation and final Cancel never starts a restore"
   await confirmation.getByRole("button",{name:"Cancel",exact:true}).click();
   await expect(confirmation).toHaveCount(0);
   expect([state.validations,state.restores,state.exports]).toEqual([1,0,0]);
+});
+
+for (const language of Object.keys(translations)) {
+  test("translated backup choices and cancelling a server-wide schedule · "+language, async ({context, page}, info) => {
+    const labels: typeof englishPrefs = (await import("../../src/locales/preferences/preferences-" + language)).default;
+    const copy: typeof englishBackup = (await import("../../src/locales/backup/backup-" + language)).default;
+    const state = await connectFixture(context, {language});
+    const settings = { backupInterval:0, backupTime:"01:15", backupTTL:14, autoBackupIncludeManga:true,
+      autoBackupIncludeCategories:true, autoBackupIncludeChapters:true, autoBackupIncludeHistory:true,
+      autoBackupIncludeTracking:true, autoBackupIncludeClientData:false, autoBackupIncludeServerSettings:false };
+    const writes: unknown[] = [];
+    await page.route(backend + "/api/graphql", async route => {
+      const {operationName,variables} = route.request().postDataJSON();
+      if (operationName === "BackupSchedule") return route.fulfill({json:{data:{aboutServer:{
+        name:"Suwayomi-Server",version:"v2.4.2373"},settings}}});
+      if (operationName === "SaveBackupSchedule") {
+        writes.push(variables.input);
+        return route.abort();
+      }
+      return route.fallback();
+    });
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto("/settings/backup");
+    await expect(page.locator("#backup-schedule")).toHaveAccessibleName(labels.backupSchedule);
+    const custom = page.getByRole("checkbox",{name:labels.backupSections,exact:true});
+    await custom.check();
+    const chapters = page.getByRole("checkbox",{name:copy.chapterProgress,exact:true});
+    await expect(chapters).toBeChecked();
+    const fields = page.locator("fieldset").filter({has:chapters}).last();
+    await fields.getByRole("checkbox").first().uncheck();
+    await expect(chapters).toBeDisabled();
+    await expect(page.getByRole("checkbox",{name:copy.links,exact:true})).toBeDisabled();
+    await custom.uncheck();
+    const search = page.locator('input[role="combobox"]');
+    await search.fill(labels.serverBackups);
+    await page.getByRole("option").filter({hasText:labels.serverBackups}).click();
+    const summary = page.locator("#server-backup-schedule");
+    await expect(summary).toBeFocused();
+    if (!await summary.evaluate(el => el.parentElement!.hasAttribute("open"))) await summary.press("Enter");
+    const schedule = page.getByRole("combobox",{name:copy.schedule,exact:true});
+    await chooseOption(schedule,"1");
+    await page.getByLabel(copy.time, {exact:true}).fill("06:45");
+    const review = page.getByRole("button",{name:copy.review,exact:true});
+    await review.press("Enter");
+    const confirm = page.getByRole("alertdialog", {name:copy.confirm,exact:true});
+    await expect(confirm).toContainText("06:45");
+    await expect(confirm).toContainText(copy.prune.replace("{days}", "14"));
+    await expect(confirm).toContainText(copy.everyone);
+    await expect(confirm).toContainText(copy.chapterProgress);
+    await expect(confirm.getByRole("button").first()).toBeFocused();
+    if (["de","ru","ja"].includes(language)) await page.screenshot({path:info.outputPath("schedule-"+language+".png")});
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(review).toBeFocused();
+    await expect(schedule).toHaveAttribute("data-value","1");
+    await expect(page.locator("#backup-schedule")).toHaveAttribute("data-value","0");
+    const cancel: Record<string,string> = { en:"Cancel", de:"Abbrechen", es:"Cancelar", fr:"Annuler", it:"Annulla", ja:"キャンセル", ko:"취소", pt:"Cancelar", ru:"Отмена", zh:"取消" };
+    const note = page.getByLabel(copy.notesImport, {exact: true});
+    await note.focus();
+    await note.setInputFiles({name:"notes.json",mimeType:"application/json",buffer:Buffer.from("Private note text, invalid file")});
+    await expect(page.getByText(copy.notesInvalid, {exact:true})).toBeVisible();
+    await expect(page.getByText(/Private note text/)).toHaveCount(0);
+    await expect(note).toBeFocused();
+    const fixture = { format: "yomikura-notes", version: 1, notes: [{ mangaId: 10001, title:"[Demo] The Paper Garden", value:"Keep this draft private." }] };
+    await note.setInputFiles({ name:"notes.json", mimeType:"application/json", buffer: Buffer.from(JSON.stringify(fixture)) });
+    const noteReview = page.getByRole("alertdialog", {name:copy.notesQuestion,exact:true});
+    await expect(noteReview).toContainText(copy.notesReview.replace("{count}", "1"));
+    await expect(noteReview.getByRole("button", { name: cancel[language], exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(noteReview).toHaveCount(0);
+    await expect(note).toBeFocused();
+    const exported = page.waitForEvent("download");
+    await page.getByRole("button",{name:copy.notesExport,exact:true}).click();
+    const path = await (await exported).path();
+    const {readFile} = await import("node:fs/promises");
+    expect(JSON.parse(await readFile(path!, "utf8")).notes).toEqual([]);
+    expect(writes).toEqual([]);
+    expect(state.exports + state.validations + state.restores).toBe(0);
+  });
+}
+
+test("backup views load only when needed and label saved data without sending it on Cancel", async ({context,page}) => {
+  const state = await connectFixture(context, {language:"de"});
+  const loads: string[] = [];
+  page.on("request", request => {
+    if (request.resourceType() === "script" && /\/(BackupSettingsPanel-|backup-[a-z]{2}-)/.test(request.url())) loads.push(request.url());
+  });
+  await page.goto("/settings/reader");
+  const search = page.locator('input[role="combobox"]');
+  await expect(search).toBeVisible();
+  expect(loads).toEqual([]);
+  const labels = (await import("../../src/locales/preferences/preferences-de")).default;
+  const copy = (await import("../../src/locales/backup/backup-de")).default;
+  await search.fill(labels.backupSchedule);
+  await page.getByRole("option").filter({hasText:labels.backupSchedule}).click();
+  await expect(page.locator("#backup-schedule")).toBeFocused();
+  const saved = page.getByRole("region", {name:copy.saved});
+  await expect(saved).toBeVisible();
+  expect(loads.filter(url => url.includes("BackupSettingsPanel-"))).toHaveLength(1);
+  expect(loads.filter(url => url.includes("/backup-de-"))).toHaveLength(1);
+  const create = page.locator("button").filter({hasText:"Sicherung erstellen"});
+  await create.click();
+  await expect(saved.getByText(copy.match)).toBeVisible();
+  const row = saved.getByRole("listitem");
+  await row.getByRole("button",{name:copy.remove,exact:true}).click();
+  const confirm = page.getByRole("alertdialog", {name:copy.removeTitle});
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirm).toHaveCount(0);
+  await expect(row).toHaveCount(1);
+  expect(state.exports).toBe(1);
+  expect(state.validations + state.restores).toBe(0);
 });

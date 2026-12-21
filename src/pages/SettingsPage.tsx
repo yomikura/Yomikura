@@ -1,3 +1,5 @@
+import { usePreferenceCopy } from "../locales/preferences/usePreferenceCopy";
+import { useProfileCopy } from "../locales/profiles/useProfileCopy";
 import {SettingsIndex} from "./SettingsIndex";
 import {signal as alertSignal} from "../notifications/signal";
 import { SettingsActivitySlot } from "../components/settings/SettingsActivity";
@@ -36,7 +38,7 @@ import { StorageLocations } from "../components/settings/StorageLocations";
 import { OfflineSettingsPanel } from "../components/settings/OfflineSettingsPanel";
 import { EarlierLibraryData } from "../components/settings/EarlierLibraryData";
 import { withRestoreLock, beginLibraryRestore, checkRestoreCanStart, recordLibraryRestore, finishLibraryRestore } from "../api/suwayomi/restoreIdentity";
-import { BackupSettingsPanel, type BackupMessage } from "../components/settings/BackupSettingsPanel";
+import type { BackupMessage } from "../components/settings/BackupSettingsPanel";
 import { useFeedback } from "../components/ui/FeedbackProvider";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { SettingsSearch } from "../components/settings/SettingsSearch";
@@ -62,6 +64,7 @@ import { useModalFocus } from "../hooks/useModalFocus";
 import { backupOwner, checkBackupOwner } from "../api/suwayomi/backupOwner";
 import { useDesktopAuthRevision } from "../api/suwayomi/desktopAuth";
 
+const BackupSettingsPanel = lazy(() => import("../components/settings/BackupSettingsPanel").then(module => ({default:module.BackupSettingsPanel})));
 const DesktopSignIn = lazy(() => import("../components/settings/DesktopSignIn"));
 const RestoreBackupDialog = lazy(() => import("../components/settings/RestoreBackupDialog"));
 const LibraryIdentityPanel = lazy(() => import("../components/settings/LibraryIdentityPanel"));
@@ -124,6 +127,8 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
 
 
   const activeTab = SETTINGS_TABS.includes(section as SettingsSection) ? section as SettingsSection : "appearance";
+  const sharedLabels = usePreferenceCopy();
+  const { copy: profileText, message: profileMessage } = useProfileCopy(activeTab === "connection");
   const [backupMessage, setBackupMessage] = useState<BackupMessage | null>(null);
   const [restoreDraft, setRestoreDraft] = useState<RestoreDraft | null>(null);
   const auth = useDesktopAuthRevision();
@@ -440,6 +445,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
   };
 
   const handleImportProfiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const returnFocus = e.currentTarget;
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -447,23 +453,32 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     const original = useSettingsStore.getState();
     void (async () => {
       try {
-        if (file.size > 1024 * 1024) throw Error("Choose a profile file smaller than 1 MiB.");
+        if (file.size > 1024 * 1024) throw Error(profileText.large);
         const incoming = profileList(JSON.parse(await file.text()));
-        const merge = await confirm({title:"Import server profiles", detail: "Found " + incoming.length + " profiles. Merge adds new addresses and skips existing IDs or addresses.",confirmLabel:"Merge profiles",cancelLabel:"Review overwrite"});
+        // Dismissal never requests an overwrite. Only an explicit review can reach the second prompt.
+        let review = false;
+        const merge = await confirm({
+          title: profileText.title,
+          returnFocus,
+          detail: profileMessage("hint", { count: incoming.length }),
+          confirmLabel: profileText.merge,
+          alternate: { label: profileText.review, select: () => { review = true; } },
+        });
+        if (!merge && !review) return;
         const {skipped,...plan} = importProfiles(original.profiles,incoming,merge,original.activeProfileId,managedProfileId(original));
         const changed = plan.activeProfileId !== original.activeProfileId || plan.serverBaseUrl !== original.serverBaseUrl;
-        if (!merge && !await confirm({title:"Overwrite remote profiles?",detail:"The managed library stays unchanged. Active address after import — " + plan.serverBaseUrl,confirmLabel:"Overwrite profiles",danger:true})) return;
+        if (!merge && !await confirm({returnFocus, title: profileText.overwriteTitle, detail: profileMessage("overwriteHint", { address: plan.serverBaseUrl }), confirmLabel: profileText.overwrite,danger:true})) return;
         const now = useSettingsStore.getState();
         if (original.profiles !== now.profiles || original.activeProfileId !== now.activeProfileId ||
             managedProfileId(original) !== managedProfileId(now) || original.serverBaseUrl !== now.serverBaseUrl ||
-            original.mockMode !== now.mockMode) throw Error("Profiles changed. Review the import again.");
+            original.mockMode !== now.mockMode) throw Error(profileText.changed);
         useSettingsStore.setState({...plan,...(changed && {connectionStatus:"disconnected" as const,errorMessage:""})});
         if (changed) queryClient.clear();
         setEditingProfileId(null);
         setIsAddingNew(false);
-        notify(skipped ? "Skipped " + skipped + " existing or managed profiles." : "Server profiles imported successfully.","success");
+        notify(skipped ? profileMessage("skipped", { count: skipped }) : profileText.done,"success");
       } catch (error) {
-        notify(error instanceof SyntaxError ? "Choose a valid profiles JSON file." : (error as Error).message,"error");
+        notify(error instanceof SyntaxError ? profileText.invalid : (error as Error).message,"error");
       }
     })();
   };
@@ -518,7 +533,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                   {t("server_profiles")}
                 </h2>
                 <p className="mt-2 text-sm text-slate-400">
-                  Switch between local, home, or cloud Suwayomi instances.
+                  {profileText.intro}
                 </p>
 
                 {/* Profiles stack */}
@@ -547,31 +562,31 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                         <div className="flex items-center gap-2 shrink-0 sm:justify-end">
                           {isActive ? (
                             <span className="rounded bg-yomi-jade/10 border border-yomi-jade/20 px-2 py-0.5 text-xs font-bold text-yomi-jade uppercase tracking-wider">
-                              Active
+                              {profileText.active}
                             </span>
                           ) : (
                             <button
                               onClick={() => handleSelectProfile(p.id)}
                               className="rounded bg-white/5 border border-white/5 px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition"
                             >
-                              Switch Server
+                              {profileText.switchTo}
                             </button>
                           )}
                           <button
                             onClick={() => startEditProfile(p)}
                             className="p-1.5 rounded hover:bg-white/5 text-slate-400 hover:text-slate-200 transition"
-                            aria-label={"Edit " + p.name + " profile"} data-tooltip="Edit Profile"
+                            aria-label={profileMessage("editNamed", { name: p.name })} data-tooltip={profileText.edit}
                           >
                             <Edit2 className="h-4 w-4" />
                           </button>
                           <button
                             onClick={async () => {
-                              if (await confirm({ title: "Delete server profile?", detail: `“${p.name}” will be removed. The server itself and its files are not changed.`, confirmLabel: "Delete profile", danger: true }) && useSettingsStore.getState().profiles.includes(p)) deleteProfile(p.id);
+                              if (await confirm({ title: profileText.removeTitle, detail: profileMessage("removeHint", { name: p.name }), confirmLabel: profileText.remove, danger: true }) && useSettingsStore.getState().profiles.includes(p)) deleteProfile(p.id);
                             }}
                             disabled={profiles.length <= 1 || p.id === managedLibraryProfileId}
                             className="p-1.5 rounded hover:bg-red-500/10 text-slate-400 hover:text-red-400 transition disabled:opacity-30 disabled:pointer-events-none"
-                            data-tooltip="Delete Profile"
-                            aria-label={`Delete ${p.name} profile`}
+                            data-tooltip={profileText.remove}
+                            aria-label={profileMessage("removeNamed", { name: p.name })}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -591,7 +606,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                     }}
                     className="mt-4 flex items-center justify-center gap-1.5 rounded-lg border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 transition"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add Server Profile
+                    <Plus className="h-3.5 w-3.5" /> {profileText.add}
                   </button>
                 )}
               </div>
@@ -601,19 +616,19 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                 <div className="rounded-md border border-white/10 bg-ink-900 p-6 shadow-panel">
                   <h2 className="text-base font-semibold text-white flex items-center gap-2">
                     {editingProfileId ? <Edit2 className="h-4 w-4 text-yomi-jade" /> : <Plus className="h-4 w-4 text-yomi-jade" />}
-                    {editingProfileId ? "Edit Server Profile" : "Add Server Profile"}
+                    {editingProfileId ? profileText.edit : profileText.add}
                   </h2>
                   <form onSubmit={editingProfileId ? handleSaveProfileEdit : handleAddNewProfile} className="mt-4 space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div>
                         <label className="block pb-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider" htmlFor="profile-name">
-                          Profile Name
+                          {profileText.name}
                         </label>
                         <input
                           id="profile-name"
                           type="text"
                           required
-                          placeholder="e.g. Home Server"
+                          placeholder={profileText.home}
                           value={profileNameInput}
                           onChange={(e) => setProfileNameInput(e.target.value)}
                           className="w-full rounded bg-ink-950 border border-white/10 px-3 py-2 text-xs text-slate-300 outline-none focus:border-yomi-jade/50 transition-colors"
@@ -621,7 +636,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                       </div>
                       <div>
                         <label className="block pb-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider" htmlFor="profile-url">
-                          Server URL
+                          {profileText.url}
                         </label>
                         <input
                           id="profile-url"
@@ -641,13 +656,13 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                         onClick={cancelProfileEdit}
                         className="rounded-lg border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 transition"
                       >
-                        Cancel
+                        {t("cancel")}
                       </button>
                       <button
                         type="submit"
                         className="rounded-lg bg-yomi-jade px-4 py-2 text-xs font-semibold text-ink-950 hover:bg-yomi-jade/90 transition"
                       >
-                        Save Profile
+                        {profileText.save}
                       </button>
                     </div>
                   </form>
@@ -661,7 +676,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                   {t("test_connection_for", { profile: activeProfile?.name ?? "" })}
                 </h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  Verify the reachability of the currently active Suwayomi server.
+                  {profileText.test}
                 </p>
 
                 <div className="mt-4 flex flex-col gap-3">
@@ -691,20 +706,20 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                   </div>
 
                   {activeProfile && !mockMode && activeProfile.id !== managedLibraryProfileId && <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <label>Connection check timeout
+                    <label>{sharedLabels.connectionTimeout}
                       <select className="yomi-field ml-2" id="connection-timeout" value={activeProfile.probeSeconds ?? 5}
                         onChange={event => {
                           const probeSeconds = Number(event.target.value);
                           useSettingsStore.setState(state => ({profiles:state.profiles.map(p => p.id === activeProfileId ? {...p,probeSeconds} : p)}));
                         }}>
-                        {[5,10,20,30].map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+                        {[5,10,20,30].map(seconds => <option key={seconds} value={seconds}>{profileMessage("seconds", { count: seconds })}</option>)}
                       </select>
                     </label>
                     <label className="flex items-center gap-2"><input type="checkbox" id="connection-retry" checked={activeProfile.retryProbe === true}
                       onChange={event => {
                         const retryProbe = event.target.checked;
                         useSettingsStore.setState(state => ({profiles:state.profiles.map(p => p.id === activeProfileId ? {...p,retryProbe} : p)}));
-                      }} />Retry a failed connection check once</label>
+                      }} />{sharedLabels.connectionRetry}</label>
                   </div>}
 
                   {connectionStatus === "error" && !mockMode && !isTauri() && showBrowserAddressHint(window.location.protocol,serverBaseUrl) && (
@@ -741,10 +756,10 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
               <div className="rounded-md border border-white/10 bg-ink-900 p-6 shadow-panel">
                 <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
                   <Download className="h-4.5 w-4.5 text-yomi-jade" />
-                  Portability: Backup Server Profiles
+                  {profileText.transfer}
                 </h3>
                 <p className="mt-1 text-xs text-slate-400">
-                  Export your Yomikura connection profiles to share them across devices, or import a previously exported backup file.
+                  {profileText.transferHint}
                 </p>
                 <div className="mt-4 flex flex-col sm:flex-row gap-3">
                   <button
@@ -752,16 +767,16 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                     className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-yomi-jade px-4 py-2.5 text-xs font-semibold text-ink-950 hover:bg-yomi-jade/90 transition"
                   >
                     <Download className="h-4 w-4" />
-                    Export Profiles
+                    {profileText.exportFile}
                   </button>
-                  <label className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer transition">
+                  <label className="focus-within:outline focus-within:outline-2 focus-within:outline-offset-4 flex-1 flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer transition">
                     <Upload className="h-4 w-4" />
-                    Import Profiles
+                    {profileText.importFile}
                     <input
                       type="file"
                       accept=".json"
                       onChange={handleImportProfiles}
-                      className="hidden"
+                      className="sr-only"
                     />
                   </label>
                 </div>
@@ -782,6 +797,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
           {activeTab === "browse" && <BrowseSettingsPanel />}
 
           {activeTab === "backup" && (
+            <Suspense fallback={<p role="status">{t("backups")}…</p>}>
             <BackupSettingsPanel
               key={JSON.stringify([serverBaseUrl,activeProfileId,auth,storageOwner?.libraryId])}
               backupMessage={backupMessage}
@@ -792,6 +808,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
               exportLibraryCsv={() => void exportLibraryCsv()}
               restoreSavedBackup={requestBackupRestore}
             />
+            </Suspense>
           )}
 
           {activeTab === "offline" && (

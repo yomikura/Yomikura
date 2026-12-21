@@ -35,7 +35,13 @@ export function Opening({message="wait_panel",close}:{message?:TranslationKey;cl
   },[]);
   useEffect(()=>{ref.current?.showModal()},[]);
   return createPortal(<dialog ref={ref} className="wait-dialog" aria-modal="true" aria-label={t(message)}
-    onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();close();}}>
+    onKeyDown={event => {
+      event.stopPropagation();
+      // A late module can replace this dialog before native cancel fires.
+      if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      close();
+    }} onCancel={e=>{e.preventDefault();close();}}>
     <Waiting message={message} quiet/>
     <button type="button" className="yomi-button yomi-button-secondary" onClick={close}>{t("cancel")}</button>
   </dialog>,document.querySelector(".yomi-privacy-content")??document.body);

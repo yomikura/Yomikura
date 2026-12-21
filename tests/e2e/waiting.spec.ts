@@ -133,3 +133,55 @@ for (const host of ["Web","Desktop"]) test(host+" search shows actual counts and
     await expect(page.getByText("Winter moon",{exact:true})).toBeVisible();
   } finally {gates.forEach(g=>g.release())}
 });
+
+test("Quick Open consumes Escape before a pending panel can take its place", async ({page})=>{
+  const gate = hold();
+  await page.route(/\/QuickOpen-.*\.js$/, async route => { await gate.wait; await route.continue(); });
+  await page.route("**/api/graphql", route => route.abort());
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{mockMode:true}})));
+  try {
+    await page.goto("/library");
+    const trigger = page.getByRole("button",{name:"Quick Open",exact:true});
+    await trigger.press("Enter");
+    const loading = page.locator(".wait-dialog");
+    const cancel = loading.getByRole("button",{name:"Cancel"});
+    await expect(cancel).toBeFocused();
+    await cancel.dispatchEvent("keydown", {key:"Escape", isComposing:true});
+    await expect(cancel).toBeFocused();
+    // Simulate the module arriving between keydown and the browser's dialog cancel event.
+    const handled = await cancel.evaluate(node => !node.dispatchEvent(
+      new KeyboardEvent("keydown", {key:"Escape", bubbles:true, cancelable:true})
+    ));
+    gate.release();
+    expect(handled).toBe(true);
+    await page.keyboard.press("Alt+3");
+    await expect(page).toHaveURL(/\/history$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  } finally { gate.release(); }
+});
+
+test("Library actions keep a stable readable target from the first frame", async ({page})=>{
+  await page.setViewportSize({width:1280,height:720});
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{mockMode:true}})));
+  await page.route("**/api/graphql",route=>route.abort());
+  await page.goto("/library");
+  const trigger = page.getByRole("button",{name:"Library actions",exact:true});
+  await trigger.evaluate(button=>{
+    const style=document.createElement("style");
+    style.textContent=".yomi-toolbar-panel {animation-play-state: paused!important}";
+    document.head.append(style);
+    button.click();
+  });
+  const smart = page.getByRole("button",{name:"Smart collections",exact:true});
+  const frames = await smart.evaluate(button=>{
+    const panel = button.closest(".yomi-toolbar-panel")!;
+    return [0,.5,1].map(fraction=>{
+      for (const motion of panel.getAnimations()) if (motion.effect) motion.currentTime = Number(motion.effect.getTiming().duration)*fraction;
+      return {top:button.getBoundingClientRect().top,opacity:getComputedStyle(panel).opacity};
+    });
+  });
+  expect(frames[0].opacity).toBe("1");
+  expect(new Set(frames.map(f=>f.top)).size).toBe(1);
+  await smart.click();
+  await expect(page.getByLabel("Collection name")).toBeFocused();
+});

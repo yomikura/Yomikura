@@ -216,3 +216,115 @@ test("compact setup keeps the login form reachable and shows the selected server
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({path:info.outputPath("connection-mobile.png")});
 });
+
+for (const method of ["Escape", "Cancel", "outside", "Enter", "merge"]) {
+  test("profile import only reviews replacement on explicit choice · " + method, async ({page,baseURL})=>{
+    await page.setViewportSize({width:1024,height:768});
+    const state = await setup(page,baseURL!,"/original");
+    const picker=page.locator('input[type=file][accept=".json"]').first();
+    const profiles=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.profiles);
+    const before=await profiles();
+    await picker.focus();
+    await picker.setInputFiles({name:"profiles.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify([
+      {id:"three",url:baseURL+"/new",name:"Third"},
+    ]))});
+    const dialog=page.getByRole("alertdialog",{name:"Import server profiles"});
+    await expect(dialog).toBeVisible();
+    if (method==="Escape") await page.keyboard.press("Escape");
+    if (method==="Enter") await page.keyboard.press("Enter");
+    if (method==="Cancel") await button(page,"Cancel").click();
+    if (method==="outside") await page.locator(".yomi-dialog-backdrop").click({position:{x:2,y:2}});
+    if (method==="merge") await button(page,"Merge profiles").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(picker).toBeFocused();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(await profiles()).toEqual(method==="merge"?[...before,{id:"three",name:"Third",url:baseURL+"/new"}]:before);
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.serverBaseUrl)).toBe(baseURL+"/original");
+    expect(state.wrong).toBe(0);
+  });
+}
+
+for (const language of ["en","es","fr","de","ja","pt","zh","ru","it","ko"]) {
+  test("profile replacement requires explicit review and preserves the selected library · "+language, async ({page,baseURL}, info)=>{
+    const copy: typeof import("../../src/locales/profiles/profiles-en").default = (await import("../../src/locales/profiles/profiles-"+language)).default;
+    await page.setViewportSize({width:1024,height:768});
+    await page.addInitScript(({language,url})=>localStorage.setItem("yomikura-settings",JSON.stringify({
+      version:0,state:{language,activeProfileId:"one",serverBaseUrl:url,mockMode:false,
+        profiles:[{id:"one",name:"Reading",url}]}
+    })),{language,url:baseURL+"/original"});
+    await page.route("**/api/graphql",route=>route.abort());
+    await page.goto("/settings/connection");
+    const picker=page.getByLabel(copy.importFile,{exact:true});
+    await picker.focus();
+    await picker.setInputFiles({name:"profiles.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify([
+      {id:"other",url:baseURL+"/new",name:"Third"},
+    ]))});
+    const dialog=page.getByRole("alertdialog",{name:copy.title,exact:true});
+    await expect(dialog.getByRole("button").first()).toBeFocused();
+    await expect(dialog.getByRole("button")).toHaveCount(3);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    if(["de","ja","ru"].includes(language)) await page.screenshot({path:info.outputPath("profiles-"+language+".png")});
+    await button(page,copy.review).press("Enter");
+    const next=page.getByRole("alertdialog",{name:copy.overwriteTitle,exact:true});
+    await expect(next).toContainText(baseURL+"/new");
+    await expect(next.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(picker).toBeFocused();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.serverBaseUrl)).toBe(baseURL+"/original");
+  });
+}
+
+// Simulate a second interaction changing this profile after the review opened.
+for (const replace of [false, true]) test("a changed profile invalidates pending import · replace=" + replace, async ({page, baseURL}) => {
+  const state = await setup(page, baseURL!, "/original");
+  const picker = page.getByLabel("Import Profiles", { exact: true });
+  await picker.setInputFiles({
+    name: "profiles.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify([{id: "three", name: "Third", url: baseURL + "/new"}])),
+  });
+  if (replace) await button(page, "Review overwrite").click();
+  const apply = button(page, replace ? "Overwrite profiles" : "Merge profiles");
+  await expect(apply).toBeVisible();
+  await page.locator("#connection-timeout").selectOption("20");
+  await apply.click();
+  await expect(page.getByText("Profiles changed. Review the import again.", { exact:true })).toBeVisible();
+  const stored = await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state);
+  expect(stored.activeProfileId).toBe("one");
+  expect(stored.serverBaseUrl).toBe(baseURL + "/original");
+  expect(stored.profiles.map((profile:{id:string})=>profile.id)).toEqual(["one","two"]);
+  expect(stored.profiles[0].probeSeconds).toBe(20);
+  expect(state.wrong).toBe(0);
+});
+
+test("closing profile review respects a newer focus target", async ({ page, baseURL }) => {
+  await setup(page, baseURL!, "/original");
+  const picker = page.getByLabel("Import Profiles", {exact:true});
+  await picker.focus();
+  await picker.setInputFiles({
+    name: "profiles.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify([{id: "three", name: "Third", url: baseURL + "/new"}])),
+  });
+  const dialog = page.getByRole("alertdialog");
+  const cancel = dialog.getByRole("button", {name:"Cancel",exact:true});
+  await expect(cancel).toBeFocused();
+  const focus = await cancel.evaluate(async node => {
+    const target = document.querySelector<HTMLSelectElement>("#connection-timeout")!;
+    const removed = new Promise<void>(resolve => {
+      const watch = new MutationObserver(() => {
+        if (node.isConnected) return;
+        watch.disconnect();
+        target.focus();
+        resolve();
+      });
+      watch.observe(document.body, {childList:true,subtree:true});
+    });
+    node.click();
+    await removed;
+    // Drain the deferred focus return queued by the click handler.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    return document.activeElement === target;
+  });
+  expect(focus).toBe(true);
+  await expect(dialog).toHaveCount(0);
+});

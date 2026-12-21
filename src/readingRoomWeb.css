@@ -364,12 +364,13 @@
   .web-room:not(.reduce-motion) .yomi-reader-seek input::-moz-range-thumb { transition:scale var(--room-feedback) var(--room-ease); }
   .web-room:not(.reduce-motion) .yomi-reader-seek input:is(:active,:focus-visible)::-moz-range-thumb { scale:1.22; }
   /* Web menus have one entrance and dismiss as soon as focus returns. */
+  /* Toolbar actions are available immediately. Keep their hit areas steady on reopen. */
   .web-room .yomi-toolbar-panel { transition:none; }
   /* The modal takes keyboard focus immediately. Keep its text at full contrast. */
   .web-room:not(.reduce-motion) #compact-destinations {
     animation:destinations-enter var(--room-feedback) var(--room-ease);
   }
-  .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.quick-open,.yomi-toolbar-panel:not([hidden]),.room-conditions[open] > div,.yomi-select-popup) {
+  .web-room:not(.reduce-motion) :is(.yomi-reader-start-paged,.yomi-reader-mode-hint,.yomi-toast,.quick-open,.room-conditions[open] > div,.yomi-select-popup) {
     animation:room-arrive var(--room-feedback) var(--room-ease);
   }
 

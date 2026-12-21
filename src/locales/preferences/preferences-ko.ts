@@ -212,4 +212,10 @@ export default {
   bookCount: "책 {n}권",
   singleBook: "책 1권",
   singleSuggestion: "추천 1개",
+  deviceRecovery: "기기 복구",
+  serverBackups: "Suwayomi 자동 백업",
+  backupSections: "백업 항목 선택",
+  connectionTimeout: "연결 확인 대기 시간",
+  connectionRetry: "연결 확인 실패 시 한 번 다시 시도",
+  backupSchedule: "기기 백업 일정",
 } satisfies typeof english;

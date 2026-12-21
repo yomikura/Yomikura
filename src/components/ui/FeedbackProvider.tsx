@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import {
   createContext,
   useCallback,
@@ -19,6 +20,8 @@ export interface ConfirmOptions {
   detail: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  returnFocus?: HTMLElement;
+  alternate?: { label: string; select: () => void };
   danger?: boolean;
 }
 
@@ -49,6 +52,7 @@ interface FeedbackContextValue {
 const FeedbackContext = createContext<FeedbackContextValue | null>(null);
 
 export function FeedbackProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [request, setRequest] = useState<ConfirmRequest | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [textRequest, setTextRequest] = useState<TextRequest | null>(null);
@@ -64,11 +68,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       current?.resolve(confirmed);
       return null;
     });
-    window.setTimeout(() => previousFocusRef.current?.focus(), 0);
+    const trigger = previousFocusRef.current;
+    window.setTimeout(() => {
+      if (document.activeElement === document.body && trigger?.isConnected) trigger.focus();
+    }, 0);
   }, []);
 
   const confirm = useCallback((options: ConfirmOptions) => {
-    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    previousFocusRef.current = options.returnFocus ?? document.activeElement as HTMLElement | null;
     return new Promise<boolean>((resolve) => setRequest({ ...options, resolve }));
   }, []);
 
@@ -165,10 +172,16 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               <h2 id={dialogTitleId}>{request.title}</h2>
               <p id={dialogDetailId}>{request.detail}</p>
             </div>
-            <div className="yomi-dialog-actions">
+            <div className="yomi-dialog-actions flex-wrap">
               <button ref={cancelRef} type="button" className="yomi-button yomi-button-secondary" onClick={() => closeConfirm(false)}>
-                {request.cancelLabel ?? "Cancel"}
+                {request.cancelLabel ?? t("cancel")}
               </button>
+              {request.alternate && (
+                <button type="button" className="yomi-button yomi-button-secondary"
+                  onClick={() => { request.alternate?.select(); closeConfirm(false); }}>
+                  {request.alternate.label}
+                </button>
+              )}
               <button type="button" className={`yomi-button ${request.danger ? "yomi-button-danger" : "yomi-button-primary"}`} onClick={() => closeConfirm(true)}>
                 {request.confirmLabel ?? "Continue"}
               </button>
@@ -185,7 +198,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               <input aria-label={textRequest.title} className="yomi-dialog-input" value={textValue} onChange={(event) => setTextValue(event.target.value)} />
             </div>
             <div className="yomi-dialog-actions">
-              <button type="button" className="yomi-button yomi-button-secondary" onClick={() => closeTextRequest(null)}>Cancel</button>
+              <button type="button" className="yomi-button yomi-button-secondary" onClick={() => closeTextRequest(null)}>{t("cancel")}</button>
               <button type="submit" className="yomi-button yomi-button-primary" disabled={!textValue.trim()}>{textRequest.confirmLabel ?? "Save"}</button>
             </div>
           </form>

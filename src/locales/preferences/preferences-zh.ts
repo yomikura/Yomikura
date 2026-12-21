@@ -212,4 +212,10 @@ export default {
   bookCount: "{n} 本书",
   singleBook: "1 本书",
   singleSuggestion: "1 条建议",
+  deviceRecovery: "设备恢复",
+  serverBackups: "Suwayomi 自动备份",
+  backupSections: "选择备份项目",
+  connectionTimeout: "连接检查超时",
+  connectionRetry: "连接检查失败时重试一次",
+  backupSchedule: "设备备份计划",
 } satisfies typeof english;
