@@ -565,3 +565,100 @@ it.each([false,true])("a recovered read only updates the reviewed chapter (lost 
     else expect(ops).toHaveLength(0);
   } finally {Reflect.deleteProperty(mocks.active.experience,"downloads");}
 });
+
+it("an older duplicate intent across seasons keeps only its independent bookmark edit",async()=>{
+  const peer=duplicateFixture();
+  peer.name="Season 2 Chapter 1";
+  const originalChapter={...chapter, chapterName:"Season 1 Chapter 1"};
+  servers.get(first.serverBaseUrl)!.name=originalChapter.chapterName;
+  await saveProgressIntent(first,{...reading(3), chapter:originalChapter});
+  const original=(await getProgressOperations(first))[0];
+  const identity={...chapter,chapterId:peer.id,chapterName:peer.name,sourceOrder:peer.sourceOrder};
+  const baseline={isRead:false,lastPageRead:2};
+  await saveProgressIntent(first,{kind:"reading",chapter:identity,baseline,patch:{isRead:true},
+    duplicateOf:{chapterId:12,epoch:original.epoch,sequence:original.sequence}});
+  await saveProgressIntent(first,{kind:"explicit",chapter:identity,baseline,patch:{isBookmarked:true}});
+  await synchronizeProgress(first);
+  expect(mocks.update.mock.calls.filter(([,input])=>input.id===13).map(([,input])=>input.patch)).toEqual([{isBookmarked:true}]);
+  expect(peer).toMatchObject({isRead:false,lastPageRead:2,isBookmarked:true});
+  expect((await getProgressHead(first,13))?.patch.isRead).toBe(false);
+  expect(await getProgressOperations(first)).toEqual([]);
+});
+
+it.each(["source", "target"] as const)("an unread reset of the %s while checking duplicate editions wins before dispatch", async side=>{
+  const peer=duplicateFixture();
+  const identity={...chapter, chapterId:13, chapterName:peer.name, sourceOrder:2};
+  const list=()=>({chapters:{totalCount:2,pageInfo:{hasNextPage:false},nodes:[servers.get(first.serverBaseUrl)!,peer]}});
+  mocks.peers.mockImplementationOnce(async()=>list()).mockImplementationOnce(async()=>{
+    await saveProgressIntent(first,{kind:"explicit",chapter:side==="source"?chapter:identity,
+      baseline:{isRead:true,lastPageRead:2},patch:{isRead:false,lastPageRead:0}});
+    return list();
+  });
+  await saveProgressIntent(first,reading(3));
+  await synchronizeProgress(first);
+  expect(mocks.peers).toHaveBeenCalledTimes(2);
+  expect(mocks.update.mock.calls.filter(([,input])=>input.id===13 && input.patch.isRead===true)).toEqual([]);
+  expect(peer.isRead).toBe(false);
+  expect((await getProgressHead(first,13))?.patch.isRead).toBe(false);
+  expect(await getProgressOperations(first)).toEqual([]);
+});
+
+it("a bookmark does not erase a previously acknowledged explicit unread choice", async()=>{
+  const peer=duplicateFixture();
+  const identity={...chapter,chapterId:13,chapterName:peer.name,sourceOrder:2};
+  await saveProgressIntent(first,{kind:"explicit", chapter:identity,baseline:{isRead:false,lastPageRead:2},patch:{isRead:false,lastPageRead:0}});
+  await synchronizeProgress(first);
+  await saveProgressIntent(first,{kind:"explicit", chapter:identity,baseline:{isRead:false,lastPageRead:0},patch:{isBookmarked:true}});
+  await synchronizeProgress(first);
+  await saveProgressIntent(first,reading(3));
+  await synchronizeProgress(first);
+  expect(peer).toMatchObject({isRead:false,isBookmarked:true,lastPageRead:0});
+});
+
+it("a reader can save a real page without inheriting an unverified duplicate read",async()=>{
+  const peer=duplicateFixture();
+  const identity={...chapter,chapterId:13,chapterName:peer.name,sourceOrder:2};
+  await saveProgressIntent(first,reading(3));
+  const original=(await getProgressOperations(first))[0];
+  await saveProgressIntent(first,{kind:"reading",chapter:identity,baseline:{isRead:false,lastPageRead:2},patch:{isRead:true},
+    duplicateOf:{chapterId:12,epoch:original.epoch,sequence:original.sequence}});
+  const opened=await projectChapterProgress(first,peer);
+  expect(opened.isRead).toBe(false);
+  await saveProgressIntent(first,{kind:"reading",chapter:identity,baseline:opened.progressBaseline,patch:{isRead:false,lastPageRead:1}});
+  await synchronizeProgress(first);
+  expect(peer).toMatchObject({isRead:false,lastPageRead:1});
+  expect((await getProgressHead(first,13))?.hasActivity).toBe(true);
+  expect(await getProgressOperations(first)).toEqual([]);
+});
+
+it("duplicate discovery does not overwrite a pending page on the other edition",async()=>{
+  const peer=duplicateFixture();
+  const identity={...chapter,chapterId:13,chapterName:peer.name,sourceOrder:2};
+  await saveProgressIntent(first,reading(3));
+  await saveProgressIntent(first,{kind:"reading",chapter:identity,baseline:{isRead:false,lastPageRead:2},patch:{isRead:false,lastPageRead:1}});
+  await synchronizeProgress(first);
+  expect(peer).toMatchObject({isRead:false,lastPageRead:1});
+  expect((await getProgressHead(first,13))?.hasActivity).toBe(true);
+  expect(await getProgressOperations(first)).toEqual([]);
+});
+
+it("only the latest intent supplies duplicate ownership across two bookmark edits",async()=>{
+  const peer=duplicateFixture();
+  const identity={...chapter,chapterId:13,chapterName:peer.name,sourceOrder:2};
+  const baseline={isRead:false,lastPageRead:2};
+  await saveProgressIntent(first,reading(3));
+  const original=(await getProgressOperations(first))[0];
+  await saveProgressIntent(first,{kind:"reading",chapter:identity,baseline,patch:{isRead:true},
+    duplicateOf:{chapterId:12,epoch:original.epoch,sequence:original.sequence}});
+  const bookmark=(isBookmarked:boolean)=>saveProgressIntent(first,{kind:"explicit",chapter:identity,baseline,patch:{isBookmarked}});
+  const draft=await bookmark(true);
+  expect(draft.accepted && draft.head.patch).toMatchObject({isRead:false,isBookmarked:true});
+  await saveProgressIntent(first,{kind:"reading",chapter:identity,baseline,patch:{isRead:true,lastPageRead:3}});
+  await bookmark(false);
+  const latest=(await getProgressOperations(first)).find(op=>op.chapter.chapterId===13);
+  expect(latest?.duplicateOf).toBeUndefined();
+  expect(latest?.patch).toMatchObject({isRead:true,lastPageRead:3,isBookmarked:false});
+  await synchronizeProgress(first);
+  expect(peer).toMatchObject({isRead:true,lastPageRead:3,isBookmarked:false});
+  expect(await getProgressOperations(first)).toEqual([]);
+});

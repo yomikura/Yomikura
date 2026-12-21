@@ -32,6 +32,8 @@ export type ProgressIntent = {
 };
 type StripHint = { epoch: number; page: number; fraction: number; sequence: number; revision: number; hash: string; stamp: number };
 export interface ProgressHead {
+  // Remains in force across bookmark and page-only edits until an actual completion.
+  explicitUnread?: boolean;
   // Advances on external changes, never on acknowledgement of our own write.
   stripRevision?: number;
   stripInvalidatedAt?: number;
@@ -118,8 +120,21 @@ async function transaction<T>(stores: string[], mode: IDBTransactionMode, work: 
   } finally { db.close(); }
 }
 
+// Pending duplicate completions are tentative. Do not let a reader opening
+// that chapter inherit a finished state before the server verifies it.
+// Consult the queued operation so older records need no migration.
+async function readingHead(tx: IDBTransaction, head: ProgressHead): Promise<ProgressHead> {
+  if (!head.patch.isRead || head.sequence <= head.acknowledgedSequence) return head;
+  const op = await read<ProgressOperation | undefined>(tx.objectStore("operations").get(head.sequence));
+  if (!op?.duplicateOf || op.entityKey !== head.entityKey) return head;
+  return { ...head, patch: { ...head.patch, isRead: op.baseline.isRead } };
+}
+
 export async function getProgressHead(backend: ProgressBackend, chapterId: number) {
-  return transaction(["heads"], "readonly", (tx) => read<ProgressHead | undefined>(tx.objectStore("heads").get(entityKey(backend, chapterId))));
+  return transaction(["heads", "operations"], "readonly", async tx => {
+    const head = await read<ProgressHead | undefined>(tx.objectStore("heads").get(entityKey(backend, chapterId)));
+    return head && readingHead(tx, head);
+  });
 }
 
 // A presentation-only update. Never queue, acknowledge, or mark a chapter read.
@@ -138,8 +153,11 @@ export async function writeStripHint(backend: ProgressBackend, chapterId: number
 
 export async function getProgressHeads(backend: ProgressBackend, includeEarlier = false) {
   const marker = backend.isDemo ? undefined : Object.prototype.hasOwnProperty.call(backend, "libraryId") ? backend.libraryId : rememberedLibrary(backend.serverBaseUrl)?.marker;
-  const heads = await transaction(["heads"], "readonly", (tx) => read<ProgressHead[]>(tx.objectStore("heads").index("backend").getAll(backend.key)));
-  return includeEarlier ? heads : heads.filter((head) => (head.libraryId ?? undefined) === marker);
+  return transaction(["heads", "operations"], "readonly", async tx => {
+    const heads = await read<ProgressHead[]>(tx.objectStore("heads").index("backend").getAll(backend.key));
+    const selected = includeEarlier ? heads : heads.filter(head => (head.libraryId ?? undefined) === marker);
+    return Promise.all(selected.map(head => readingHead(tx, head)));
+  });
 }
 export async function getEarlierProgress(currentServer?: string) {
   const heads = await transaction(["heads"], "readonly", (tx) => read<ProgressHead[]>(tx.objectStore("heads").getAll()));
@@ -155,10 +173,11 @@ type ServerPosition = ProgressIntent["baseline"] & { lastReadAt?: number };
 
 /** Only a fresh response with no pending local edits may replace an observed server baseline. */
 export async function observeChapterProgress(backend: ProgressBackend, chapter: ChapterProgressIdentity, state: ServerPosition, expectedVersion?: string, beforePageLoad?: ServerPosition) {
-  return transaction(["heads"], "readwrite", async (tx) => {
+  return transaction(["heads", "operations"], "readwrite", async (tx) => {
     if (!backend.isDemo) assertDeviceDataAddress(backend.serverBaseUrl, backend.libraryId);
     const store = tx.objectStore("heads");
-    const head = await read<ProgressHead | undefined>(store.get(entityKey(backend, chapter.chapterId)));
+    const stored = await read<ProgressHead | undefined>(store.get(entityKey(backend, chapter.chapterId)));
+    const head = stored && await readingHead(tx, stored);
     if (head && !backend.isDemo && head.libraryId !== rememberedLibrary(backend.serverBaseUrl)?.marker) return { head, stale: false };
     if (expectedVersion !== undefined && progressHeadVersion(head) !== expectedVersion) return { head, stale: true };
     if (!head || head.sequence > head.acknowledgedSequence) return { head, stale: false };
@@ -189,7 +208,7 @@ export async function observeChapterProgress(backend: ProgressBackend, chapter: 
       return { head, stale: false };
     }
     const baseline = { isRead: state.isRead, lastPageRead: state.lastPageRead };
-    const next: ProgressHead = { ...head, chapter, patch: { ...head.patch, ...baseline }, baseline, lastAcknowledged: state,
+    const next: ProgressHead = { ...head, chapter, explicitUnread: identityChanged || state.isRead ? undefined : head.explicitUnread, patch: { ...head.patch, ...baseline }, baseline, lastAcknowledged: state,
       epoch: head.epoch + (identityChanged || head.patch.isRead && !state.isRead ? 1 : 0),
       serverRevision: (head.serverRevision ?? 0) + 1,
       stripRevision: (head.stripRevision ?? 0) + 1, stripHint: undefined,
@@ -258,7 +277,9 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     const heads = tx.objectStore("heads");
     const operations = tx.objectStore("operations");
     const key = entityKey(backend, intent.chapter.chapterId);
-    const previous = await read<ProgressHead | undefined>(heads.get(key));
+    const stored = await read<ProgressHead | undefined>(heads.get(key));
+    const previous = stored && intent.kind === "reading" && !intent.duplicateOf
+      ? await readingHead(tx, stored) : stored;
     if (guard && !guard(previous)) return { head: previous!, accepted: false, reason: "changed" };
     if (intent.recoveryKey) {
       if (await read(tx.objectStore("recovered").getKey(intent.recoveryKey))) throw new AlreadyRecoveredProgress("This recovered update was already queued for synchronization.");
@@ -281,6 +302,11 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     if (intent.kind === "reading" && previous && !sameChapter && previousPending) return { head: previous, accepted: false, reason: "identity" };
     if (intent.kind === "reading" && (intent.epoch ?? 0) !== (previous?.epoch ?? 0) + (identityTransition ? 1 : 0)) return { head: previous!, accepted: false, reason: "epoch" };
     const pending = sameChapter && previous.sequence > previous.acknowledgedSequence;
+    const explicitUnread = sameChapter && (previous.explicitUnread ??
+      (previous.lastKind === "explicit" && previous.dirtyFields?.includes("isRead") && !previous.patch.isRead));
+    if (intent.duplicateOf && previous && (pending || explicitUnread)) {
+      return { head: previous, accepted: false, reason: "changed" };
+    }
     // The demo has no server copy. Its acknowledged head still owns fields
     // omitted by the next intent. Keep outgoing fields limited to actual edits.
     const useSaved = sameChapter && (backend.isDemo || previousPending);
@@ -294,7 +320,7 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     };
     const resetsReader = intent.kind === "explicit" && (intent.patch.isRead !== undefined || intent.patch.lastPageRead !== undefined);
     const epoch = (previous?.epoch ?? 0) + (resetsReader || identityTransition ? 1 : 0);
-    if (intent.kind === "reading" && sameChapter && pending && previous.lastKind === "reading" && !previous.hideHistory && JSON.stringify(previous.patch) === JSON.stringify(patch)) return { head: previous, accepted: true };
+    if (previous === stored && intent.kind === "reading" && sameChapter && pending && previous.lastKind === "reading" && !previous.hideHistory && JSON.stringify(previous.patch) === JSON.stringify(patch)) return { head: previous, accepted: true };
     const older = await read<ProgressOperation[]>(operations.index("entity").getAll(key));
     for (const operation of older) {
       if (operation.status !== "sending" && !(intent.kind === "reading" && operation.kind === "explicit")) operations.delete(operation.sequence);
@@ -305,7 +331,11 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     // its tracker work without becoming a new read/reset fence themselves.
     const bookmarkOnly = intent.kind === "explicit" && !resetsReader && intent.patch.isBookmarked !== undefined;
     const trackCompletion = intent.trackCompletion || bookmarkOnly && patch.isRead && older.some((item) => item.epoch === epoch && (item.kind === "reading" && !item.duplicateOf || item.trackCompletion) && item.patch.isRead);
-    const duplicateOf = intent.duplicateOf ?? (bookmarkOnly ? older.find((item) => item.epoch === epoch && item.duplicateOf)?.duplicateOf : undefined);
+    // Only inherit from the current head. A superseded bookmark may still be
+    // sending after an independent reader sample has replaced the inferred read.
+    const duplicateOf = intent.duplicateOf ?? (bookmarkOnly && pending
+      ? older.find(item => item.sequence === previous.sequence && item.epoch === epoch)?.duplicateOf
+      : undefined);
     const coalescedReading = bookmarkOnly && older.some((item) => item.epoch === epoch && (item.kind === "reading" || item.coalescedReading));
     const deleteAfterAck = (intent.kind === "reading" || coalescedReading) && patch.isRead && (
       intent.deleteAfterAck && !(sameChapter ? previous.patch.isRead : baseline.isRead)
@@ -324,6 +354,7 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     const sequence = Number(await read(operations.add(operation)));
     const head: ProgressHead = {
       entityKey: key, backend, libraryId, chapter: intent.chapter, epoch, sequence,
+      explicitUnread: !patch.isRead && (intent.kind === "explicit" && intent.patch.isRead === false || !!explicitUnread),
       acknowledgedSequence: previous?.acknowledgedSequence ?? 0, patch,
       baseline: sameChapter && pending ? previous.baseline : baseline,
       ...(sameChapter ? { lastAcknowledged: previous.lastAcknowledged } : {}),
@@ -350,7 +381,7 @@ export async function enqueueProgress(backend: ProgressBackend, intent: Progress
     if (guard && !guard(previous)) throw new Error("Reader no longer active");
     heads.put(head);
     if (intent.recoveryKey) await read(tx.objectStore("recovered").add(sequence, intent.recoveryKey));
-    return { head, accepted: true };
+    return { head: duplicateOf ? await readingHead(tx, head) : head, accepted: true };
   });
   if (result.accepted && result.head.hideHistory) historyVisibilityChanged();
   progressChanged(backend, result.accepted ? "queued" : "changed");

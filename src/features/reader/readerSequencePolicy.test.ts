@@ -1,3 +1,4 @@
+import { matchingReadEditions } from "../../api/suwayomi/duplicateRead";
 import { expect, it } from "vitest";
 import { DEFAULT_CHAPTER_POLICY } from "../manga/chapterPolicy";
 import { bookSequence, DEFAULT_SEQUENCE_CHOICES, selectReaderSequence } from "./readerSequencePolicy";
@@ -77,4 +78,21 @@ it("does not collapse extras, uncertain positions or interleave restarted season
 it("keeps the first-page artwork anchor on an unfinished release", () => {
   const items = chapters.map(c => ({ ...c, lastPageRead: 0, hasPosition: c.id === 3 }));
   expect(bookSequence(items, ranked, new Set()).map(c => c.id)).toEqual([2,3,5,6]);
+});
+
+it.each([
+  ["Season 1 Chapter 1","Season 2 Chapter 1"],
+  ["Volume 1 Season 1 Chapter 1","Volume 1 Season 2 Chapter 1"],
+  ["S1 Ch. 1","S2 Ch. 1"],
+  ["Vol 1 Ch. 1","Ch. 1"],
+  ["Season 2 Ch. 1","Season 2 Ch. 1 Extra"],
+])("keeps automatic reads separate for %s and %s",(a,b)=>{
+  const source={id:1,sourceOrder:1,chapterNumber:1,name:a};
+  expect(matchingReadEditions([source,{...source,id:2,sourceOrder:2,name:b}],source)).toEqual([]);
+});
+
+it.each([["", "Season 2 ", ""], ["S1 ", "S2 ", "S1 "]])("does not bridge a conflicting section inside an equal-number run", (...names)=>{
+  const chapters=names.map((name,i)=>({id:i+1,name:name+"Chapter 1",sourceOrder:i+1,chapterNumber:1}));
+  const reversed=[...chapters].reverse();
+  for (const origin of chapters) expect(matchingReadEditions(reversed,origin)).toEqual([]);
 });

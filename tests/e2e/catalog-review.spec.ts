@@ -546,3 +546,45 @@ for (const language of Object.keys(translations)) for (const desktop of [false, 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+for(const desktop of [false,true]) for(const reduce of [false,true]) {
+  test("source pin follows its group and keeps keyboard focus · desktop="+desktop+" reduce="+reduce,async({page},info)=>{
+    if(desktop) await desktopPreview(page,1024,768,"dark");
+    await page.emulateMedia({reducedMotion: reduce?"reduce":"no-preference"});
+    await page.addInitScript(({server,reduce})=>localStorage.setItem("yomikura-settings",JSON.stringify({
+      version:0,state:{serverBaseUrl:server,mockMode:false,connectionStatus:"connected",activeProfileId:"one",
+        profiles:[{id:"one",name:"First",url:server}],reducedMotion:reduce,themeMode:"light",colorPalette:"forest"}
+    })),{server,reduce});
+    const { log }=await setup(page,{openCatalog:false});
+    await page.goto("/browse/sources");
+    const pin=button(page,"Pin Green"), unpin=button(page,"Unpin Green");
+    await expect(pin).toBeVisible();
+    await page.evaluate(()=>{
+      const moves:string[]=[];
+      (window as any).moves=moves;
+      const animate=Element.prototype.animate;
+      Element.prototype.animate=function(frames,options){
+        if(this.closest(".yomi-source-catalog")) moves.push(this.tagName + ":" + this.textContent);
+        return animate.call(this,frames,options);
+      };
+    });
+    await pin.press("Enter");
+    await expect(unpin).toBeFocused();
+    await expect(unpin).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByRole("region",{name:"Pinned sources",exact:true}).getByRole("link",{name:"Browse Green"})).toBeVisible();
+    expect(await page.evaluate(()=>(window as any).moves.some((name:string)=>/^(A|BUTTON):/.test(name)))).toBe(false);
+    await unpin.press("Space");
+    await expect(pin).toBeFocused();
+    await expect(pin).toHaveAttribute("aria-pressed","false");
+    expect(await page.evaluate(()=>(window as any).moves.some((name:string)=>name.includes("Green")))).toBe(!reduce);
+    await pin.press("Space");
+    await expect(unpin).toBeFocused();
+    expect(log.writes).toEqual([]);
+    await expect(page.getByRole("button",{name:/uninstall/i})).toHaveCount(0);
+    if(reduce) await page.screenshot({path:info.outputPath("pinned-"+(desktop?"desktop":"web")+".png")});
+    await page.locator('[data-nav-destination="history"]:visible').first().click();
+    await expect(page).toHaveURL(/history$/);
+    await page.locator('[data-nav-destination="discover"]:visible').first().click();
+    await expect(unpin).toBeVisible();
+  });
+}

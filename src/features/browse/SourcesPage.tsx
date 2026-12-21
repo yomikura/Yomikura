@@ -9,7 +9,7 @@ import { ThemedSelect } from "../../components/ui/ThemedSelect";
 import { FetchSourceMangaType } from "../../api/graphql/generated/graphql";
 import { MangaCard, catalogMembership } from "./SearchResultActions";
 import { LibraryCover } from "../../components/library/LibraryCover";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Globe, Settings, Pin, PinOff, X, Compass, Puzzle, RadioTower, Search, ArrowRight } from "lucide-react";
@@ -106,6 +106,35 @@ function Sources({ backend }: { backend: ProgressBackend }) {
     if (scope) pinnedIds.forEach(id => params.append("source", id));
     navigate("/browse/search?" + params);
   };
+  const directory = useRef<HTMLDivElement>(null);
+  const movingPin = useRef<{ id:string; top:number; keyboard:boolean }>();
+  useLayoutEffect(() => {
+    const move = movingPin.current;
+    movingPin.current = undefined;
+    if (!move || !directory.current) return;
+    // A move between groups replaces the row. Follow the same source ID even
+    // when names repeat, without scrolling a pointer user away from the list.
+    const target = Array.from(directory.current.querySelectorAll<HTMLButtonElement>("[data-source-pin]"))
+      .find(button => button.dataset.sourcePin === move.id);
+    const row = target?.closest<HTMLElement>(".yomi-catalog-item");
+    if (!target || !row) return;
+    const offset = move.top - target.getBoundingClientRect().top;
+    if (move.keyboard && document.activeElement === document.body) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+    if (!offset || useSettingsStore.getState().reducedMotion ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Animate the artwork and name only. Keep the hit areas still for reversal.
+    const distance = Math.max(-24, Math.min(24, offset));
+    for (const part of row.querySelectorAll<HTMLElement>(".yomi-catalog-icon, .yomi-catalog-copy")) {
+      part.animate(
+        [{ translate: "0 " + distance + "px" }, { translate: "none" }],
+        { duration: 180, easing: "cubic-bezier(.2,.7,.2,1)" },
+      );
+    }
+  }, [pins]);
+
   const sourceRows = (items: SourceSummary[]) => <div className="yomi-catalog yomi-source-catalog">{items.map((source) => {
     const id = String(source.id), pinned = pins.includes(id);
     const icon = source.iconUrl ? source.iconUrl.startsWith("http") ? source.iconUrl : `${backend.serverBaseUrl}${source.iconUrl.startsWith("/") ? "" : "/"}${source.iconUrl}` : undefined;
@@ -116,12 +145,15 @@ function Sources({ backend }: { backend: ProgressBackend }) {
       </Link>
       {source.supportsLatest && <Link className="yomi-utility-button yomi-source-latest" to={`/browse/${id}?listing=latest`} aria-label={named(copy.latestFrom, source.name)}>{copy.latest}</Link>}
       {source.isConfigurable && <Link to={`/browse/source/${id}/settings`} className="yomi-utility-button" aria-label={named(copy.preferences, source.name)}><Settings aria-hidden="true" /></Link>}
-      <button type="button" className={`yomi-utility-button ${pinned ? "is-pinned" : ""}`} aria-pressed={pinned} aria-label={named(pinned ? copy.unpin : copy.pin, source.name)} onClick={() => toggleSourcePin(key, id, pins)}>{pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}</button>
+      <button type="button" className={`yomi-utility-button ${pinned ? "is-pinned" : ""}`} aria-pressed={pinned} aria-label={named(pinned ? copy.unpin : copy.pin, source.name)} data-source-pin={id} onClick={event => {
+        movingPin.current = { id, top: event.currentTarget.getBoundingClientRect().top, keyboard: event.detail === 0 };
+        toggleSourcePin(key, id, pins);
+      }}>{pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}</button>
     </div>;
   })}</div>;
   if (sourcesQuery.isPending) return <div className="yomi-workspace"><Waiting message="loading_sources" shape="rows"/></div>;
   if (sourcesQuery.isError) return <div className="yomi-workspace"><div className="yomi-route-empty"><Globe aria-hidden="true" /><h2>{t("sources_unavailable")}</h2><p>{t("discover_search_hint")}</p><button className="yomi-button yomi-button-primary" onClick={() => void sourcesQuery.refetch()}>{t("retry")}</button><SettingsLink className="yomi-button yomi-button-secondary" to="/settings/connection">{t("connection_settings")}</SettingsLink></div></div>;
-  return <div className="yomi-workspace discover">
+  return <div ref={directory} className="yomi-workspace discover">
     <header className="yomi-workspace-head"><div><h1>{t("discover")}</h1></div><div className="flex flex-wrap items-center justify-end gap-2">
       {installed.length > 0 && <button className="yomi-button yomi-button-secondary" aria-haspopup="dialog"
         onClick={() => setOrganizing(true)}>{copy.visibility}{visibility.length ? " · " + sources.length + "/" + installed.length : ""}</button>}

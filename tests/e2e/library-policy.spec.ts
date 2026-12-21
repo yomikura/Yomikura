@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 const first = "http://127.0.0.1:45677", second = "http://127.0.0.1:45678";
 test.use({ serviceWorkers: "block" });
-async function fixture(page: Page, options: { reject?: boolean; running?: boolean; delayedPolicy?: boolean; schedule?: boolean } = {}) {
+async function fixture(page: Page, options: { language?: string; reject?: boolean; running?: boolean; delayedPolicy?: boolean; schedule?: boolean } = {}) {
   const libraries = new Map([first, second].map((url, index) => [url, { settings: { globalUpdateInterval: index ? 24 : 12, excludeUnreadChapters: false, excludeNotStarted: false, excludeCompleted: false, updateMangas: false }, categories: { nodes: [{ id: 0, name: "Default", order: 0, default: false, includeInUpdate: "UNSET", includeInDownload: "UNSET" }, { id: 1, name: "Reading", order: 1, default: false, includeInUpdate: "UNSET", includeInDownload: "UNSET" }] }, running: !!options.running, startedAt: 0 }]));
   const writes: { url: string; operation: string; patch: any }[] = []; let release!: () => void, waiting = false;
   const pending = new Promise<void>((resolve) => { release = resolve; });
   async function attach(client: Page) {
-  await client.addInitScript(({ first, second, schedule }) => { if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { serverBaseUrl: first, mockMode: false, connectionStatus: "connected", libraryUpdateIntervalHours: schedule ? 6 : 0, activeProfileId: "first", profiles: [{ id: "first", name: "First library", url: first }, { id: "second", name: "Second library", url: second }] } })); }, { first, second, schedule: options.schedule });
+  await client.addInitScript(({ first, second, schedule, language }) => { if (!localStorage.getItem("yomikura-settings")) localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { language, serverBaseUrl: first, mockMode: false, connectionStatus: "connected", libraryUpdateIntervalHours: schedule ? 6 : 0, activeProfileId: "first", profiles: [{ id: "first", name: "First library", url: first }, { id: "second", name: "Second library", url: second }] } })); }, { first, second, schedule: options.schedule, language:options.language ?? "en" });
   await client.route("**/api/graphql", async (route) => {
     const url = new URL(route.request().url()).origin, library = libraries.get(url); if (!library) return route.abort("connectionrefused");
     const { query, operationName, variables = {} } = route.request().postDataJSON(), name = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1]; let data: unknown;
@@ -243,4 +243,110 @@ test("desktop smooth pulls refresh on release without a click, unlike wheel tick
   await expect(bubble).toHaveCSS("height","36px");
   await expect(bubble).toHaveText("");
   await expect.poll(()=>data.writes.map(w=>w.patch)).toEqual([{categories:[0]}]);
+});
+
+for (const language of ["en","es","fr","de","ja","pt","zh","ru","it","ko"]) {
+  test("library defaults and collection results follow the chosen language · " + language, async ({page}, info) => {
+    const copy: typeof import("../../src/locales/policy/policy-en").default = (await import("../../src/locales/policy/policy-"+language)).default;
+    const labels: typeof import("../../src/locales/preferences/preferences-en").default = (await import("../../src/locales/preferences/preferences-"+language)).default;
+    await page.setViewportSize({ width:1024, height:768 });
+    const data=await fixture(page, { language, schedule:true });
+    await page.goto("/settings/library");
+    const interval=page.getByRole("combobox",{name:labels.policyInterval,exact:true});
+    await expect(interval).toContainText(copy.interval.replace("{hours}", "12"));
+    const toggle=page.getByRole("checkbox",{name:copy.completed,exact:true});
+    await expect(toggle).toHaveAccessibleDescription(copy.completedHint);
+    await expect(page.locator("#library-duplicates")).toHaveAccessibleDescription(copy.duplicatesHint);
+    if (["ru","de","ja"].includes(language)) await page.screenshot({path:info.outputPath("library-"+language+".png")});
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked();
+    const main=page.getByRole("region",{name:copy.title,exact:true});
+    await expect(main.getByRole("status").filter({hasText:copy.saved})).toBeVisible();
+    const group=page.getByRole("group",{name:"Reading",exact:true});
+    const update=group.getByRole("combobox",{name:copy.named.replace("{action}",copy.updates).replace("{name}","Reading"),exact:true});
+    await update.press("Enter");
+    await page.getByRole("option",{name:copy.exclude,exact:true}).click();
+    await expect(group.getByRole("status")).toHaveText(copy.collectionSaved);
+    await expect(main.getByRole("status").filter({hasText:copy.saved})).toBeVisible();
+    expect(data.writes.map(r=>r.operation)).toEqual(["SetLibraryPolicy","SetCollectionPolicy"]);
+    expect(data.libraries.get(first)!.categories.nodes[1].includeInUpdate).toBe("EXCLUDE");
+    expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    if (["ru","de","ja"].includes(language)) await page.screenshot({path:info.outputPath("collections-"+language+".png")});
+  });
+}
+
+for (const move of [false,true]) test("library settings retry respects keyboard intent · move=" + move, async ({page})=>{
+  await fixture(page);
+  let count=0;
+  let release!:()=>void;
+  const gate = new Promise<void>(resolve=>release=resolve);
+  await page.route("**/api/graphql",async route=>{
+    if (route.request().postDataJSON().operationName !== "GetLibraryPolicy") return route.fallback();
+    if (++count===1) return route.fulfill({json:{data:null, errors:[{message:"fixture error"}]}});
+    await gate;
+    return route.fallback();
+  });
+  try {
+    await page.goto("/settings/library");
+    const retry=page.getByRole("button",{name:"Retry library preferences"});
+    await retry.press("Enter");
+    await expect(retry).toHaveAttribute("aria-disabled","true");
+    await expect(retry).toBeFocused();
+    await retry.press("Enter");
+    const other=page.locator("#library-duplicates");
+    if(move) await other.focus();
+    release();
+    const interval=page.locator("#library-automatic-checks");
+    await expect(interval).toBeVisible();
+    await expect(move?other:interval).toBeFocused();
+    expect(count).toBe(2);
+  }finally{ release(); }
+});
+
+test("a rejected collection change stays with that collection", async ({page})=>{
+  await fixture(page,{reject:true});
+  await page.goto("/settings/library");
+  const group=page.getByRole("group",{name:"Reading",exact:true});
+  const add=group.getByRole("checkbox");
+  await add.click();
+  await expect(group.getByRole("status")).toContainText("couldn’t confirm");
+  await expect(add).not.toBeChecked();
+  await expect(page.getByRole("region",{name:"Library updates",exact:true})).not.toContainText("couldn’t confirm");
+});
+
+
+test("a collection rule can save while a library change is still pending", async ({page})=>{
+  const data=await fixture(page,{delayedPolicy:true});
+  try {
+    await page.goto("/settings/library");
+    const main=page.getByRole("region",{name:"Library updates",exact:true});
+    const collection=page.getByRole("group",{name:"Reading",exact:true});
+    await main.getByRole("checkbox",{name:"Skip completed publications"}).click();
+    await expect.poll(data.waiting).toBe(true);
+    await collection.getByRole("checkbox").click();
+    await expect(collection.getByRole("status")).toHaveText("Collection preferences saved.");
+    await expect(main.getByText("Saving library preferences…")).toBeVisible();
+    data.release();
+    await expect(main.getByText("Library update preferences saved.")).toBeVisible();
+    await expect(collection.getByRole("status")).toHaveText("Collection preferences saved.");
+    await expect(collection.getByRole("checkbox")).toBeChecked();
+    expect(data.writes.map(r=>r.operation)).toEqual(["SetLibraryPolicy","SetCollectionPolicy"]);
+  } finally { data.release(); }
+});
+
+for (const language of ["de","ja","ru"]) test("search can open collection rules before Library settings have loaded · "+language, async ({page})=>{
+  const labels=(await import("../../src/locales/preferences/preferences-"+language)).default;
+  await fixture(page,{language});
+  const assets:string[]=[];
+  page.on("request",r=>{if (/\/(LibrarySettingsPanel-|policy-\w\w-).*\.js/.test(r.url())) assets.push(r.url())});
+  await page.goto("/settings/appearance");
+  const search=page.locator('input[role="combobox"]');
+  await search.fill(labels.collectionRules);
+  const match=page.getByRole("option").filter({hasText:labels.collectionRules});
+  await expect(match).toBeVisible();
+  expect(assets).toEqual([]);
+  await match.click();
+  await expect(page.locator("#collection-rules-title")).toBeFocused();
+  await expect(page.locator("#collection-rules-title")).toHaveText(labels.collectionRules);
+  await expect.poll(()=>assets.filter(url=>url.includes("/policy-"+language+"-")).length).toBe(1);
 });

@@ -6,7 +6,7 @@ import { cachedIdentity, chapterIdentityMatches, progressBackend, progressChapte
 import { getCachedChapter, getReadingHistory, hideReadingHistoryItem, patchCachedChapterProgress, recordReadingActivity } from "./offlineCache";
 import { acknowledgeProgress, acquireProgressLease, enqueueProgress, getProgressHead, getProgressHeads, getProgressOperations, markProgressOperation, observeChapterProgress, progressChanged, releaseProgressLease, type ProgressGuard, type ProgressHead, type ProgressIntent, type ProgressOperation, type ProgressPatch } from "./progressStorage";
 import { queueDownloadCleanup, runDownloadCleanup } from "./downloadCleanup";
-import { duplicateOriginValid, queueDuplicateReads } from "./duplicateRead";
+
 import { assertLibrarySession, rememberedLibrary } from "./librarySession";
 
 const PROGRESS_CONFLICT = "Reading progress changed on the server. Compare the two positions before syncing.";
@@ -116,6 +116,19 @@ function sameState(a: { isRead: boolean; lastPageRead: number } | undefined, b: 
   return !!a && !!b && a.isRead === b.isRead && a.lastPageRead === b.lastPageRead;
 }
 
+// No extra reader or chapter-list work unless the optional setting is on
+// or a previous version queued a derived update that needs verification.
+function checkDuplicate(operation: ProgressOperation, sdk: ReturnType<typeof client>) {
+  if (!operation.duplicateOf) return true;
+  return import("./duplicateRead").then(module => module.duplicateOriginValid(operation, sdk));
+}
+
+async function queueDuplicateReads(backend: ProgressBackend, operation: ProgressOperation, sdk: ReturnType<typeof client>) {
+  if (operation.duplicateOf || !operation.patch.isRead ||
+      !useSettingsStore.getState().experience?.duplicateReadLibraries?.[backend.key]) return;
+  await (await import("./duplicateRead")).queueDuplicateReads(backend, operation, sdk);
+}
+
 async function sendOperation(backend: ProgressBackend, operation: ProgressOperation, owner: string) {
   if (!await markProgressOperation(operation, owner, "sending")) return;
   const selectedLibrary = rememberedLibrary(backend.serverBaseUrl);
@@ -143,15 +156,17 @@ async function sendOperation(backend: ProgressBackend, operation: ProgressOperat
     progressChanged(backend, "error");
     return;
   }
-  const cancelledDuplicate = !await duplicateOriginValid(operation);
-  const requestedFields = (operation.fields ?? ["isRead", "lastPageRead"]).filter((field) => !cancelledDuplicate || field === "isBookmarked");
+  const cancelledDuplicate = !await checkDuplicate(operation, sdk);
+  // Older clients could combine a genuine page save with the derived read.
+  // Discard only the inferred field. Keep normal conflict checks for page edits.
+  const requestedFields = (operation.fields ?? (operation.duplicateOf ? ["isRead"] : ["isRead", "lastPageRead"])).filter(field => !cancelledDuplicate || field !== "isRead");
   if (cancelledDuplicate && !requestedFields.length) {
     await acknowledgeProgress(operation, owner, { ...operation.patch, ...state });
     progressChanged(backend);
     return;
   }
   // A bookmark can share an outbox record with an automatic position update.
-  const automatic = !cancelledDuplicate && (operation.kind === "reading" || !!operation.duplicateOf || operation.coalescedReading === true);
+  const automatic = cancelledDuplicate ? requestedFields.includes("lastPageRead") : (operation.kind === "reading" || !!operation.duplicateOf || operation.coalescedReading === true);
   const baseline = head?.lastAcknowledged ?? head?.baseline ?? operation.baseline;
   if (automatic && !sameState(state, operation.patch) && !sameState(state, baseline)) {
     await markProgressOperation(operation, owner, "blocked", PROGRESS_CONFLICT);
@@ -159,7 +174,7 @@ async function sendOperation(backend: ProgressBackend, operation: ProgressOperat
     return;
   }
   const patch = Object.fromEntries(requestedFields.map((field) => [field, operation.patch[field]])) as Partial<ProgressPatch>;
-  if (automatic) patch.isRead = operation.patch.isRead || remote.isRead;
+  if (automatic && !cancelledDuplicate) patch.isRead = operation.patch.isRead || remote.isRead;
   let acknowledged: NonNullable<UpdateChapterProgressMutation["updateChapter"]>["chapter"] | undefined = remote;
   // Visiting a chapter can record activity even if its page did not change.
   const acceptCurrent = operation.reviewedLibrary && Object.entries(patch).every(([field, value]) => remote[field as keyof ProgressPatch] === value);
@@ -174,12 +189,23 @@ async function sendOperation(backend: ProgressBackend, operation: ProgressOperat
     }
     const input = { id: operation.chapter.chapterId, patch, ...(expectedProgress && { expectedProgress }) };
     try {
-      const publish = () => sdk.UpdateChapterProgress({ input });
+      const publish = async () => {
+        if (operation.duplicateOf && !cancelledDuplicate) {
+          if (!await (await import("./duplicateRead")).currentDuplicateOrigin(operation)) return "superseded" as const;
+          if (reviews.has(key) || !isCurrentProgressBackend(backend)) return;
+        }
+        return sdk.UpdateChapterProgress({ input });
+      };
       const key = reviewKey(backend, operation.chapter.chapterId);
       const response = navigator.locks
         ? await navigator.locks.request("yomikura-review:" + key, { ifAvailable: true }, lock =>
           lock && !reviews.has(key) && isCurrentProgressBackend(backend) ? publish() : undefined)
         : await publish();
+      if (response === "superseded") {
+        // Let the normal cancellation path reconcile the bookmark and baseline.
+        await markProgressOperation(operation, owner, "pending");
+        return;
+      }
       if (!response) {
         await markProgressOperation(operation, owner, "pending");
         return "reviewing";
@@ -228,9 +254,9 @@ async function drain(backend: ProgressBackend, exclusiveBrowserLock = false) {
       const operation = (await getProgressOperations(backend)).find((item) => item.status !== "blocked" && !held.has(item.chapter.chapterId) && !reviews.has(reviewKey(backend, item.chapter.chapterId)));
       if (!operation) break;
       if (backend.isDemo) {
-        const valid = await duplicateOriginValid(operation);
+        const valid = await checkDuplicate(operation, client(backend));
         if (valid && !operation.demoMigration) await queueDuplicateReads(backend, operation, client(backend));
-        await acknowledgeProgress(operation, owner, valid ? operation.patch : { ...operation.patch, ...operation.baseline });
+        await acknowledgeProgress(operation, owner, valid ? operation.patch : { ...operation.patch, isRead: operation.baseline.isRead });
         progressChanged(backend);
       } else {
         try {

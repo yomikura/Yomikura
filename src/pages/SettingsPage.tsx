@@ -49,7 +49,7 @@ import { AppearanceSettingsPanel } from "../components/settings/AppearanceSettin
 import { BrowseSettingsPanel } from "../components/settings/BrowseSettingsPanel";
 import { DownloadSettingsPanel } from "../components/settings/DownloadSettingsPanel";
 import { ReaderSettingsPanel } from "../components/settings/ReaderSettingsPanel";
-import { LibrarySettingsPanel } from "../components/settings/LibrarySettingsPanel";
+const LibrarySettingsPanel = lazy(() => import("../components/settings/LibrarySettingsPanel"));
 import { PrivacySettingsPanel } from "../components/settings/PrivacySettingsPanel";
 import { validateBackupFile } from "../components/settings/backupValidation";
 import { RESTORE_BACKUP_MUTATION_KEY, waitForRestoreStatus } from "../components/settings/backupRestore";
@@ -787,7 +787,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
           {activeTab === "appearance" && <AppearanceSettingsPanel />}
 
           {activeTab === "reader" && <ReaderSettingsPanel />}
-          {activeTab === "library" && <LibrarySettingsPanel />}
+          {activeTab === "library" && <Suspense fallback={<p role="status">{t("wait_settings")}</p>}><LibrarySettingsPanel /></Suspense>}
           {activeTab === "statistics" && (
             <Suspense fallback={<p role="status">Opening statistics…</p>}>
               <ReadingInsights embedded />

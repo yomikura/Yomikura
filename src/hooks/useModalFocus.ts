@@ -1,10 +1,12 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 const controls = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 export function useModalFocus(open: boolean, onClose: () => void, initialFocus?: RefObject<HTMLElement>) {
   const ref = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
   const focusable = () => [...(ref.current?.querySelectorAll<HTMLElement>(controls) ?? [])].filter((element) => !element.hidden && element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
   const isTop = () => { const dialogs = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((element) => element.getClientRects().length > 0); return dialogs[dialogs.length - 1] === ref.current; };
-  useEffect(() => {
+  // A loading dialog can be replaced between two key presses. Install focus
+  // and the guard before paint so Escape reaches the new dialog immediately.
+  useLayoutEffect(() => {
     if (!open || !ref.current) return;
     const previous = document.activeElement as HTMLElement | null;
     // A routed dialog may already have focused its requested setting.

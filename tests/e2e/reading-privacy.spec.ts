@@ -136,3 +136,44 @@ test("privacy controls remain accessible and do not expose native options in the
   await expect(page.getByRole("heading", { name: "Read on your own terms", exact: true })).toBeVisible(); await expect(page.getByRole("checkbox", { name: "Protect screen captures", exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+for (const restart of ["new season", "number reset"]) {
+  test("marking a duplicate read stops at a " + restart, async ({page})=>{
+    const state = trackerFixture({linked:true});
+    state.chapter.name = "Season 1 Chapter 1";
+    await installTrackerFixture(page,[state]);
+    const alternate = { ...state.chapter,id:13,sourceOrder:2,scanlator:"B",name:"Season 1 Chapter 1 (B)",lastPageRead:1 };
+    const next = { ...state.chapter,id:14,sourceOrder:3,chapterNumber:2,name:"Season 1 Chapter 2" };
+    const other = { ...state.chapter,id:15,sourceOrder:restart==="new season"?3:4,
+      name:restart==="new season"?"Season 2 Chapter 1":"Season 1 Chapter 1 (new run)" };
+    const rows = [state.chapter,alternate,...(restart==="number reset"?[next]:[]),other];
+    const sideEffects:number[]=[];
+    await page.route("**/api/graphql",async route=>{
+      const {operationName,variables}=route.request().postDataJSON();
+      const target=rows.find(row=>row.id===(variables?.input?.id??variables?.id));
+      if (operationName==="GetReadingChapters") {
+        // The API may return the list in reverse display order.
+        return route.fulfill({json:{data:{chapters:{totalCount:rows.length,pageInfo:{hasNextPage:false},nodes:[...rows].reverse()}}}});
+      }
+      if (target && target.id!==12 && operationName==="GetChapter")
+        return route.fulfill({json:{data:{chapter:{...target,manga:{title:state.title}}}}});
+      if (target && target.id!==12 && operationName==="UpdateChapterProgress") {
+        sideEffects.push(target.id);
+        Object.assign(target,variables.input.patch);
+        return route.fulfill({json:{data:{updateChapter:{chapter:target}}}});
+      }
+      return route.fallback();
+    });
+    await page.goto("/settings/library");
+    await page.locator("#library-duplicates").check();
+    await finishTrackerChapter(page);
+    await expect.poll(()=>alternate.isRead).toBe(true);
+    await expect.poll(()=>state.trackCalls).toBe(1);
+    const heads=await trackingHeads(page);
+    expect(heads.map(head=>head.chapter.chapterId).sort()).toEqual([12,13]);
+    expect(heads.filter(head=>head.hasActivity).map(head=>head.chapter.chapterId)).toEqual([12]);
+    expect(sideEffects).toEqual([13]);
+    expect(other.isRead).toBe(false);
+    expect(alternate.lastPageRead).toBe(1);
+  });
+}

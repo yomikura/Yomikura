@@ -185,3 +185,28 @@ test("Library actions keep a stable readable target from the first frame", async
   await smart.click();
   await expect(page.getByLabel("Collection name")).toBeFocused();
 });
+
+test("Quick Open accepts Escape the moment its input mounts", async ({page})=>{
+  await page.route("**/api/graphql",route=>route.abort());
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{mockMode:true}})));
+  await page.goto("/library");
+  const trigger=page.getByRole("button",{name:"Quick Open",exact:true});
+  await trigger.focus();
+  await page.evaluate(()=>{
+    const watch=new MutationObserver(()=>{
+      const input=document.querySelector(".quick-open input");
+      if (!input) return;
+      watch.disconnect();
+      const event=new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true});
+      document.activeElement?.dispatchEvent(event);
+      (window as any).escaped=event.defaultPrevented;
+    });
+    watch.observe(document.body,{subtree:true,childList:true});
+  });
+  await page.keyboard.press("Alt+k");
+  await expect.poll(()=>page.evaluate(()=>(window as any).escaped)).toBe(true);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("Alt+3");
+  await expect(page).toHaveURL(/\/history$/);
+});

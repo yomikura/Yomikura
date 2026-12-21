@@ -111,6 +111,9 @@ for(const [language,[title,send,enable,privacy,start,testText,action]] of Object
     await expect(quiet).toBeVisible();
     await expect(panel.getByRole("checkbox",{name:privacy,exact:true})).toBeChecked();
     await panel.getByRole("button",{name:send,exact:true}).press("Enter");
+    // Observe the app's acknowledgement before querying the OS-backed list.
+    // Distinguish a delivery failure from an alert lost after acknowledgement.
+    await expect.poll(()=>page.evaluate(()=>localStorage.getItem("yomikura-alert-stamp:test"))).not.toBeNull();
     await expect.poll(()=>page.evaluate(async()=>{
       const registration=await navigator.serviceWorker.ready;
       const [n]=await registration.getNotifications({tag:"yomikura.test"});
