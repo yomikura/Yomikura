@@ -74,7 +74,7 @@ const limits = {
   readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
-  settingsPageBytes: 165 * 1024, // Backups and Library preferences each load with their own panel.
+  settingsPageBytes: 167.25 * 1024, // Includes the separately loaded About view and its English fallback.
   // Includes the source queue and saved chapter manager. Shared storage UI stays under Settings.
   // Includes the per-library checkpoint duration and storage controls.
   historyAndDownloadsBytes: 53 * 1024 + 512, // History fallback copy, localized menu placement and actions
@@ -165,7 +165,7 @@ try {
   const readerPageBytes = javascript.filter(({ file }) => /^(ReaderPage|ReaderSync|HorizontalStrip|spreadExport)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readerPickerBytes = javascript.filter(({ file }) => /^ReaderChapterPicker-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readerChromeBytes = sizes.filter(({ file }) => /^ReaderPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|PaletteLandscape|DesktopSignIn|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const settingsPageBytes = javascript.filter(({ file }) => /^(SettingsPage|AboutSettingsPanel|useAboutCopy|PaletteLandscape|DesktopSignIn|hostedLogin|ExternalSyncPanel|StorageLocations|settingsSearchIndex)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const historyAndDownloadsBytes = javascript.filter(({ file }) => /^(HistoryPage|DownloadsPage|DownloadPresets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const libraryRoutesBytes = javascript.filter(({ file }) => /^(LibraryPage|MangaDetailPage|bookActions|LibraryControls|useCoverAccent|libraryFacets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookDetailsCssBytes = sizes.filter(({ file }) => /^MangaDetailPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -198,6 +198,12 @@ try {
   const largestProfiles = Math.max(...profilesPacks.map(item => item.bytes));
   if (profilesPacks.length !== 9 || largestProfiles > 2.5 * 1024) failures.push("Expected nine lazy profile translations within 2.5 KiB each.");
   console.log("Largest profiles translation:", largestProfiles, "bytes");
+  const aboutPacks = javascript.filter(({ file }) => /^about-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  const aboutLoader = javascript.find(({ file }) => /^useAboutCopy-[\w-]+\.js$/.test(path.basename(file)));
+  if (!aboutLoader || aboutLoader.bytes > 4 * 1024) failures.push("Expected the lazy About dictionary and loader within 4 KiB.");
+  const largestAbout = Math.max(...aboutPacks.map(item => item.bytes));
+  if (aboutPacks.length !== 9 || largestAbout > 4.25 * 1024) failures.push("Expected nine lazy About translations within 4.25 KiB each.");
+  console.log("Largest About translation:", largestAbout, "bytes");
   const storesPacks = javascript.filter(({ file }) => /^stores-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestStores = Math.max(...storesPacks.map(item => item.bytes));
   if (storesPacks.length !== 9 || largestStores > 3.75 * 1024) failures.push("Expected nine lazy stores translations within 3.75 KiB each.");
@@ -270,7 +276,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...aboutPacks, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];
@@ -383,14 +389,14 @@ try {
   // still apply, and an omitted offline translation fails this check.
   const worker = await readFile(path.join(root, "sw.js"), "utf8");
   let offlineNames = 0;
-  for (const { file } of [...journalPacks, ...storesPacks]) {
+  for (const { file } of [...journalPacks, ...storesPacks, ...aboutPacks]) {
     const name = JSON.stringify(path.basename(file));
     if (!worker.includes(name)) failures.push("Offline translation missing: " + name);
     else offlineNames += Buffer.byteLength(name);
   }
-  if (offlineNames > 512) failures.push("Offline History and Stores filenames exceed 512 bytes");
-  console.log("Offline History and Stores filenames:", offlineNames, "bytes");
-  const sharedBytes = totalBytes - lookoutCss - Math.min(offlineNames, 512) - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
+  if (offlineNames > 768) failures.push("Offline History, About and Stores filenames exceed 768 bytes");
+  console.log("Offline History, About and Stores filenames:", offlineNames, "bytes");
+  const sharedBytes = totalBytes - lookoutCss - Math.min(offlineNames, 768) - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   if (sharedBytes > limits.totalBytes) failures.push(`application output excluding lazy tools is ${sharedBytes} bytes`);
   if (tooltipBytes > limits.tooltipBytes) failures.push("Tooltip renderer is " + tooltipBytes + " bytes");

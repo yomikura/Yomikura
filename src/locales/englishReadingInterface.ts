@@ -1,5 +1,6 @@
 export const englishReadingInterface = {
   welcome_background: "Opening your library in the background…",
+  preview_support: "Preview support report",
   shell_demo: "Demo library",
   shell_demo_help: "Explore with original sample books. Your library stays separate.",
   shell_connect_library: "Connect your library",

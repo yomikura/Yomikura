@@ -2,6 +2,7 @@ import alertCopy from "./alerts/ja.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  preview_support: "サポート用レポートを確認",
   onlyDownloads: "ダウンロード済みのみ",
   showAllBooks: "すべての作品を表示",
   dq_device: "この端末",

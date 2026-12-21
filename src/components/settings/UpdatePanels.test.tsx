@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // @vitest-environment happy-dom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -36,7 +37,7 @@ function Harness() {
 }
 function mount() {
   const container = document.createElement("div"); document.body.append(container);
-  const root = createRoot(container); act(() => root.render(<MemoryRouter><Harness /></MemoryRouter>));
+  const root = createRoot(container); act(() => root.render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Harness /></MemoryRouter></QueryClientProvider>));
   cleanup = () => { act(() => root.unmount()); container.remove(); };
   const click = async (text: string) => {
     const button = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes(text));

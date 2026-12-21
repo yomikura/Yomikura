@@ -32,7 +32,7 @@ import { validateServerBaseUrl } from "../config/server";
 import { showBrowserAddressHint } from "../components/settings/browserAddressHint";
 import { getErrorMessage } from "../api/suwayomi/errors";
 import { useDownloadStore } from "../stores/useDownloadStore";
-import { AboutSettingsPanel } from "../components/settings/AboutSettingsPanel";
+
 import { SettingsStatusPanel } from "../components/settings/SettingsStatusPanel";
 import { StorageLocations } from "../components/settings/StorageLocations";
 import { OfflineSettingsPanel } from "../components/settings/OfflineSettingsPanel";
@@ -49,6 +49,7 @@ import { AppearanceSettingsPanel } from "../components/settings/AppearanceSettin
 import { BrowseSettingsPanel } from "../components/settings/BrowseSettingsPanel";
 import { DownloadSettingsPanel } from "../components/settings/DownloadSettingsPanel";
 import { ReaderSettingsPanel } from "../components/settings/ReaderSettingsPanel";
+const AboutSettingsPanel = lazy(() => import("../components/settings/AboutSettingsPanel"));
 const LibrarySettingsPanel = lazy(() => import("../components/settings/LibrarySettingsPanel"));
 import { PrivacySettingsPanel } from "../components/settings/PrivacySettingsPanel";
 import { validateBackupFile } from "../components/settings/backupValidation";
@@ -837,7 +838,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
 
           {activeTab === "advanced" && <AdvancedSettingsPanel />}
 
-          {activeTab === "about" && <AboutSettingsPanel />}
+          {activeTab === "about" && <Suspense fallback={<p role="status">{t("wait_settings")}</p>}><AboutSettingsPanel /></Suspense>}
           {restoreDraft && <Suspense fallback={<p role="status">{t("opening_restore_options")}</p>}>
             <RestoreBackupDialog server={restoreDraft.server} fileName={restoreDraft.file.name} onSelect={selectRestoreSections} />
           </Suspense>}

@@ -2,6 +2,7 @@ import alertCopy from "./alerts/ko.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  preview_support: "지원 보고서 미리 보기",
   onlyDownloads: "다운로드한 작품만",
   showAllBooks: "모든 작품 보기",
   dq_device: "이 기기",

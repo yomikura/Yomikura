@@ -15,6 +15,7 @@ const chapterCount = "Глав: {count}";
 const updateAvailable = "Доступно обновление";
 
 export default {
+  preview_support: "Просмотреть отчёт для поддержки",
   onlyDownloads: "Только загруженные книги",
   showAllBooks: "Показать все книги",
   dq_device: "На устройстве",

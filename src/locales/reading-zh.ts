@@ -2,6 +2,7 @@ import alertCopy from "./alerts/zh.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  preview_support: "预览支持报告",
   onlyDownloads: "仅显示已下载的作品",
   showAllBooks: "显示全部作品",
   dq_device: "此设备",

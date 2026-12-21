@@ -2,6 +2,7 @@ import alertCopy from "./alerts/it.json";
 import type { ReadingInterfaceKey } from "./englishReadingInterface";
 
 export default {
+  preview_support: "Anteprima del rapporto di assistenza",
   onlyDownloads: "Solo libri scaricati",
   showAllBooks: "Mostra tutti i libri",
   dq_device: "Questo dispositivo",

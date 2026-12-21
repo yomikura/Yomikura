@@ -125,7 +125,7 @@ export const settingsControls: SearchEntry[] = [
   { section: "advanced", id: "advanced-trackers", label: "Tracker accounts", keywords: "sign in", translation: "tracker_settings" },
   { section: "advanced", id: "advanced-health", label: "Extension health", keywords: "source diagnostics", translation: "extension_health" },
   { section: "advanced", id: "maintenance-title", label: "Maintenance", keywords: "migration duplicates" },
-  { section: "about", id: "support-preview", label: "Preview support report", keywords: "troubleshooting diagnostic versions" },
+  { section: "about", id: "support-preview", label: "Preview support report", translation: "preview_support", keywords: "troubleshooting diagnostic versions" },
   { section: "connection", id: "library-login-summary", label: "Sign in to a protected library", keywords: "UI login authentication password Basic Simple", requires: "login" },
   { section: "connection", id: "connection-timeout", preference: "connectionTimeout", label: english.connectionTimeout, keywords: "seconds network address", requires: "remote" },
   { section: "connection", id: "connection-retry", preference: "connectionRetry", label: english.connectionRetry, keywords: "network", requires: "remote" },

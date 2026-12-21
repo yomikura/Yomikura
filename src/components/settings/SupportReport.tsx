@@ -1,3 +1,5 @@
+import { useAboutCopy } from "../../locales/about/useAboutCopy";
+import { useTranslation } from "../../hooks/useTranslation";
 import { useId, useState } from "react";
 import { makeSupportReport, readStartupAttempts, type SupportStage } from "../../api/suwayomi/supportReport";
 import { readRuntimeInfo } from "../../api/suwayomi/runtimeInfo";
@@ -13,6 +15,8 @@ export default function SupportReport({ stage, dataPath }: { stage?: SupportStag
 
 function ScopedReport({stage,dataPath}: {stage?:SupportStage;dataPath?:string}) {
   const id = useId();
+  const { copy } = useAboutCopy();
+  const { t } = useTranslation();
   const [report, setReport] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -48,15 +52,15 @@ function ScopedReport({stage,dataPath}: {stage?:SupportStage;dataPath?:string}) 
   };
 
   return <div className="space-y-2 text-left">
-    <button id={stage ? undefined : "support-preview"} type="button" className="yomi-button yomi-button-secondary" disabled={busy} aria-expanded={!!report}
-      aria-controls={report ? id : undefined} onClick={() => report ? setReport("") : void preview()}>
-      {busy ? "Preparing report…" : report ? "Close report preview" : "Preview support report"}
+    <button id={stage ? undefined : "support-preview"} type="button" className="yomi-button yomi-button-secondary" aria-disabled={busy} aria-busy={busy} aria-expanded={!!report}
+      aria-controls={report ? id : undefined} onClick={() => { if (!busy) report ? setReport("") : void preview(); }}>
+      {busy ? copy.preparing : report ? copy.hideReport : t("preview_support")}
     </button>
-    {report && <section id={id} aria-label="Support report preview" className="space-y-2">
-      <p className="text-sm text-slate-400">Review the report before saving. The file contains the versions and status shown here and stays on this device.</p>
+    {report && <section id={id} aria-label={copy.report} className="space-y-2">
+      <p className="text-sm text-slate-400">{copy.review}</p>
       <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-ink-950/60 p-3 text-xs text-slate-300"
-        aria-label="Report contents" tabIndex={0}>{report}</pre>
-      <button type="button" className="yomi-button yomi-button-primary" onClick={save}>Save support report</button>
+        dir="ltr" aria-label={copy.contents} tabIndex={0}>{report}</pre>
+      <button type="button" className="yomi-button yomi-button-primary" onClick={save}>{copy.save}</button>
     </section>}
   </div>;
 }
