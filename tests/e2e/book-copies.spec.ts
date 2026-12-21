@@ -4,7 +4,7 @@ import { chooseOption } from "./fixtures/themedSelect";
 const server = "http://127.0.0.1:45671";
 const marker = "11111111-1111-4111-8111-111111111111";
 const button = (page:Page,name:string) => page.getByRole("button",{name,exact:true});
-async function setup(page:Page, options:{local?:boolean; device?:boolean; member?:boolean}={}) {
+async function setup(page:Page, options:{local?:boolean; device?:boolean; member?:boolean; language?:string}={}) {
   const calls = { deleted:[] as number[],queued:[] as number[],writes:[] as string[],fail:false,stale:false,active:false,hold:false,release:()=>{} };
   const title = "Night at the station", sourceId=options.local?"0":"602";
   const chapters = Array.from({length:5},(_,i)=>({
@@ -14,12 +14,12 @@ async function setup(page:Page, options:{local?:boolean; device?:boolean; member
   }));
   const manga = {id:42, title,sourceId,author:"A Writer",artist:null,genre:["Mystery"],source:{name:"Night Press"},
     inLibrary:!!options.member, realUrl:"https://example.com/books/42", initialized:true, thumbnailUrl:null,categories:{nodes:[]},chapters:{nodes:chapters}};
-  await page.addInitScript(({server,marker})=>{
+  await page.addInitScript(({server,marker,language})=>{
     localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({[server]:{marker}}));
     if(!localStorage.getItem("yomikura-settings"))localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
-      mockMode:false,connectionStatus:"connected",serverBaseUrl:server,autoDownloadCount:0,autoDeleteReadChapters:false
+      language, mockMode:false,connectionStatus:"connected",serverBaseUrl:server,autoDownloadCount:0,autoDeleteReadChapters:false
     }}));
-  },{server,marker});
+  },{server,marker,language:options.language??"en"});
   await page.route("**/api/graphql",async route=>{
     const {operationName:name,variables:v={}}=route.request().postDataJSON();
     const id=v.input?.id??v.id;
@@ -463,3 +463,67 @@ test("compact download preview cancels without queuing and reports a rejected re
   await expect(dialog).toContainText("Stopped after 0 requests");
   expect(calls.queued).toEqual([]);
 });
+
+test("a repeated confirmation does not stop a pending chapter request or lose dialog focus",async({page})=>{
+  const {calls}=await setup(page);
+  const trigger=button(page,"Download chapters");
+  await trigger.click();
+  const dialog=page.getByRole("dialog",{name:"Download chapters"});
+  const queue=button(page,"Queue 1");
+  await expect(queue).toBeEnabled();
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  let checks=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName==="GetRemovalChapter"){
+      checks++;
+      await gate;
+    }
+    return route.fallback();
+  });
+  try {
+    await queue.press("Enter");
+    await expect.poll(()=>checks).toBe(1);
+    await page.keyboard.press("Enter");
+    await expect(button(page,"Stop")).toBeVisible();
+    expect(await dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+  } finally { release(); }
+  await expect(button(page,"Done")).toBeFocused();
+  expect(calls.queued).toEqual([14]);
+  expect(checks).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+const downloadTitles={
+  en:"Download chapters", de:"Kapitel herunterladen", es:"Descargar capítulos", fr:"Télécharger des chapitres",
+  it:"Scarica capitoli", ja:"章をダウンロード", ko:"챕터 다운로드", pt:"Baixar capítulos", ru:"Скачать главы", zh:"下载章节",
+};
+for (const [language,title] of Object.entries(downloadTitles)) {
+  test("chapter queue review and focus · " + language, async ({page},info)=>{
+    const copy=(await import("../../src/locales/archive/archive-"+language)).default;
+    await page.setViewportSize({width:1024,height:768});
+    const {calls}=await setup(page,{language});
+    const trigger=button(page,title);
+    await trigger.press("Enter");
+    const dialog=page.getByRole("dialog",{name:title,exact:true});
+    const preset=dialog.getByRole("combobox",{name:copy.preset,exact:true});
+    await expect(preset).toBeVisible();
+    await expect(dialog.getByRole("combobox",{name:copy.destination,exact:true})).toBeVisible();
+    await expect(dialog.getByText(copy.one,{exact:true})).toBeVisible();
+    await expect(dialog).toContainText(copy.queueHint);
+    await preset.press("Enter");
+    await expect(page.getByRole("option",{name:copy.matching,exact:true})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(preset).toBeFocused();
+    expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("queue.png")});
+    await button(page,copy.submit.replace("{count}","1")).press("Enter");
+    await expect(dialog.getByRole("status")).toHaveText(copy.result.replace("{sent}","1").replace("{skipped}","0"));
+    expect(calls.queued).toEqual([14]);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+}

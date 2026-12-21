@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "Guardar en",
+  preset: "Selección de capítulos",
+  matching: "Todos los capítulos que coinciden",
+  rules: "Se respetan tus filtros y orden de lectura. Los siguientes capítulos empiezan tras el último leído. Se omiten copias guardadas o en cola.",
+  queueHint: "Añadir capítulos puede reanudar la cola del servidor.",
+  noSpace: "Almacenamiento sin conexión no disponible.",
+  queueError: "Cola no disponible. Vuelve a abrir para reintentar.",
+  checking: "Consultando la cola…",
+  checkRow: "Comprobando {name} · {n} / {count}",
+  one: "1 capítulo",
+  many: "{count} capítulos",
+  submit: "Añadir a la cola · {count}",
+  stop: "Detener",
+  stopped: "Detenido.",
+  result: "Solicitados · {sent}. Omitidos · {skipped}. Consulta el progreso en Descargas.",
+  failure: "Se detuvo tras {sent} solicitudes. Revisa Descargas antes de reintentar.",
   storage: "Almacenamiento sin conexión",
   estimate: "La estimación incluye todos los perfiles y otros datos de la aplicación. El límite no equivale al espacio libre del disco.",
   usage: "Uso estimado",

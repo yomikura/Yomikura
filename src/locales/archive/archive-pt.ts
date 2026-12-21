@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "Salvar em",
+  preset: "Seleção de capítulos",
+  matching: "Todos os capítulos correspondentes",
+  rules: "Usa seus filtros e a ordem de leitura. Os próximos capítulos começam após o último lido. Ignora cópias já salvas ou na fila aqui.",
+  queueHint: "Adicionar capítulos pode retomar a fila do servidor.",
+  noSpace: "Armazenamento offline indisponível.",
+  queueError: "Fila indisponível. Abra novamente para tentar de novo.",
+  checking: "Verificando a fila…",
+  checkRow: "Verificando {name} · {n} / {count}",
+  one: "1 capítulo",
+  many: "{count} capítulos",
+  submit: "Adicionar à fila · {count}",
+  stop: "Parar",
+  stopped: "Interrompido.",
+  result: "Solicitados · {sent}. Ignorados · {skipped}. Veja o andamento em Downloads.",
+  failure: "Parou após {sent} solicitações. Confira os downloads antes de tentar novamente.",
   storage: "Armazenamento offline",
   estimate: "A estimativa inclui todos os perfis e outros dados do aplicativo. O limite é diferente do espaço livre no disco.",
   usage: "Uso estimado",

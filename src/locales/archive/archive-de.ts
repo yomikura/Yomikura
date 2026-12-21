@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "Speichern in",
+  preset: "Kapitelauswahl",
+  matching: "Alle passenden Kapitel",
+  rules: "Deine Filter und Lesereihenfolge gelten. Die nächsten Kapitel folgen dem zuletzt gelesenen. Gespeicherte und vorgemerkte Kopien werden übersprungen.",
+  queueHint: "Hinzufügen kann die Serverwarteschlange fortsetzen.",
+  noSpace: "Offline-Speicher nicht verfügbar.",
+  queueError: "Serverwarteschlange nicht verfügbar. Zum erneuten Versuch wieder öffnen.",
+  checking: "Serverwarteschlange wird geprüft…",
+  checkRow: "Prüfe {name} · {n} / {count}",
+  one: "1 Kapitel",
+  many: "{count} Kapitel",
+  submit: "Einreihen · {count}",
+  stop: "Stoppen",
+  stopped: "Gestoppt.",
+  result: "Angefordert · {sent}. Übersprungen · {skipped}. Fortschritt unter Downloads.",
+  failure: "Nach {sent} Anfragen gestoppt. Prüfe zuerst die Downloads.",
   storage: "Offline-Speicher",
   estimate: "Die Schätzung umfasst alle Profile und weitere App-Daten. Das Speicherlimit entspricht nicht dem freien Speicherplatz.",
   usage: "Geschätzte Belegung",

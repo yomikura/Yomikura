@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "保存位置",
+  preset: "章节选择",
+  matching: "所有匹配的章节",
+  rules: "遵循筛选条件和阅读顺序，从最后已读章节之后开始选择后续章节。跳过此处已保存或已排队的副本。",
+  queueHint: "添加章节可能会恢复服务器队列。",
+  noSpace: "无法使用离线存储。",
+  queueError: "服务器队列不可用。请重新打开后重试。",
+  checking: "正在检查服务器队列…",
+  checkRow: "正在检查 {name} · {n} / {count}",
+  one: "1 章",
+  many: "{count} 章",
+  submit: "加入队列 · {count}",
+  stop: "停止",
+  stopped: "已停止。",
+  result: "已请求 {sent} 章，跳过 {skipped} 章。请在下载中查看进度。",
+  failure: "已在发出 {sent} 个请求后停止。重试前请检查下载。",
   storage: "离线存储",
   estimate: "估算值包含所有配置和其他应用数据。存储上限不同于磁盘可用空间。",
   usage: "预计用量",

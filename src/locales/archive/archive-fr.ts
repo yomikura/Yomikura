@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "Enregistrer sur",
+  preset: "Sélection des chapitres",
+  matching: "Tous les chapitres correspondants",
+  rules: "Vos filtres et votre ordre de lecture s’appliquent. La suite commence après le dernier chapitre lu. Les copies enregistrées ou en attente sont ignorées.",
+  queueHint: "L’ajout peut relancer la file du serveur.",
+  noSpace: "Stockage hors ligne indisponible.",
+  queueError: "File du serveur indisponible. Rouvrez pour réessayer.",
+  checking: "Vérification de la file…",
+  checkRow: "Vérification de {name} · {n} / {count}",
+  one: "1 chapitre",
+  many: "{count} chapitres",
+  submit: "Mettre en file · {count}",
+  stop: "Arrêter",
+  stopped: "Arrêté.",
+  result: "Demandés · {sent}. Ignorés · {skipped}. Suivez la progression dans Téléchargements.",
+  failure: "Arrêt après {sent} demandes. Consultez les téléchargements avant de réessayer.",
   storage: "Stockage hors ligne",
   estimate: "L’estimation inclut tous les profils et les autres données de l’application. La limite diffère de l’espace libre sur le disque.",
   usage: "Utilisation estimée",

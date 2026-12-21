@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "저장 위치",
+  preset: "챕터 선택",
+  matching: "일치하는 모든 챕터",
+  rules: "필터와 읽기 순서를 따릅니다. 다음 챕터는 마지막으로 읽은 챕터 뒤부터 선택합니다. 저장되었거나 대기 중인 사본은 건너뜁니다.",
+  queueHint: "추가하면 서버 대기열이 다시 시작될 수 있습니다.",
+  noSpace: "오프라인 저장소를 사용할 수 없습니다.",
+  queueError: "서버 대기열을 확인할 수 없습니다. 다시 여세요.",
+  checking: "대기열 확인 중…",
+  checkRow: "{name} 확인 중 · {n} / {count}",
+  one: "챕터 1개",
+  many: "챕터 {count}개",
+  submit: "대기열에 추가 · {count}",
+  stop: "중지",
+  stopped: "중지됨.",
+  result: "요청 {sent}개 · 건너뜀 {skipped}개. 다운로드에서 진행 상황을 확인하세요.",
+  failure: "{sent}회 요청 후 중지했습니다. 다시 시도하기 전에 다운로드를 확인하세요.",
   storage: "오프라인 저장소",
   estimate: "모든 프로필과 기타 앱 데이터가 추정치에 포함됩니다. 저장 한도는 디스크 여유 공간과 다릅니다.",
   usage: "예상 사용량",

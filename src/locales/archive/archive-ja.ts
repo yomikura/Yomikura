@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "保存先",
+  preset: "チャプターの選択",
+  matching: "条件に合うすべてのチャプター",
+  rules: "フィルターと読書順を使い、最後に読んだ話の次から選びます。保存済みや待機中のものは除きます。",
+  queueHint: "追加するとサーバーの待機列が再開する場合があります。",
+  noSpace: "オフライン保存は利用できません。",
+  queueError: "待機列を確認できません。開き直してください。",
+  checking: "待機列を確認中…",
+  checkRow: "{name} を確認中 · {n} / {count}",
+  one: "1 話",
+  many: "{count} 話",
+  submit: "{count} 話を追加",
+  stop: "停止",
+  stopped: "停止しました。",
+  result: "リクエスト {sent} 件 · スキップ {skipped} 件。進捗はダウンロードで確認できます。",
+  failure: "{sent} 件のリクエスト後に停止しました。再試行の前にダウンロードを確認してください。",
   storage: "オフラインストレージ",
   estimate: "推定値にはすべてのプロファイルとほかのアプリデータが含まれます。保存上限とディスクの空き容量は異なります。",
   usage: "推定使用量",

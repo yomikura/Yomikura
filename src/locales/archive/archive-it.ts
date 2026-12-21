@@ -1,6 +1,22 @@
 import type english from "./archive-en";
 
 export default {
+  destination: "Salva su",
+  preset: "Scelta dei capitoli",
+  matching: "Tutti i capitoli corrispondenti",
+  rules: "Si applicano filtri e ordine di lettura. I prossimi capitoli iniziano dopo l’ultimo letto. Le copie salvate o in coda qui vengono saltate.",
+  queueHint: "L’aggiunta può riavviare la coda del server.",
+  noSpace: "Spazio offline non disponibile.",
+  queueError: "Coda non disponibile. Riapri per riprovare.",
+  checking: "Verifica della coda…",
+  checkRow: "Verifica di {name} · {n} / {count}",
+  one: "1 capitolo",
+  many: "{count} capitoli",
+  submit: "Metti in coda · {count}",
+  stop: "Ferma",
+  stopped: "Interrotto.",
+  result: "Richiesti · {sent}. Saltati · {skipped}. Vedi i progressi in Download.",
+  failure: "Interruzione dopo {sent} richieste. Controlla i download prima di riprovare.",
   storage: "Spazio offline",
   estimate: "La stima include tutti i profili e gli altri dati dell’app. Il limite è diverso dallo spazio libero su disco.",
   usage: "Uso stimato",

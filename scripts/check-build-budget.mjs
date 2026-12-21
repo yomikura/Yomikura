@@ -204,7 +204,7 @@ try {
   console.log("Largest profiles translation:", largestProfiles, "bytes");
   const archivePacks = javascript.filter(({ file }) => /^archive-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestArchive = Math.max(...archivePacks.map(item => item.bytes));
-  if (archivePacks.length !== 9 || largestArchive > 4 * 1024) failures.push("Expected nine lazy archive translations within 4 KiB each.");
+  if (archivePacks.length !== 9 || largestArchive > 5 * 1024) failures.push("Expected nine lazy archive translations within 5 KiB each.");
   console.log("Largest archive translation:", largestArchive, "bytes");
   const aboutPacks = javascript.filter(({ file }) => /^about-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const aboutLoader = javascript.find(({ file }) => /^useAboutCopy-[\w-]+\.js$/.test(path.basename(file)));

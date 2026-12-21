@@ -1,3 +1,5 @@
+import { useTranslation } from "../../hooks/useTranslation";
+import { useArchiveCopy } from "../../locales/archive/useArchiveCopy";
 import {signal as alertSignal} from "../../notifications/signal";
 import { useChapterGroups } from "../manga/useChapterGroups";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +27,15 @@ export default function DownloadPresets({backend,profile,title,mangaId,sourceId,
   const [device,setDevice] = useState(isTauri() || !serverAvailable);
   const [preset,setPreset] = useState("3");
   const [busy,setBusy] = useState(false);
-  const [report,setReport] = useState("");
+  const { t } = useTranslation();
+  const heading = t("chap_download");
+  const { copy, message } = useArchiveCopy();
+  const [report, setReport] = useState<
+    | { kind:"checking"; name:string; n:number; count:number }
+    | { kind:"result"; stopped:boolean; sent:number; skipped:number }
+    | { kind:"failure"; sent:number; name?:string }
+  >();
+  const finish = useRef<HTMLButtonElement>(null);
   const [queue,setQueue] = useState<Set<number>>();
   const [problem,setProblem] = useState(false);
   const controller = useRef<AbortController>();
@@ -59,11 +69,17 @@ export default function DownloadPresets({backend,profile,title,mangaId,sourceId,
     return preset==="all"||preset==="unread" ? rows : rows.slice(0,Number(preset));
   },[matches,chapters,policy,preset,device,cachedChapterIds,activeDownloads,queue]);
   const [snapshot,freeze]=useState<Chapter[]>();
+  useLayoutEffect(()=>{
+    // The focused Queue button disappears. Do not turn a repeated Enter
+    // into a Stop. Once finished, respect an intentional move to the list.
+    if (!busy && snapshot && modal.ref.current === document.activeElement) finish.current!.focus();
+  },[busy,snapshot,modal.ref]);
   const submit=async()=>{
     if(!current() || controller.current || !selected.length) return;
     const abort=new AbortController();
     controller.current=abort;
     const api=sdk(abort.signal);
+    modal.ref.current!.focus({preventScroll:true});
     freeze(selected); setBusy(true);
     let sent=0, skipped=0;
     try {
@@ -72,7 +88,7 @@ export default function DownloadPresets({backend,profile,title,mangaId,sourceId,
       for(const chapter of selected){
         if(!current() || abort.signal.aborted) break;
         const id=Number(chapter.id);
-        setReport("Checking "+chapter.name+" · "+(sent+skipped+1)+" of "+selected.length);
+        setReport({kind:"checking",name:chapter.name,n:sent+skipped+1,count:selected.length});
         const state=useDownloadStore.getState();
         if(device ? state.cachedChapterIds.has(id)||state.activeDownloads[id] : pending.has(id)){skipped++;continue;}
         if(!backend.isDemo){
@@ -94,10 +110,10 @@ export default function DownloadPresets({backend,profile,title,mangaId,sourceId,
         sent++;
         if(current() && !abort.signal.aborted)offered();
       }
-      setReport((abort.signal.aborted || !current() ? "Stopped. " : "")+sent+" requested · "+skipped+" skipped. Check Downloads for progress.");
+      setReport({kind:"result",stopped:abort.signal.aborted || !current(),sent,skipped});
     } catch {
       if(!device && !abort.signal.aborted && current())alertSignal("downloadError",backend,undefined,true);
-      setReport("Stopped after "+sent+" requests. Check Downloads before retrying "+(selected[sent+skipped]?.name??"this selection")+".");
+      setReport({kind:"failure",sent,name:selected[sent+skipped]?.name});
     } finally {
       setBusy(false);
       if(!device)void client.invalidateQueries({queryKey:["downloads"]});
@@ -106,29 +122,35 @@ export default function DownloadPresets({backend,profile,title,mangaId,sourceId,
   const rows=snapshot??selected;
   const {rows:preview,pager}=useChapterGroups(rows,preset+device,undefined,busy);
   return createPortal(<div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4 backdrop-blur-sm">
-    <div {...modal} role="dialog" aria-modal="true" aria-label="Download chapters" className="yomi-surface max-h-[88dvh] w-full max-w-lg space-y-4 overflow-auto p-5">
-      <h2 className="font-display text-2xl">Download chapters</h2>
-      <p>{title}</p>
-      <ThemedSelect aria-label="Save to" disabled={!!snapshot} value={device?"device":"server"} onValueChange={v=>setDevice(v==="device")}>
-        {deviceAvailable && <option value="device">This device</option>}
-        {serverAvailable && <option value="server">Suwayomi server</option>}
+    <div {...modal} role="dialog" aria-modal="true" aria-label={heading} className="yomi-surface break-words max-h-[88dvh] w-full max-w-lg space-y-4 overflow-auto p-5">
+      <h2 className="font-display text-2xl">{heading}</h2>
+      <p dir="auto">{title}</p>
+      <ThemedSelect aria-label={copy.destination} disabled={!!snapshot} value={device?"device":"server"} onValueChange={v=>setDevice(v==="device")}>
+        {deviceAvailable && <option value="device">{t("dq_device")}</option>}
+        {serverAvailable && <option value="server">{t("dq_server")}</option>}
       </ThemedSelect>
-      <ThemedSelect aria-label="Chapter preset" disabled={!!snapshot} value={preset} onValueChange={v=>setPreset(String(v))}>
-        {[1,3,5,10,25].map(n=><option key={n} value={String(n)}>Next {n} unread</option>)}
-        <option value="unread">All unread</option><option value="all">All matching chapters</option>
+      <ThemedSelect aria-label={copy.preset} disabled={!!snapshot} value={preset} onValueChange={v=>setPreset(String(v))}>
+        {[1,3,5,10,25].map(n=><option key={n} value={String(n)}>{t("turn_unread",{count:n})}</option>)}
+        <option value="unread">{t("lib_every")}</option><option value="all">{copy.matching}</option>
       </ThemedSelect>
-      <p className="text-sm text-slate-300">Uses your filters and reading order. Next starts after the last read chapter. Skips copies already saved or queued at this destination.</p>
-      {!device && <p className="text-sm">Adding chapters can resume the server queue.</p>}
-      {(device ? !deviceAvailable : !serverAvailable) ? <p role="alert">Offline storage unavailable.</p> :
-       !device && !queue ? <p role="status">{problem?"Server queue unavailable. Reopen to retry.":"Checking server queue…"}</p> :
-       <><strong>{rows.length} {rows.length===1?"chapter":"chapters"}</strong>{pager}<ol className="max-h-40 overflow-auto break-words text-sm">
-        {preview.map(row=><li key={row.id}>{row.name}{row.scanlator && " · "+row.scanlator}</li>)}
+      <p className="text-sm text-slate-300">{copy.rules}</p>
+      {!device && <p className="text-sm">{copy.queueHint}</p>}
+      {(device ? !deviceAvailable : !serverAvailable) ? <p role="alert">{copy.noSpace}</p> :
+       !device && !queue ? <p role="status">{problem?copy.queueError:copy.checking}</p> :
+       <><strong>{rows.length===1?copy.one:message("many",{count:rows.length})}</strong>{pager}<ol className="max-h-40 overflow-auto text-sm">
+        {preview.map(row=><li key={row.id} dir="auto">{row.name}{row.scanlator && " · "+row.scanlator}</li>)}
       </ol></>}
-      <p role="status">{report}</p>
+      <p role="status" dir="auto">
+        {report?.kind === "checking" && message("checkRow",report)}
+        {report?.kind === "result" && <>{report.stopped && copy.stopped+" "}{message("result",{sent:report.sent,skipped:report.skipped})}</>}
+        {report?.kind === "failure" && <>{message("failure",{sent:report.sent})}{report.name && <> <bdi>{report.name}</bdi></>}</>}
+      </p>
       <div className="flex flex-wrap justify-end gap-2">
-        {busy ? <button className="yomi-button yomi-button-secondary" onClick={()=>controller.current?.abort()}>Stop</button> :
-          <button className="yomi-button yomi-button-secondary" onClick={close}>{snapshot?"Done":"Cancel"}</button>}
-        {!snapshot && <button className="yomi-button yomi-button-primary" disabled={!rows.length || (device ? !deviceAvailable : !serverAvailable || !queue)} onClick={()=>void submit()}>Queue {rows.length}</button>}
+        <button ref={finish} type="button" className="yomi-button yomi-button-secondary"
+          onClick={busy ? ()=>controller.current?.abort() : close}>
+          {busy ? copy.stop : snapshot ? t("chapter_selection_done") : t("cancel")}
+        </button>
+        {!snapshot && <button className="yomi-button yomi-button-primary" disabled={!rows.length || (device ? !deviceAvailable : !serverAvailable || !queue)} onClick={()=>void submit()}>{message("submit",{count:rows.length})}</button>}
       </div>
     </div>
   </div>,document.body);
