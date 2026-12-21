@@ -1,3 +1,5 @@
+import {desktopPreview} from "./fixtures/desktopPreview";
+import {translations} from "../../src/locales/translations";
 import {expect,test,type Page} from "@playwright/test";
 import {inspectReaderSync,installTrackerFixture,trackerFixture,trackingHeads} from "./fixtures/tracking";
 
@@ -166,7 +168,10 @@ test("SyncYomi distinguishes a competing run and never submits a stale scope",as
   state.decline=true;
   await settingsPage(page);
   await button(page,"Sync now").click();
-  await expect(page.getByText(/remove library entries/)).toBeVisible();
+  const review=page.getByRole("alertdialog",{name:"Sync this library now?"});
+  await expect(review).toContainText("remove library entries");
+  await expect(review).toContainText("earlier collection deletions");
+  await expect(review).toContainText("Check backups first");
   await button(page,"Start sync").click();
   await expect(page.getByText("A sync is already running.")).toBeVisible();
   expect(state.requests.filter(name=>name==="RequestLibrarySync")).toHaveLength(1);
@@ -228,3 +233,94 @@ test("a failed Reader import recovers to a pending KOReader review without writi
   expect(state.requests).not.toContain("UpdateChapterProgress");
   expect(state.book.trackCalls).toBe(0);
 });
+
+test("cancel manual position comparison returns to the same reader command",async({page})=>{
+  const state=await setup(page);
+  await page.goto("/reader/12");
+  await expect(page.locator("[data-reading-surface] img").first()).toHaveCSS("opacity","1");
+  await button(page,"Page actions").click();
+  const compare=page.getByRole("menuitem",{name:"Check KOReader position"});
+  await compare.press("Enter");
+  await expect(button(page,"Cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(compare).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button(page,"Page actions")).toBeFocused();
+  expect(state.requests).not.toContain("CheckReaderPosition");
+});
+test("cancel library sync returns to the initiating control",async({page})=>{
+  const state=await setup(page);
+  await settingsPage(page);
+  const sync=button(page,"Sync now");
+  await sync.press("Enter");
+  await expect(button(page,"Cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sync).toBeFocused();
+  expect(state.requests).not.toContain("RequestLibrarySync");
+});
+
+for (const language of Object.keys(translations)) for (const desktop of [false,true]) {
+  test("manual sync consent and reader return · "+language+" · "+(desktop?"Desktop":"Web"),async({page},info)=>{
+    const copy=(await import("../../src/locales/sync/sync-"+language)).default;
+    if(desktop)await desktopPreview(page,1024,768,"dark",language);
+    else await page.setViewportSize({width:1024,height:768});
+    const state=await setup(page);
+    await page.addInitScript(({language,backend,desktop})=>{
+      localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+        language,serverBaseUrl:backend,profiles:[{id:"first",name:"Sample",url:backend}],activeProfileId:"first",
+        connectionStatus:"connected",mockMode:false,readerMode:"LTR",pageSpread:"SINGLE",autoDownloadCount:0,
+        themeMode:desktop?"dark":"light",reducedMotion:true
+      }}));
+    },{language,backend:state.book.backend,desktop});
+    const requests:string[]=[];
+    await page.route("**/sw.js",r=>r.abort());
+    page.on("request",req=>{if(req.resourceType()==="script" && /\/(ManualSyncCopy|sync-[a-z]{2})-/.test(req.url()))requests.push(req.url())});
+    await page.goto("/settings/advanced");
+    const summary=page.locator("#advanced-sync");
+    await expect(summary).toBeVisible();
+    expect(requests).toEqual([]);
+    await summary.press("Enter");
+    const sync=button(page,copy.now);
+    await expect(sync).toBeVisible();
+    expect(requests.filter(url=>url.includes("ManualSyncCopy-"))).toHaveLength(1);
+    expect(requests.filter(url=>url.includes("/sync-"))).toHaveLength(language==="en"?0:1);
+    const dialog=page.getByRole("alertdialog");
+    await sync.press("Enter");
+    await expect(dialog).toHaveAccessibleName(copy.startTitle);
+    await expect(dialog).toContainText(copy.risk);
+    await expect(dialog).toContainText(copy.books);
+    await expect(dialog).toContainText(copy.chapters);
+    await expect(dialog).toContainText(copy.collections);
+    await expect(dialog).not.toContainText(copy.history);
+    await expect(dialog.getByRole("button").first()).toBeFocused();
+    if(["de","ru","ja"].includes(language))await page.screenshot({path:info.outputPath("scope.png")});
+    await page.keyboard.press("Escape");
+    await expect(sync).toBeFocused();
+    await page.getByRole("checkbox",{name:copy.history,exact:true}).check();
+    await button(page,copy.save).press("Enter");
+    await expect(dialog).toContainText(copy.scopeWarning);
+    await expect(dialog).toContainText(copy.risk);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("checkbox",{name:copy.history,exact:true})).toBeChecked();
+    expect(state.patches).toEqual([]);
+    expect(state.requests).not.toContain("RequestLibrarySync");
+    await page.goto("/reader/12");
+    await expect(page.locator("[data-reading-surface] img").first()).toHaveCSS("opacity","1");
+    const tools=page.locator(".yomi-reader-page-tools button[aria-haspopup=menu]");
+    await tools.press("Enter");
+    const compare=page.getByRole("menuitem",{name:copy.checkAction,exact:true});
+    await compare.press("Enter");
+    await expect(dialog).toContainText(copy.checkDetail);
+    await page.keyboard.press("Escape");
+    await expect(compare).toBeFocused();
+    const send=page.getByRole("menuitem",{name:copy.sendAction,exact:true});
+    await send.press("Enter");
+    await expect(dialog).toContainText(copy.sendDetail);
+    await expect(dialog.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(send).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(tools).toBeFocused();
+    expect(state.requests.filter(name=>name==="CheckReaderPosition"||name==="SendReaderPosition")).toEqual([]);
+  });
+}

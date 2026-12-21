@@ -246,6 +246,11 @@ try {
   const largestBackup = Math.max(...backupPacks.map(item => item.bytes));
   if (backupPacks.length !== 9 || largestBackup > 9 * 1024) failures.push("Expected nine lazy backup translations within 9 KiB each.");
   console.log("Largest backup translation:", largestBackup, "bytes");
+  const syncCopy = javascript.filter(({file}) => /^ManualSyncCopy-[\w-]+\.js$/.test(path.basename(file)));
+  const syncLocales = javascript.filter(({file}) => /^sync-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  if (syncCopy.length !== 1 || syncCopy[0].bytes > 5 * 1024 || syncLocales.length !== 9 || syncLocales.some(item => item.bytes > 6 * 1024))
+    failures.push("Expected the manual sync controls copy within 5 KiB and nine optional translations within 6 KiB each.");
+  console.log("Manual sync copy:", syncCopy[0]?.bytes, "largest translation:", Math.max(...syncLocales.map(item=>item.bytes)));
   const collections = javascript.filter(({ file }) => /^collections-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestCollections = Math.max(...collections.map(item => item.bytes));
   if (collections.length !== 9 || largestCollections > 5 * 1024) failures.push("Expected nine lazy collection translations within 5 KiB each.");
@@ -291,7 +296,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = [...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...notesPacks, ...archivePacks, ...aboutPacks, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + earlierBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...syncCopy, ...syncLocales, ...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...notesPacks, ...archivePacks, ...aboutPacks, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + earlierBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];
@@ -404,13 +409,13 @@ try {
   // still apply, and an omitted offline translation fails this check.
   const worker = await readFile(path.join(root, "sw.js"), "utf8");
   let offlineNames = 0;
-  for (const { file } of [...journalPacks, ...storesPacks, ...aboutPacks, ...archivePacks, ...notesPacks]) {
+  for (const { file } of [...journalPacks, ...storesPacks, ...aboutPacks, ...archivePacks, ...notesPacks, ...syncCopy, ...syncLocales]) {
     const name = JSON.stringify(path.basename(file));
     if (!worker.includes(name)) failures.push("Offline translation missing: " + name);
     else offlineNames += Buffer.byteLength(name);
   }
-  if (offlineNames > 1280) failures.push("Offline History, About, archive, notes and Stores filenames exceed 1280 bytes");
-  console.log("Offline History, About, archive, notes and Stores filenames:", offlineNames, "bytes");
+  if (offlineNames > 1280) failures.push("Offline History, About, archive, notes, Stores and sync filenames exceed 1280 bytes");
+  console.log("Offline History, About, archive, notes, Stores and sync filenames:", offlineNames, "bytes");
   const sharedBytes = totalBytes - lookoutCss - Math.min(offlineNames, 1280) - restoreStyles - (refBytes - refJs) - labelCss - (extensionStyles??0) - (spiritCss??0) - (deskCss ?? 0) - (sampleCss ?? 0) - (reportCss ?? 0) - smartCss - yearCss - releaseCss - editionsCss - alertsCss - activityCss - insightsCssBytes - commandCss - licenseNoticeBytes - optionalBytes - readerChromeBytes - updatesCssBytes - bookDetailsCssBytes - downloadsVisualBytes;
   if (downloadsVisualBytes > limits.downloadsVisualBytes) failures.push(`Downloads illustration and styles are ${downloadsVisualBytes} bytes`);
   console.log("Shared budget headroom:",limits.totalBytes-sharedBytes,limits.javascriptBytes-javascriptBytes+optionalBytes);
