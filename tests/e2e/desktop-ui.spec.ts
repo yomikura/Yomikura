@@ -130,7 +130,8 @@ test("extension setup explains the first source step", async ({ page }) => {
   await enterDemo(page);
   await page.goto("/extensions/repos");
   await expect(page.getByRole("heading", { name: "Stores", exact: true })).toBeVisible();
-  await expect(page.getByText("Choose who distributes your sources", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose who supplies your sources", level: 2, exact: true })).toBeVisible();
+  await expect(page.getByText(/Add only publishers you trust/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Use this store", exact: true })).toBeVisible();
   await expect(page.getByLabel("Extension Store descriptor URL")).toBeVisible();
 });

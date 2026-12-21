@@ -1486,3 +1486,32 @@ test("ten successive chapters save each position and reopen at the last page",as
   await expect(page.locator(".yomi-reader-title strong")).toHaveText("Chapter 10");
   await expect(pagedImage(page,3)).toHaveCSS("opacity","1");
 });
+
+test("auto-scroll keeps moving forward when frames arrive late at a chapter boundary", async ({ page }) => {
+  // Simulate a busy renderer. The frame clock is still monotonic, but its
+  // timestamps can predate the effect that requested the first callback.
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => request(time => callback(time - 40));
+  });
+  const data = await fixture(page, { single: true });
+  await expect(fullPage(page, 12, 0)).toHaveCSS("opacity", "1");
+  await page.getByRole("button", { name: "Scroll", exact: true }).click();
+  await page.getByRole("slider", { name: "Scrolling speed" }).fill("10");
+  const reversals = await page.evaluateHandle(() => {
+    const changes: number[] = [];
+    let last = window.scrollY;
+    window.addEventListener("scroll", () => {
+      if (window.scrollY < last) changes.push(window.scrollY - last);
+      last = window.scrollY;
+    });
+    return changes;
+  });
+  await page.getByRole("button", { name: "Start Scroll", exact: true }).click();
+  await expect(page).toHaveURL(/\/reader\/13$/);
+  await expect.poll(() => data.writes.some(write => write.id === 13)).toBe(true);
+  await expect.poll(() => fullPage(page, 13, 0).evaluate(image => image.getBoundingClientRect().top)).toBeLessThan(0);
+  await page.getByRole("button", { name: "Pause Scroll", exact: true }).click();
+  expect(await reversals.jsonValue()).toEqual([]);
+  await expect(page).toHaveURL(/\/reader\/13$/);
+});

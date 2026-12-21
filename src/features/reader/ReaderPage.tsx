@@ -1205,20 +1205,24 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     }
 
     // A synchronous storage read every frame makes smooth scrolling expensive.
-    let lastTime = performance.now(), checkedAt = 0;
+    // Use frame timestamps throughout. A busy renderer can deliver a
+    // frame dated before this effect started, including at chapter joins.
+    let lastTime: number | undefined;
+    let checkedAt = 0;
     const interruptSession = () => { if (!isCurrentProgressBackend(progressTarget)) pauseReading(); };
     window.addEventListener("storage", interruptSession);
     
     const scrollLoop = (time: number) => {
-      const elapsed = Math.min(64, time - lastTime);
+      const elapsed = Math.min(64, time - (lastTime ?? time));
       lastTime = time;
       
       const verify = time - checkedAt >= 500;
       if (verify) checkedAt = time;
       if (automaticBlocked(verify)) { pauseReading(); return; }
-      const step = (autoScrollSpeed * elapsed) / 16; // Adjust speed denominator for frame pacing
-      webtoon.intent.current = true;
-      window.scrollBy(0, step);
+      if (elapsed > 0) {
+        webtoon.intent.current = true;
+        window.scrollBy(0, (autoScrollSpeed * elapsed) / 16);
+      }
 
       const scrolledToBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 5;
       if (scrolledToBottom) {
