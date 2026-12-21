@@ -22,7 +22,9 @@ export function settingEligibility(state: ReturnType<typeof useSettingsStore.get
 }
 
 type Requirement = "deviceCopies" | "remote" | "login" | "live" | "verticalNavigator" | "eInkFlash" | "widePages" | "wideWebtoon";
-type SearchEntry = { preference?: keyof PreferenceCopy; requires?: Requirement; section: SettingsSection; id: string; label: string; keywords?: string; translation?: TranslationKey; desktop?: boolean };
+type SearchEntry = { requires?: Requirement; section: SettingsSection; id: string; keywords?: string; translation?: TranslationKey; desktop?: boolean } & (
+  { preference: keyof PreferenceCopy; label?: string } | { preference?: never; label: string }
+);
 // The search index and the actual controls share one label for each reader preference.
 export const readerKeys = [
   "background",
@@ -74,35 +76,35 @@ const depends: Partial<Record<ReaderPreference,Requirement>> = {
 export const settingsControls: SearchEntry[] = [
   { section: "appearance", id: "appearance-spirit", translation:"appearance_spirit", label: "Reading spirit", keywords: "companion mascot" },
   { section: "appearance", id: "appearance-palette", translation:"appearance_palette", label: "Color palette", keywords: "theme ink ember forest sakura moonstone dark light system" },
-  { section: "appearance", id: "appearance-cover-atmosphere", label: english.atmosphere, preference: "atmosphere" },
+  { section: "appearance", id: "appearance-cover-atmosphere", preference: "atmosphere" },
   { section: "appearance", id: "appearance-language", label: "Language", translation: "language", keywords: "locale translation" },
   { section: "appearance", id: "appearance-high-contrast", label: "High contrast mode", translation: "high_contrast" },
   { section: "appearance", id: "appearance-reduce-motion", label: "Reduce motion", keywords: "animation", translation: "reduce_motion" },
-  { section: "appearance", id: "appearance-chapter-dates", label: english.dateFormat, preference: "dateFormat" },
+  { section: "appearance", id: "appearance-chapter-dates", preference: "dateFormat" },
   { section: "reader", id: "reader-reading-mode", translation:"reader_mode", label: "Reading mode", keywords: "webtoon long strip vertical rtl ltr direction" },
-  { section: "reader", id: "reader-page-scaling", preference:"scaling", label: english.scaling, keywords: "fit size width height original smart" },
-  { section: "reader", id: "reader-navigation-zones", preference:"zones", label: english.zones, keywords: "tap click" },
+  { section: "reader", id: "reader-page-scaling", preference:"scaling", keywords: "fit size width height original smart" },
+  { section: "reader", id: "reader-navigation-zones", preference:"zones", keywords: "tap click" },
   { section: "reader", id: "reader-shortcut-scope", translation:"keys_scope", label: "Shortcut scope", keywords: "keyboard reader focus" },
-  { section: "reader", id: "reader-page-transitions", preference:"transitions", label: english.transitions },
-  { section: "reader", id: "reader-download-ahead", preference:"ahead", label: english.ahead },
+  { section: "reader", id: "reader-page-transitions", preference:"transitions" },
+  { section: "reader", id: "reader-download-ahead", preference:"ahead" },
   { section: "reader", id: "reader-long-strip-gap", translation:"reader_gap", label: "Gap between long-strip pages", keywords: "spacing" },
   { section: "reader", id: "reader-infinite-reading", label: "Infinite chapter reading (webtoon)", preference:"infinite" },
   { section: "reader", id: "reader-auto-delete", label: "Auto-delete read chapters", translation: "auto_delete_read" },
   { section: "library", id: "system-notifications", translation:"notify_title", label: "System notifications", keywords: "alerts permission windows notifications quiet hours" },
-  { section: "library", id: "library-automatic-checks", preference:"policyInterval", label: english.policyInterval, keywords: "library automatic update schedule" },
+  { section: "library", id: "library-automatic-checks", preference:"policyInterval", keywords: "library automatic update schedule" },
   { section: "privacy", id: "privacy-incognito", translation: "shell_private_read", label: "Incognito reading", keywords: "recording history" },
   { section: "privacy", id: "privacy-downloads-only", translation: "onlyDownloads", label: "Downloaded books only" },
-  { section: "privacy", id: "privacy-curtain", preference: "curtain", label: english.curtain, keywords: "privacy curtain" },
-  { section: "browse", id: "browse-manage-stores", preference: "manageStores", label: english.manageStores, keywords: "extensions repository publisher" },
-  { section: "offline", id: "storage-ahead", preference:"aheadReading", label: english.aheadReading },
-  { section: "offline", id: "storage-parallel", preference:"deviceCount", label: english.deviceCount, requires: "deviceCopies" },
-  { section: "offline", id: "storage-preload-pages", preference:"preload", label: english.preload, keywords: "prefetch preload" },
-  { section: "offline", id: "storage-unmetered-device", preference:"deviceOnly", label: english.deviceOnly, requires: "deviceCopies" },
-  { section: "offline", id: "storage-tall-images", preference:"tall", label: english.tall, requires: "deviceCopies" },
-  { section: "backup", id: "server-backup-schedule", preference: "serverBackups", label: english.serverBackups, keywords: "server schedule retention", requires: "live" },
-  { section: "backup", id: "backup-sections", preference: "backupSections", label: english.backupSections, keywords: "custom manual export", requires: "live" },
-  { section: "backup", id: "device-recovery-title", preference: "deviceRecovery", label: english.deviceRecovery, keywords: "portable preferences chapters notes" },
-  { section: "backup", id: "backup-schedule", preference: "backupSchedule", label: english.backupSchedule, keywords: "automatic backups" },
+  { section: "privacy", id: "privacy-curtain", preference: "curtain", keywords: "privacy curtain" },
+  { section: "browse", id: "browse-manage-stores", preference: "manageStores", keywords: "extensions repository publisher" },
+  { section: "offline", id: "storage-ahead", preference:"aheadReading" },
+  { section: "offline", id: "storage-parallel", preference:"deviceCount", requires: "deviceCopies" },
+  { section: "offline", id: "storage-preload-pages", preference:"preload", keywords: "prefetch preload" },
+  { section: "offline", id: "storage-unmetered-device", preference:"deviceOnly", requires: "deviceCopies" },
+  { section: "offline", id: "storage-tall-images", preference:"tall", requires: "deviceCopies" },
+  { section: "backup", id: "server-backup-schedule", preference: "serverBackups", keywords: "server schedule retention", requires: "live" },
+  { section: "backup", id: "backup-sections", preference: "backupSections", keywords: "custom manual export", requires: "live" },
+  { section: "backup", id: "device-recovery-title", preference: "deviceRecovery", keywords: "portable preferences chapters notes" },
+  { section: "backup", id: "backup-schedule", preference: "backupSchedule", keywords: "automatic backups" },
   { section: "connection", id: "connection-test", label: "Test Connection", translation: "test_connection", keywords: "verify reachability server address" },
   { section: "appearance", id: "nav-start", label: "Start screen", keywords: "startup launch home history", translation: "nav_start" },
   { section: "appearance", id: "nav-slot-0", label: "Compact navigation", keywords: "tabs bottom destinations reorder mobile history", translation: "nav_compact" },
@@ -111,29 +113,31 @@ export const settingsControls: SearchEntry[] = [
   { section: "appearance", id: "nav-quick", label: "Show Quick Open in the sidebar", keywords: "search navigation Alt K", translation: "nav_quick" },
   { section: "appearance", id: "appearance-black", label: "Pure black in dark mode", keywords: "oled amoled", translation: "appearance_black" },
   { section: "appearance", id: "appearance-density", label: "Library cover density", keywords: "compact spacious", translation: "appearance_density" },
-  { section: "reader", id: "reader-crop-borders", preference:"crop", label: english.crop, keywords: "trim margins" },
-  { section: "browse", id: "browse-concurrency", preference: "concurrency", label: english.concurrency, keywords: "parallel search concurrency" },
-  { section: "browse", id: "browse-mature", preference: "matureSources", label: english.matureSources, keywords: "content mature nsfw adult" },
-  { section: "browse", id: "browse-installed-filter", preference: "filterInstalled", label: english.filterInstalled, keywords: "installed mature nsfw" },
-  { section: "browse", id: "browse-hide-library", preference: "hideAdded", label: english.hideAdded, keywords: "discover" },
-  { section: "library", id: "collection-rules-title", preference: "collectionRules", label: english.collectionRules, keywords: "category default automatic downloads" },
-  { section: "library", id: "library-duplicates", preference:"duplicateEditions", label: english.duplicateEditions, keywords: "scanlator" },
-  { section: "advanced", id: "developer-title", label: "Developer and recovery tools", keywords: "reset setup onboarding settings demo" },
-  { section: "reader", id: "reader-concurrent-downloads", preference:"parallel", label: english.parallel, keywords: "parallel queue", requires: "deviceCopies" },
-  { section: "advanced", id: "advanced-sync", label: "SyncYomi and KOReader", keywords: "external sync server" },
+  { section: "reader", id: "reader-crop-borders", preference:"crop", keywords: "trim margins" },
+  { section: "browse", id: "browse-concurrency", preference: "concurrency", keywords: "parallel search concurrency" },
+  { section: "browse", id: "browse-mature", preference: "matureSources", keywords: "content mature nsfw adult" },
+  { section: "browse", id: "browse-installed-filter", preference: "filterInstalled", keywords: "installed mature nsfw" },
+  { section: "browse", id: "browse-hide-library", preference: "hideAdded", keywords: "discover" },
+  { section: "library", id: "collection-rules-title", preference: "collectionRules", keywords: "category default automatic downloads" },
+  { section: "library", id: "library-duplicates", preference:"duplicateEditions", keywords: "scanlator" },
+  { section: "advanced", id: "developer-title", preference: "setupRecovery", keywords: "developer demo sandbox" },
+  { section: "advanced", id: "setup-again", preference: "setupAgain", keywords: "reset onboarding" },
+  { section: "advanced", id: "reset-settings", preference: "resetAll", keywords: "restore defaults" },
+  { section: "reader", id: "reader-concurrent-downloads", preference:"parallel", keywords: "parallel queue", requires: "deviceCopies" },
+  { section: "advanced", id: "advanced-sync", label: "SyncYomi · KOReader", keywords: "external sync server" },
   { section: "advanced", id: "advanced-opds", label: "OPDS feed", keywords: "catalog", translation: "opds_feed" },
   { section: "advanced", id: "advanced-trackers", label: "Tracker accounts", keywords: "sign in", translation: "tracker_settings" },
   { section: "advanced", id: "advanced-health", label: "Extension health", keywords: "source diagnostics", translation: "extension_health" },
-  { section: "advanced", id: "maintenance-title", label: "Maintenance", keywords: "migration duplicates" },
+  { section: "advanced", id: "maintenance-title", preference: "maintenance", keywords: "migration duplicates" },
   { section: "about", id: "support-preview", label: "Preview support report", translation: "preview_support", keywords: "troubleshooting diagnostic versions" },
   { section: "connection", id: "library-login-summary", label: "Sign in to a protected library", keywords: "UI login authentication password Basic Simple", requires: "login" },
-  { section: "connection", id: "connection-timeout", preference: "connectionTimeout", label: english.connectionTimeout, keywords: "seconds network address", requires: "remote" },
-  { section: "connection", id: "connection-retry", preference: "connectionRetry", label: english.connectionRetry, keywords: "network", requires: "remote" },
-  { section: "privacy", id: "tracking-auto", preference: "trackingAuto", label: english.trackingAuto, keywords: "automatic tracking" },
-  { section: "privacy", id: "tracking-manual", preference: "trackingManual", label: english.trackingManual, keywords: "manual tracking", requires: "live" },
-  { section: "privacy", id: "desktop-window-title", preference: "desktopTitle", label: english.desktopTitle, keywords: "hello screen captures lock tray quit", desktop: true },
+  { section: "connection", id: "connection-timeout", preference: "connectionTimeout", keywords: "seconds network address", requires: "remote" },
+  { section: "connection", id: "connection-retry", preference: "connectionRetry", keywords: "network", requires: "remote" },
+  { section: "privacy", id: "tracking-auto", preference: "trackingAuto", keywords: "automatic tracking" },
+  { section: "privacy", id: "tracking-manual", preference: "trackingManual", keywords: "manual tracking", requires: "live" },
+  { section: "privacy", id: "desktop-window-title", preference: "desktopTitle", keywords: "hello screen captures lock tray quit", desktop: true },
   ...readerKeys.map((key):SearchEntry => ({
-    section:"reader",id:"read-"+key,label:english[key],preference:key,desktop:key==="autoFullscreen",
+    section:"reader",id:"read-"+key,preference:key,desktop:key==="autoFullscreen",
     requires:depends[key],
   })),
 ];
@@ -188,9 +192,10 @@ export function findSettings(query: string, translate: (key: TranslationKey) => 
     if (requires === "verticalNavigator" || requires === "eInkFlash") return scope.reader[requires];
     return scope[requires];
   }).flatMap((entry) => {
+    const fallback = entry.preference ? entry.label ?? english[entry.preference] : entry.label;
     const label = (entry.preference && copy?.[entry.preference]) ||
-      (entry.translation && translate(entry.translation)) || entry.label;
-    return matches(label + " " + entry.label + " " + (entry.keywords ?? "")) ? [{ id: entry.id, label, section: entry.section }] : [];
+      (entry.translation && translate(entry.translation)) || fallback;
+    return matches(label + " " + fallback + " " + (entry.keywords ?? "")) ? [{ id: entry.id, label, section: entry.section }] : [];
   });
   const sections = SETTINGS_TABS.flatMap((section) => {
     const key = SETTINGS_TAB_TRANSLATIONS[section];

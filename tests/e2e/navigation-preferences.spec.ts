@@ -1,3 +1,4 @@
+import {desktopPreview} from "./fixtures/desktopPreview";
 import {expect, test, type Page} from "@playwright/test";
 import {chooseOption} from "./fixtures/themedSelect";
 import {installTrackerFixture, trackerFixture} from "./fixtures/tracking";
@@ -152,7 +153,7 @@ for (const extra of [null,true]) test("image cleanup checks skipped targets · "
 test("reset onboarding verifies storage and preserves the list of libraries",async({page})=>{
   await installTrackerFixture(page,[trackerFixture()]);
   await page.goto("/settings/advanced");
-  const action=page.getByRole("button",{name:"Reset onboarding",exact:true});
+  const action=page.getByRole("button",{name:"Run setup again",exact:true});
   await expect(action).toBeVisible();
   const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state);
   const profiles=(await state()).profiles;
@@ -210,4 +211,112 @@ test("switching profiles during a support preview discards the old result", asyn
   release();
   await expect(page.locator("#support-preview")).toHaveText("Preview support report");
   await expect(page.getByLabel("Report contents")).toHaveCount(0);
+});
+
+test("cancelling the final settings reset returns to the original action",async({page})=>{
+  await demo(page,{navigation:{start:"downloads",right:true,labels:false}});
+  await page.goto("/settings/advanced");
+  const trigger=page.getByRole("button",{name:"Reset settings",exact:true});
+  await trigger.press("Enter");
+  const dialog=page.getByRole("alertdialog");
+  await dialog.getByRole("button",{name:"Continue",exact:true}).press("Enter");
+  await expect(dialog.getByRole("button",{name:"Reset settings",exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(page).toHaveURL(/settings\/advanced$/);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.experience.navigation.start)).toBe("downloads");
+});
+
+for (const language of ["en","de","es","fr","it","pt","ru","ja","ko","zh"]) {
+  test("translated reset review and keyboard cancellation · "+language,async({page},info)=>{
+    const copy=(await import("../../src/locales/preferences/preferences-"+language)).default;
+    await demo(page,{},language);
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto("/settings/advanced");
+    const reset=page.getByRole("button",{name:copy.resetAll,exact:true});
+    await expect(reset).toBeVisible();
+    const setup=page.getByRole("button",{name:copy.setupAgain,exact:true});
+    await setup.press("Enter");
+    const dialog=page.getByRole("alertdialog");
+    await expect(dialog).toContainText(copy.setupDetail);
+    await page.keyboard.press("Escape");
+    await expect(setup).toBeFocused();
+    await reset.press("Enter");
+    await expect(dialog).toContainText(copy.resetDetail);
+    await expect(dialog.getByRole("button").first()).toBeFocused();
+    await dialog.getByRole("button").last().press("Enter");
+    await expect(dialog).toContainText(copy.resetFinalDetail);
+    await expect(dialog.getByRole("button").first()).toBeFocused();
+    await expect(dialog.getByRole("button",{name:copy.resetAll,exact:true})).toBeInViewport({ratio:1});
+    if(["ja","de","ru"].includes(language))await page.screenshot({path:info.outputPath("review.png")});
+    await page.keyboard.press("Escape");
+    await expect(reset).toBeFocused();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.language)).toBe(language);
+  });
+}
+
+for(const takeover of ["none","scroll","focus"])test("settings search preserves a late result until user input · "+takeover,async({page})=>{
+  await demo(page);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/settings/reader");
+  const field=page.locator('input[role="combobox"]');
+  await field.fill("Run setup again");
+  await page.getByRole("option").filter({hasText:"Run setup again"}).click();
+  const setup=page.locator("#setup-again");
+  await expect(setup).toBeFocused();
+  const panel=page.locator(".yomi-settings-content");
+  if(takeover==="focus")await field.focus();
+  if(takeover==="scroll")await panel.dispatchEvent("wheel",{deltaY:-120});
+  await panel.evaluate(async (el,move)=>{
+    if(move)el.scrollTop=0;
+    const block=document.createElement("div");
+    block.style.height="1200px";
+    el.lastElementChild!.prepend(block);
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  },takeover!=="none");
+  if(takeover==="none"){
+    await expect(setup).toBeInViewport({ratio:1});
+    await expect(setup).toBeFocused();
+  }else{
+    await expect(setup).not.toBeInViewport();
+    if(takeover==="focus")await expect(field).toBeFocused();
+  }
+});
+
+for(const leave of [false,true])test("delayed Desktop setup failure keeps the selected screen · leave "+leave,async({page})=>{
+  await desktopPreview(page,1024,768,"light");
+  await page.addInitScript(()=>{
+    const win=window as any;
+    const host=win.__TAURI_INTERNALS__,invoke=host.invoke;
+    win.stops=0;
+    host.invoke=(cmd:string,args:any)=>{
+      if(cmd!=="stop_backend")return invoke(cmd,args);
+      win.stops++;
+      return new Promise((_,reject)=>{win.failStop=()=>reject(new Error("Private folder name"))});
+    };
+  });
+  await page.goto("/settings/advanced");
+  const setup=page.locator("#setup-again");
+  await setup.press("Enter");
+  await page.getByRole("button",{name:"Reset setup",exact:true}).press("Enter");
+  await expect.poll(()=>page.evaluate(()=>(window as any).stops)).toBe(1);
+  if(leave){
+    await page.locator("#settings-tab-reader").click();
+    await expect(setup).toHaveCount(0);
+  }
+  else {
+    await expect(setup).toBeFocused();
+    await expect(setup).toBeDisabled();
+    await page.keyboard.press("Enter");
+  }
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.evaluate(()=>(window as any).failStop());
+  await expect(page.getByRole("alert").filter({hasText:"Couldn’t confirm the reset"})).toBeVisible();
+  await expect(page.getByText(/Private folder name/)).toHaveCount(0);
+  if(leave)await expect(page).toHaveURL(/settings\/reader$/);
+  else await expect(setup).toBeFocused();
+  expect(await page.evaluate(()=>(window as any).stops)).toBe(1);
 });

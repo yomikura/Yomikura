@@ -581,7 +581,7 @@ test("long settings keep a working directory in the header and aligned reader sw
   await demo(page,true);
   for(const width of [1024,1440]){
     await page.setViewportSize({width,height:width===1024?768:900});
-    for(const [section,target] of [["reader","Shortcuts"],["library","System notifications"],["offline","Finished downloads"],["advanced","Developer and recovery tools"],["backup","Device recovery"],["privacy","Tracking preferences"]]){
+    for(const [section,target] of [["reader","Shortcuts"],["library","System notifications"],["offline","Finished downloads"],["advanced","Setup and recovery"],["backup","Device recovery"],["privacy","Tracking preferences"]]){
       await page.goto("/settings/"+section);
       const jump=page.locator(".prefs-head").getByRole("combobox");
       await expect(jump).toBeVisible();

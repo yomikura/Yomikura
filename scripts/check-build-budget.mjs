@@ -273,7 +273,7 @@ try {
   console.log('Largest Insights translation:', largestInsights, 'bytes');
   const preferences = javascript.filter(({file})=>/^preferences-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestPreference = Math.max(...preferences.map(item=>item.bytes));
-  if(preferences.length!==9 || largestPreference>17*1024) failures.push("Expected nine lazy settings translations within 17 KiB each.");
+  if(preferences.length!==9 || largestPreference>19.25*1024) failures.push("Expected nine lazy settings translations within 19.25 KiB each.");
   console.log("Largest settings translation:",largestPreference,"bytes");
   const setupGuideTranslations = javascript.filter(({ file }) => /^guide-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const setupGuideBytes = setupGuideTranslations.reduce((sum, item) => sum + item.bytes, 0);

@@ -334,7 +334,7 @@ for (const mode of ["normal", "system", "app"] as const) {
     await expect(toggle).toBeChecked({checked:initial});
     await expect.poll(()=>thumb(toggle)).toBe(initial || mode!=="normal"?"none":"0.82");
     await page.goto("/settings/advanced");
-    const demo=page.getByRole("switch",{name:"Demo Sandbox Mode"});
+    const demo=page.getByRole("switch",{name:"Demo library"});
     await expect(demo).toHaveCSS("width","44px");
     await press(demo,demo.locator(".yomi-incognito-track"));
     await expect(demo).toHaveAttribute("aria-checked","true");

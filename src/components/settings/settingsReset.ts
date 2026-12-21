@@ -1,9 +1,16 @@
+import english from "../../locales/preferences/preferences-en";
 import { managedProfileId, useSettingsStore } from "../../stores/useSettingsStore";
 import { useDownloadStore } from "../../stores/useDownloadStore";
 import { pendingLibraryRestore, tryBeginDesktopMaintenance } from "../../api/suwayomi/restoreIdentity";
 import { validateServerBaseUrl } from "../../config/server";
 
 export const restartManagedAfterReset = "yomikura:restart-after-reset";
+
+export class ResetError extends Error {
+  constructor(readonly key: keyof typeof english) {
+    super(english[key]);
+  }
+}
 
 // Probe write access without replacing the current settings or stopping the server.
 function checkStorage() {
@@ -12,7 +19,7 @@ function checkStorage() {
     localStorage.setItem(key, "ready");
     if (localStorage.getItem(key) !== "ready") throw Error();
     localStorage.removeItem(key);
-  } catch { throw Error("Device storage is unavailable. Reset stopped before disconnecting your library."); }
+  } catch { throw new ResetError("resetStorage"); }
 }
 
 type Settings = ReturnType<typeof useSettingsStore.getState>;
@@ -22,22 +29,22 @@ export async function runSettingsReset(original: Settings, stop: () => Promise<v
     if (current.activeProfileId !== original.activeProfileId || current.serverBaseUrl !== original.serverBaseUrl ||
         current.profiles !== original.profiles || current.mockMode !== original.mockMode ||
         current.serverDataPath !== original.serverDataPath || managedProfileId(current) !== managedProfileId(original)) {
-      throw Error("The selected library changed. Review the reset again.");
+      throw new ResetError("resetChanged");
     }
     const managed = current.profiles.find(p => p.id === managedProfileId(current));
     if ([current.serverBaseUrl, managed?.url ?? ""].some(url => validateServerBaseUrl(url).valid && pendingLibraryRestore(url))) {
-      throw Error("Finish reviewing the restore in Backups before running a reset.");
+      throw new ResetError("resetRestore");
     }
   };
   const release = tryBeginDesktopMaintenance("reset");
-  if (!release) throw Error("Let the current maintenance action finish before resetting Yomikura.");
+  if (!release) throw new ResetError("resetBusy");
   let paused = false;
   try {
     check();
     checkStorage();
     paused = true;
     await useDownloadStore.getState().pauseForShutdown({requireCheckpoint:true}).catch(() => {
-      throw Error("Reset stopped because download progress could not be saved. Check device storage and retry.");
+      throw new ResetError("resetDownloads");
     });
     check();
     checkStorage();
@@ -57,7 +64,7 @@ export async function runSettingsReset(original: Settings, stop: () => Promise<v
   } finally {
     release();
     if (paused) await useDownloadStore.getState().restoreDownloadJobs().catch(() => {
-      throw Error("Reset stopped. Reopen Downloads to review pending copies.");
+      throw new ResetError("resetReview");
     });
   }
 }
@@ -80,7 +87,7 @@ export async function commitReset(all: boolean) {
     // The normal store update also queues the ordered native recovery mirror.
     await useSettingsStore.setState(next);
   } catch {
-    throw Error("Yomikura couldn’t confirm the reset in device storage. Check storage access before retrying.");
+    throw new ResetError("resetUnknown");
   }
   if (all) {
     void import("../../api/suwayomi/cleanupStorage").then(({cancelCleanupJobs})=>cancelCleanupJobs()).catch(()=>undefined);

@@ -153,24 +153,51 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
     const id = location.hash.slice(1) || (location.state?.settingsSectionFocus === activeTab ? tabId : "");
     if (id !== tabId && !settingsControls.some((entry) => entry.id === id && entry.section === activeTab)) return;
     const container = content.current;
+    if (!container) return;
+    const events = new AbortController();
+    const stop = () => {
+      events.abort();
+      mutations.disconnect();
+      resize.disconnect();
+    };
+    // A search result can move out of view as earlier sections finish loading.
+    // Follow only its layout. Never reclaim focus or undo deliberate scrolling.
+    const keepVisible = () => {
+      const target = document.activeElement;
+      if (target?.id !== id) return stop();
+      target.scrollIntoView({block:"nearest", behavior:"instant"});
+    };
+    const resize = new ResizeObserver(keepVisible);
+    let revealed = false;
     const reveal = () => {
       const target = document.getElementById(id);
       if (!target || target.matches(":disabled,[aria-disabled='true']") || !target.getClientRects().length) return false;
-      target.focus({ preventScroll:true });
-      target.scrollIntoView({ block:"center", behavior:"instant" });
+      mutations.disconnect();
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center",behavior:"instant"});
+      if (container.contains(target) && container.lastElementChild) {
+        target.addEventListener("blur", stop, {signal:events.signal});
+        revealed = true;
+        // In a hidden WebView a resize callback may wait for the next paint.
+        mutations.observe(container,{childList:true,subtree:true});
+        resize.observe(container.lastElementChild);
+      }
       return true;
     };
-    if (reveal() || !container) return;
-    const fallback = document.getElementById(tabId);
-    (fallback?.getClientRects().length ? fallback : heading.current)?.focus({preventScroll:true});
-    // Lazy controls may mount after the section. Never reclaim focus once the user moves.
-    const initial = document.activeElement;
-    const observer = new MutationObserver(() => {
-      if (initial !== document.activeElement || reveal()) observer.disconnect();
+    const mutations = new MutationObserver(() => {
+      if (revealed) keepVisible();
+      else if (initial !== document.activeElement) stop();
+      else reveal();
     });
-    observer.observe(container,{childList:true,subtree:true,attributes:true,attributeFilter:["disabled","aria-disabled"]});
-    const timer = setTimeout(() => observer.disconnect(), 3000);
-    return () => {clearTimeout(timer); observer.disconnect();};
+    if (!reveal()) {
+      const fallback = document.getElementById(tabId);
+      (fallback?.getClientRects().length ? fallback : heading.current)?.focus({preventScroll:true});
+      mutations.observe(container,{childList:true,subtree:true,attributes:true,attributeFilter:["disabled","aria-disabled"]});
+    }
+    const initial = document.activeElement;
+    for (const name of ["wheel","pointerdown","keydown"]) container.addEventListener(name, stop, {capture:true,passive:true,signal:events.signal});
+    const timer = setTimeout(stop, 3000);
+    return () => {clearTimeout(timer);stop()};
   }, [activeTab, location.hash, location.key, location.state]);
 
   const openSetting = (result: SettingResult) => {

@@ -102,7 +102,7 @@ test("history and settings remain usable through real navigation", async ({ page
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Developer and recovery tools", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Setup and recovery", exact: true })).toBeVisible();
 });
 
 test("downloads combines offline files and server activity", async ({ page }) => {

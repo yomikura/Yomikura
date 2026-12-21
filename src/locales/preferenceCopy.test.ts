@@ -16,7 +16,7 @@ it("keeps localized preference search, labels and substitutions aligned",async()
     for(const key of readerKeys){
       expect(copy[key]).toBeTruthy();
     }
-    for(const [id,label] of [["appearance-cover-atmosphere",copy.atmosphere],["appearance-chapter-dates",copy.dateFormat],["reader-page-scaling",copy.scaling],["storage-preload-pages",copy.preload],["read-background",copy.background]]){
+    for(const [id,label] of [["appearance-cover-atmosphere",copy.atmosphere],["appearance-chapter-dates",copy.dateFormat],["reader-page-scaling",copy.scaling],["storage-preload-pages",copy.preload],["read-background",copy.background],["setup-again",copy.setupAgain],["reset-settings",copy.resetAll]]){
       const results=findSettings(label,k=>translations[language][k],true,undefined,copy);
       expect(results).toContainEqual(expect.objectContaining({id,label}));
     }

@@ -112,9 +112,9 @@ it("does not reset the in-memory profile on storage denial",async()=>{
   const stop = vi.fn();
   vi.stubGlobal("localStorage",{getItem:()=>null,setItem:()=>{throw Error("denied");}});
   try {
-    await expect(runSettingsReset(prior,stop,()=>commitReset(true))).rejects.toThrow("Device storage");
+    await expect(runSettingsReset(prior,stop,()=>commitReset(true))).rejects.toMatchObject({key:"resetStorage"});
     expect(stop).not.toHaveBeenCalled();
-    await expect(commitReset(true)).rejects.toThrow("device storage");
+    await expect(commitReset(true)).rejects.toMatchObject({key:"resetUnknown"});
     expect(useSettingsStore.getState()).toBe(prior);
   } finally { vi.unstubAllGlobals(); }
 });
