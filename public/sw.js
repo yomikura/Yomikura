@@ -1,6 +1,7 @@
 // The production build replaces these markers with its complete asset list.
 const BUILD_ID = "__YOMIKURA_BUILD_ID__";
-const SCOPE = new URL(self.registration.scope).pathname;
+const APP_SCOPE = self.registration.scope;
+const SCOPE = new URL(APP_SCOPE).pathname;
 const CACHE_PREFIX = SCOPE === "/" ? "yomikura-shell-" : `yomikura-subpath-${encodeURIComponent(SCOPE)}-`;
 const CACHE_NAME = CACHE_PREFIX + BUILD_ID;
 const PRECACHE_ASSETS = Object.entries(/*__YOMIKURA_PRECACHE__*/{}).flatMap(
@@ -57,7 +58,7 @@ self.addEventListener("message", (event) => {
   if (type === "yomikura-away" && event.ports[0]) {
     // A first visit may not yet be controlled. Ignore other apps on this origin.
     event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(windows =>
-      event.ports[0].postMessage({id:event.source?.id,away:!windows.some(w => w.url.startsWith(self.registration.scope) &&
+      event.ports[0].postMessage({id:event.source?.id,away:!windows.some(w => w.url.startsWith(APP_SCOPE) &&
         w.focused && w.visibilityState === "visible")})));
     return;
   }
@@ -96,17 +97,12 @@ self.addEventListener("fetch", (event) => {
   const relativePath = url.pathname.slice(SCOPE.length);
   if (relativePath.startsWith("api/") || relativePath === "sw.js" ||
       relativePath === "login.html" || relativePath === "tracker-return.html") return;
-  if (request.mode === "navigate") {
-    event.respondWith((async () => {
-      // Keep index and lazy chunks in the same generation, including a never
-      // visited deep link opened with both the app server and backend offline.
-      const cached = await (await caches.open(CACHE_NAME)).match(INDEX_URL);
-      return cached || fetch(request);
-    })());
-    return;
-  }
-  if (!PRECACHE_ASSETS.includes(url.pathname)) return;
-  event.respondWith((async () => (await (await caches.open(CACHE_NAME)).match(url.pathname)) || fetch(request))());
+  // Keep navigation and lazy assets in one generation. Unvisited deep
+  // links use the cached app shell even when both servers are offline.
+  const navigation = request.mode === "navigate";
+  if (!navigation && !PRECACHE_ASSETS.includes(url.pathname)) return;
+  const key = navigation ? INDEX_URL : url.pathname;
+  event.respondWith((async () => (await (await caches.open(CACHE_NAME)).match(key)) || fetch(request))());
 });
 
 // Fixed destinations only. Never use a notification's supplied URL or navigate
@@ -121,11 +117,11 @@ self.addEventListener("notificationclick", event => {
   if (!routes.has(slot) || event.notification.tag !== "yomikura." + slot) return;
   event.notification.close();
   event.waitUntil((async () => {
-    const url = new URL(routes.get(slot),self.registration.scope);
+    const url = new URL(routes.get(slot),APP_SCOPE);
     const clients = await self.clients.matchAll({type:"window"});
     const {token,clientId}=event.notification.data;
     if(token && ["pause","read","seen"].includes(event.action)){
-      const owner=clients.find(c=>c.id===clientId && c.url.startsWith(self.registration.scope));
+      const owner=clients.find(c=>c.id===clientId && c.url.startsWith(APP_SCOPE));
       if(owner){
         await owner.focus();
         owner.postMessage({type:"yomikura-action",token,action:event.action});

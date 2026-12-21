@@ -155,3 +155,129 @@ test("a manual tracker position edit wins over an earlier delayed reading acknow
     expect((await trackingHeads(page))[0].trackingCancelledThrough).toBeGreaterThan(0);
   } finally { state.releaseCompletion?.(); }
 });
+
+test("tracker edit Escape leaves the book dialog open and returns to Edit",async({page})=>{
+  const state=trackerFixture({linked:true});
+  await installTrackerFixture(page,[state]);
+  await page.goto("/manga/42");
+  await page.getByRole("button",{name:"Book tracking"}).click();
+  const provider=page.getByRole("region",{name:"First tracker"});
+  const edit=provider.getByRole("button",{name:"Edit",exact:true});
+  await edit.click();
+  const chapters=provider.getByRole("spinbutton",{name:"Chapters read"});
+  await chapters.fill("3.5");
+  await chapters.press("Escape");
+  await expect(edit).toBeFocused();
+  expect(state.edits).toEqual([]);
+});
+
+test("tracker search keeps Escape available while the provider is still searching",async({page})=>{
+  const state=trackerFixture();
+  await installTrackerFixture(page,[state]);
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  let searches=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON()?.operationName==="SearchTracker"){searches++;await pending}
+    await route.fallback();
+  });
+  await page.goto("/manga/42");
+  await page.getByRole("button",{name:"Book tracking"}).click();
+  const provider=page.getByRole("region",{name:"First tracker"});
+  const link=provider.getByRole("button",{name:"Link First tracker"});
+  await link.click();
+  const query=provider.getByRole("textbox",{name:"Search tracker works"});
+  try {
+    await query.press("Enter");
+    await expect.poll(()=>searches).toBe(1);
+    await page.keyboard.press("Enter");
+    await expect(query).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeFocused();
+  } finally { release() }
+  await expect.poll(()=>state.searches.length).toBe(1);
+  await expect(provider.getByRole("button",{name:/^Chosen work/})).toHaveCount(0);
+  expect(searches).toBe(1);
+  expect(state.bindings).toEqual([]);
+});
+
+for (const [language, title, edit, link, search, save] of [
+  ["en","Book tracking","Edit","Link","Search tracker works","Save tracker changes"],
+  ["de","Buchtracking","Bearbeiten","Verknüpfen","Titel im Dienst suchen","Änderungen speichern"],
+  ["es","Seguimiento del libro","Editar","Vincular","Buscar un título en el servicio","Guardar cambios"],
+  ["fr","Suivi du livre","Modifier","Associer","Chercher un titre dans le service","Enregistrer"],
+  ["it","Monitoraggio libro","Modifica","Collega","Cerca un titolo nel servizio","Salva modifiche"],
+  ["pt","Acompanhamento do livro","Editar","Vincular","Buscar um título no serviço","Salvar alterações"],
+  ["ru","Отслеживание книги","Изменить","Связать","Найти книгу в сервисе","Сохранить изменения"],
+  ["ja","本の記録","編集","連携","サービスで作品を検索","変更を保存"],
+  ["ko","책 기록 동기화","편집","연결","서비스에서 작품 검색","변경 사항 저장"],
+  ["zh","书籍追踪","编辑","关联","在服务中搜索作品","保存更改"],
+]) test("localized tracking keeps the selected provider and cancels without writes · "+language,async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const state=trackerFixture({linked:true});
+  await installTrackerFixture(page,[state]);
+  await page.goto("/settings/appearance");
+  await chooseOption(page.locator("#appearance-language"),language);
+  await expect(page.locator("html")).toHaveAttribute("lang",language);
+  await page.goto("/manga/42");
+  const trigger=page.getByRole("button",{name:title,exact:true});
+  await expect(trigger).toBeVisible();
+  const packs=()=>page.evaluate(()=>performance.getEntriesByType("resource")
+    .flatMap(e=>e.name.match(/\/tracker-([a-z]{2})-[\w-]+\.js$/)?.[1]??[]));
+  expect(await packs()).toEqual([]);
+  await trigger.click();
+  const first=page.getByRole("region",{name:"First tracker"});
+  const second=page.getByRole("region",{name:"Second tracker"});
+  const editor=first.getByRole("button",{name:edit,exact:true});
+  await editor.click();
+  await expect(first.getByRole("combobox").first()).toBeFocused();
+  await expect(first.getByRole("button",{name:save,exact:true})).toBeVisible();
+  await expect(first.getByRole("spinbutton")).toHaveValue("0");
+  await first.getByRole("spinbutton").fill("2.5");
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeFocused();
+  const start=second.getByRole("button",{name:link+" Second tracker",exact:true});
+  await start.click();
+  const query=second.getByRole("textbox",{name:search,exact:true});
+  await query.fill("كتاب");
+  await expect(query).toHaveCSS("direction","rtl");
+  await query.press("Enter");
+  await second.getByRole("button",{name:/^Chosen work/}).click();
+  expect(await packs()).toEqual(language==="en"?[]:[language]);
+  expect(await page.getByRole("dialog").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  if(["de","ru","ja"].includes(language))await page.screenshot({path:info.outputPath("tracker-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(start).toBeFocused();
+  expect(state.searches).toEqual([{trackerId:2,query:"كتاب"}]);
+  expect([...state.edits,...state.bindings,...state.unbindings]).toEqual([]);
+});
+
+test("a failed tracker search refresh cannot offer the previous work for linking",async({page})=>{
+  const state=trackerFixture();
+  await installTrackerFixture(page,[state]);
+  let fail=false;
+  await page.route("**/api/graphql",route=>{
+    if(fail && route.request().postDataJSON()?.operationName==="SearchTracker")
+      return route.fulfill({json:{errors:[{message:"private-provider-diagnostic"}]}});
+    return route.fallback();
+  });
+  await page.goto("/manga/42");
+  await page.getByRole("button",{name:"Book tracking"}).click();
+  const provider=page.getByRole("region",{name:"First tracker"});
+  await provider.getByRole("button",{name:"Link First tracker"}).click();
+  const query=provider.getByRole("textbox",{name:"Search tracker works"});
+  const work=provider.getByRole("button",{name:/^Chosen work/});
+  await query.press("Enter");
+  await work.click();
+  fail=true;
+  await query.press("Enter");
+  await expect(provider.getByRole("alert")).toContainText("Search failed");
+  await expect(provider).not.toContainText("private-provider-diagnostic");
+  await expect(work).toHaveCount(0);
+  await expect(provider.getByRole("button",{name:"Link selected work"})).toHaveCount(0);
+  fail=false;
+  await query.press("Enter");
+  await expect(work).toBeEnabled();
+  await expect(provider.getByRole("alert")).toHaveCount(0);
+  expect(state.bindings).toEqual([]);
+});
