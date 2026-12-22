@@ -1,3 +1,4 @@
+import { useTrackerCopy } from "../../locales/tracker/useTrackerCopy";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
@@ -6,11 +7,13 @@ import { withTrackingLock } from "../../api/suwayomi/trackingCoordination";
 import { isTauri } from "../../stores/useSettingsStore";
 
 const attemptTime = 10 * 60 * 1000;
-const signInError = "Tracker sign-in could not be confirmed. Check the account and try again.";
+
 
 export default function TrackerAccountSignIn({ backend, account, profileId, onCancel, onConfirmed }: {
   backend: ProgressBackend; account: TrackerAccount; profileId: string; onCancel: () => void; onConfirmed: () => void;
 }) {
+  const { labels, named } = useTrackerCopy();
+  const signInError = labels.failedLogin;
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,7 +47,7 @@ export default function TrackerAccountSignIn({ backend, account, profileId, onCa
       channel?.postMessage("received");
       setLink(""); setBusy(true);
       try {
-        if (reply.denied || !reply.value) { setError("Tracker sign-in was cancelled."); return; }
+        if (reply.denied || !reply.value) { setError(labels.cancelled); return; }
         await authorize.oauth(account.id, reply.value);
         if (!signal.aborted) onConfirmed();
       } catch {
@@ -55,7 +58,7 @@ export default function TrackerAccountSignIn({ backend, account, profileId, onCa
       }
     };
     try {
-      expired = setTimeout(() => { setLink(""); setError("This sign-in request expired. Start a new one."); controller.abort(); }, attemptTime);
+      expired = setTimeout(() => { setLink(""); setError(labels.timeout); controller.abort(); }, attemptTime);
       // Stock Suwayomi can replace MyAnimeList's verifier in a tracker status
       // query. Keep Yomikura's progress retries out of the browser exchange.
       await withTrackingLock(backend, async () => {
@@ -99,6 +102,7 @@ export default function TrackerAccountSignIn({ backend, account, profileId, onCa
 
   async function submitCredentials(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = event.currentTarget, fields = new FormData(form);
     const controller = new AbortController();
     session.current?.abort(); session.current = controller;
@@ -113,27 +117,33 @@ export default function TrackerAccountSignIn({ backend, account, profileId, onCa
     }
   }
 
-  return <section className="mt-3 w-full space-y-3 border-t border-white/10 pt-3" aria-label={"Sign in to " + account.name}>
-    {!supported ? <p className="text-xs text-slate-400">Use trusted HTTPS or a library on this computer before signing in.</p>
-      : !method ? <p className="text-xs text-slate-400">Manage this tracker in your Suwayomi server’s tracking settings.</p>
+  return <section className="mt-3 w-full space-y-3 border-t border-white/10 pt-3" aria-label={named("region",account.name)}
+    onKeyDown={event => {
+      if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }}>
+    {!supported ? <p className="text-xs text-slate-400">{labels.secure}</p>
+      : !method ? <p className="text-xs text-slate-400">{labels.manage}</p>
       : method === "credentials" ? <form className="space-y-3" onSubmit={(event) => void submitCredentials(event)}>
-      <label className="block text-xs">Tracker username or email<input className="yomi-field mt-1 w-full" name="username" autoComplete="username" required maxLength={320} disabled={busy} /></label>
-      <label className="block text-xs">Tracker password<input className="yomi-field mt-1 w-full" name="password" type="password" autoComplete="current-password" required maxLength={1024} disabled={busy} /></label>
-      <button type="submit" className="yomi-button yomi-button-primary" disabled={busy}>Connect {account.name}</button>
+      <label className="block text-xs">{labels.user}<input dir="auto" className="yomi-field mt-1 w-full" name="username" autoComplete="username" required maxLength={320} readOnly={busy} /></label>
+      <label className="block text-xs">{labels.password}<input className="yomi-field mt-1 w-full" name="password" type="password" autoComplete="current-password" required maxLength={1024} readOnly={busy} /></label>
+      <button type="submit" className="yomi-button yomi-button-primary" aria-disabled={busy}>{named("connect", account.name)}</button>
     </form> : <>
       {link ? <>
-        <a className="yomi-button yomi-button-primary" href={link} target="_blank" rel="noopener noreferrer">Continue to {account.name}</a>
-        <p className="text-xs text-slate-400">Finish sign-in in your browser, then return to this screen.</p>
+        <a className="yomi-button yomi-button-primary" href={link} target="_blank" rel="noopener noreferrer">{named("browser",account.name)}</a>
+        <p className="text-xs text-slate-400">{labels.finish}</p>
       </> : <>
         {account.isLoggedIn && account.isTokenExpired && <p className="text-xs text-slate-400">
-          This clears the expired session for this library, including its other devices. Linked works and reading progress are kept.
+          {labels.replaceScope}
         </p>}
-        <button type="button" className="yomi-button yomi-button-primary" disabled={busy}
-          onClick={() => void openBrowserSignIn()}>{account.isLoggedIn && account.isTokenExpired ? "Replace expired tracker session" : "Prepare browser sign-in"}</button>
+        <button type="button" className="yomi-button yomi-button-primary" aria-disabled={busy}
+          onClick={() => { if (!busy) void openBrowserSignIn(); }}>{account.isLoggedIn && account.isTokenExpired ? labels.replace : labels.prepare}</button>
       </>}
     </>}
-    {busy && <p role="status" className="text-xs text-slate-400">Checking tracker sign-in…</p>}
+    {busy && <p role="status" className="text-xs text-slate-400">{labels.checking}</p>}
     {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
-    <button type="button" className="yomi-text-link text-xs" onClick={onCancel}>Cancel tracker sign-in</button>
+    <button type="button" className="yomi-text-link text-xs" onClick={onCancel}>{labels.cancelLogin}</button>
   </section>;
 }

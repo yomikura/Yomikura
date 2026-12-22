@@ -13,5 +13,7 @@ export function useTrackerCopy() {
     queryKey: ["book-tracker-copy", language], queryFn: () => load(),
     enabled: !!load, staleTime: Infinity, retry: false,
   });
-  return { labels: data ?? english, language, t };
+  const labels = data ?? english;
+  const named = (key: keyof typeof english, name: string) => labels[key].replace("{name}", () => name);
+  return { labels, language, t, named };
 }

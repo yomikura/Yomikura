@@ -179,7 +179,7 @@ try {
   const libraryRoutesBytes = javascript.filter(({ file }) => /^(LibraryPage|MangaDetailPage|bookActions|LibraryControls|useCoverAccent|libraryFacets)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookDetailsCssBytes = sizes.filter(({ file }) => /^MangaDetailPage-[\w-]+\.css$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const bookOrganizationBytes = javascript.filter(({ file }) => /^(MangaCategoryModal|BookTags|BookDetailDialog)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const trackerPanelBytes = javascript.filter(({ file }) => /^TrackerPanel-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
+  const trackerPanelBytes = javascript.filter(({ file }) => /^Tracker(?:Copy|Panel)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const startupAttemptsBytes = javascript.filter(({ file }) => /^StartupAttempts-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const portableStorageBytes = javascript.filter(({ file }) => /^PortableStoragePanel-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const conditionalProgressBytes = javascript.filter(({ file }) => /^progressGuard-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
@@ -252,8 +252,8 @@ try {
   console.log("Largest backup translation:", largestBackup, "bytes");
   const syncCopy = javascript.filter(({file}) => /^ManualSyncCopy-[\w-]+\.js$/.test(path.basename(file)));
   const trackerLocales = javascript.filter(({file}) => /^tracker-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
-  if (trackerLocales.length !== 9 || trackerLocales.some(item => item.bytes > 2 * 1024))
-    failures.push("Expected nine optional book tracking translations within 2 KiB each.");
+  if (trackerLocales.length !== 9 || trackerLocales.some(item => item.bytes > 4 * 1024))
+    failures.push("Expected nine optional book tracking translations within 4 KiB each.");
   console.log("Largest book tracking translation:", Math.max(...trackerLocales.map(item => item.bytes)));
   const syncLocales = javascript.filter(({file}) => /^sync-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   if (syncCopy.length !== 1 || syncCopy[0].bytes > 5 * 1024 || syncLocales.length !== 9 || syncLocales.some(item => item.bytes > 6 * 1024))

@@ -1,3 +1,4 @@
+import { chooseOption } from "./fixtures/themedSelect";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { finishTrackerChapter, installTrackerFixture, trackerFixture, trackingHeads } from "./fixtures/tracking";
@@ -177,3 +178,84 @@ for (const restart of ["new season", "number reset"]) {
     expect(alternate.lastPageRead).toBe(1);
   });
 }
+
+for(const language of ["en","de","es","fr","it","pt","ru","ja","ko","zh"])test("tracker sign-in and removal preserve consent and focus · "+language,async({page},info)=>{
+  const copy:typeof import("../../src/locales/tracker/tracker-en").default=(await import("../../src/locales/tracker/tracker-"+language)).default;
+  const state=trackerFixture({linked:true,expired:true});
+  await page.setViewportSize({width:1024,height:768});
+  await installTrackerFixture(page,[state]);
+  const operations:string[]=[];
+  await page.route("**/api/graphql",async route=>{
+    const name=route.request().postDataJSON().operationName;
+    if(name==="GetTrackers")return route.fulfill({json:{data:{trackers:{nodes:state.providers}}}});
+    if(/login|logout|oauth/i.test(name)){operations.push(name);return route.abort()}
+    return route.fallback();
+  });
+  await page.goto("/settings/appearance");
+  await chooseOption(page.locator("#appearance-language"),language);
+  await expect(page.locator("html")).toHaveAttribute("lang",language);
+  await page.goto("/settings/advanced#tracker-accounts");
+  const card=page.getByRole("region",{name:"First tracker",exact:true});
+  const retry=card.getByRole("button",{name:copy.signIn,exact:true});
+  await retry.press("Enter");
+  const open=card.getByRole("region",{name:copy.region.replace("{name}","First tracker"),exact:true});
+  await expect(open.getByText(copy.replaceScope,{exact:true})).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(open.getByRole("button",{name:copy.replace})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toHaveCount(0);
+  await expect(retry).toBeFocused();
+  const logout=card.getByRole("button",{name:copy.signOutNamed.replace("{name}","First tracker"),exact:true});
+  await logout.press("Enter");
+  const dialog=page.getByRole("alertdialog");
+  await expect(dialog).toContainText(copy.signOutScope);
+  await expect(dialog.getByRole("button",{name:copy.signOut,exact:true})).toBeVisible();
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("consent-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(logout).toBeFocused();
+  expect(operations).toEqual([]);
+  expect(state.records).toHaveLength(1);
+});
+
+test("a delayed tracker login accepts one submission and Escape leaves Settings open",async({page})=>{
+  const state=trackerFixture();
+  const provider=state.providers[0];
+  Object.assign(provider,{id:3,isLoggedIn:false});
+  await installTrackerFixture(page,[state]);
+  let issued=0, release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve});
+  await page.route("**/api/graphql",async route=>{
+    const name=route.request().postDataJSON().operationName;
+    if(name==="GetTrackers")return route.fulfill({json:{data:{trackers:{nodes:state.providers}}}});
+    if(name!=="LoginTrackerCredentials")return route.fallback();
+    issued++;
+    await held;
+    await route.fulfill({json:{errors:[{message:"Test rejection"}]}}).catch(()=>{});
+  });
+  await page.goto("/settings/advanced#tracker-accounts");
+  const card=page.getByRole("region",{name:"First tracker",exact:true});
+  const start=card.getByRole("button",{name:"Sign in",exact:true});
+  await start.press("Enter");
+  await expect(card.getByLabel("Tracker password")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(start).toBeFocused();
+  await expect(card.getByLabel("Tracker password")).toHaveCount(0);
+  await start.press("Enter");
+  const password=card.getByLabel("Tracker password");
+  await card.getByLabel("Tracker username or email").fill("demo-user");
+  await password.fill("temporary-fixture");
+  const submit=card.getByRole("button",{name:"Connect First tracker"});
+  try {
+    await submit.press("Enter");
+    await expect.poll(()=>issued).toBe(1);
+    await page.keyboard.press("Enter");
+    await expect(submit).toBeFocused();
+    await expect(password).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(start).toBeFocused();
+  }finally{release()}
+  await expect(card.getByLabel("Tracker password")).toHaveCount(0);
+  await expect(card.getByRole("alert")).toHaveCount(0);
+  expect(issued).toBe(1);
+  expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/demo-user|temporary-fixture/);
+});
