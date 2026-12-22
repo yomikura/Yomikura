@@ -259,3 +259,50 @@ test("a delayed tracker login accepts one submission and Escape leaves Settings 
   expect(issued).toBe(1);
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/demo-user|temporary-fixture/);
 });
+
+for (const [palette,appearance] of [["ember","light"],["sakura","dark"],["forest","system"],["moonstone","system"]]) {
+  test("tracking confirmation stays readable during entry and short-window resize · "+palette,async({page})=>{
+    await page.setViewportSize({width:1024,height:768});
+    await page.emulateMedia({colorScheme:palette==="moonstone"?"light":"dark",reducedMotion:"no-preference"});
+    const state=trackerFixture({linked:true});
+    await page.addInitScript(({palette,appearance,url})=>localStorage.setItem("yomikura-settings",JSON.stringify({
+      version:0,state:{activeProfileId:"one",profiles:[{id:"one",url,name:"Fixture"}],serverBaseUrl:url,
+        mockMode:false,connectionStatus:"connected",colorPalette:palette,themeMode:appearance,reducedMotion:false}
+    })),{palette,appearance,url:state.backend});
+    await installTrackerFixture(page,[state]);
+    let requests=0;
+    await page.route("**/api/graphql",async route=>{
+      const name=route.request().postDataJSON().operationName;
+      if(name==="GetTrackers")return route.fulfill({json:{data:{trackers:{nodes:state.providers}}}});
+      if(name==="LogoutTracker"){requests++;return route.abort()}
+      return route.fallback();
+    });
+    await page.goto("/settings/advanced#tracker-accounts");
+    const logout=page.getByRole("button",{name:"Sign out of First tracker",exact:true});
+    await expect(logout).toBeVisible();
+    await page.addStyleTag({content:"[data-yomi-confirm]{animation-play-state:paused!important}"});
+    await logout.press("Enter");
+    const dialog=page.getByRole("alertdialog");
+    const cancel=dialog.getByRole("button",{name:"Cancel"});
+    await expect(cancel).toBeFocused();
+    const frames=await dialog.evaluate(el=>{
+      const a=el.getAnimations().find(anim=>anim instanceof CSSAnimation);
+      if(!a?.effect)throw Error("Confirmation did not animate");
+      const duration=Number(a.effect.getTiming().duration);
+      return [0,.25,.5,.75,1].map(fraction=>{
+        a.currentTime=fraction*duration;
+        return getComputedStyle(el).opacity;
+      });
+    });
+    expect(frames).toEqual(["1","1","1","1","1"]);
+    await cancel.evaluate(el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",isComposing:true,bubbles:true,cancelable:true})));
+    await expect(cancel).toBeFocused();
+    await page.setViewportSize({width:512,height:220});
+    await expect(dialog).toBeInViewport({ratio:1});
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button",{name:"Sign out",exact:true})).toBeInViewport({ratio:1});
+    await page.keyboard.press("Escape");
+    await expect(logout).toBeFocused();
+    expect(requests).toBe(0);
+  });
+}

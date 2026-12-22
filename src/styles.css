@@ -461,7 +461,7 @@ html:has(.yomi-settings-backdrop) { overflow: hidden; scrollbar-gutter: auto; }
 .yomi-dialog-copy p { margin: 9px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
 .yomi-dialog-input { width: 100%; margin-top: 16px; border: 1px solid rgba(239, 234, 226, .16); border-radius: 10px; background: rgba(9, 10, 12, .8); color: rgb(244, 240, 234); padding: 12px 14px; font-size: 14px; outline: none; }
 .yomi-dialog-input:focus-visible { border-color: rgb(var(--yomi-signature)); box-shadow: 0 0 0 3px rgba(var(--yomi-signature), .16); }
-.yomi-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.yomi-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .yomi-toast { position: fixed; right: 22px; bottom: 22px; z-index: 110; display: grid; grid-template-columns: 18px minmax(0,1fr) 28px; gap: 10px; align-items: center; width: min(390px, calc(100vw - 32px)); min-height: 52px; border: 1px solid var(--line-strong); border-radius: 14px; padding: 10px 10px 10px 14px; color: var(--text); background: var(--ink-850); box-shadow: 0 18px 56px rgba(0,0,0,.45); animation: yomi-toast-enter 180ms var(--ease-out); }
 .yomi-toast > svg { width: 17px; height: 17px; color: rgb(var(--yomi-accent)); }
 .yomi-toast.is-error > svg { color: rgb(var(--yomi-signature)); }
@@ -469,8 +469,11 @@ html:has(.yomi-settings-backdrop) { overflow: hidden; scrollbar-gutter: auto; }
 .yomi-toast button { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 8px; color: var(--text-muted); transition: color 140ms ease, background-color 140ms ease, transform 120ms var(--ease-out); }
 .yomi-toast button:hover { color: var(--text-strong); background: rgba(255,255,255,.05); }
 .yomi-toast button svg { width: 14px; height: 14px; }
-@keyframes yomi-dialog-enter { from { opacity: 0; transform: scale(.97); } }
-@keyframes yomi-toast-enter { from { opacity: 0; transform: translateY(8px); } }
+/* Keep text legible from the first frame, including rapid confirmations. */
+@keyframes yomi-dialog-enter { from { transform: scale(.985); } }
+:is([data-yomi-confirm],[data-yomi-text-request]) { max-height: calc(100dvh - 40px); overflow: auto; overflow-wrap: anywhere; }
+@media (max-height: 340px) { .yomi-dialog-icon { display: none; } }
+@keyframes yomi-toast-enter { from { transform: translateY(6px); } }
 
 @media (hover: hover) and (pointer: fine) {
   .yomi-history-row:hover { background: rgba(255,255,255,.018); }

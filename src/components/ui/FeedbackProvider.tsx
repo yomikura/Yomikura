@@ -108,7 +108,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     else document.querySelector<HTMLInputElement>(`${activeDialog} input`)?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault();
         closeActiveDialog();
         return;
@@ -172,7 +172,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
               <h2 id={dialogTitleId} dir="auto">{request.title}</h2>
               <p id={dialogDetailId} dir="auto">{request.detail}</p>
             </div>
-            <div className="yomi-dialog-actions flex-wrap">
+            <div className="yomi-dialog-actions">
               <button ref={cancelRef} type="button" className="yomi-button yomi-button-secondary" onClick={() => closeConfirm(false)}>
                 {request.cancelLabel ?? t("cancel")}
               </button>
