@@ -86,10 +86,10 @@ export default function ReaderChapterPicker({ visitChapter,labelBook,download, b
       signal.throwIfAborted();
       if (!isSelectedLibrary(backend) || profile !== useSettingsStore.getState().activeProfileId) return;
       setRequested(ids => [...ids, item.id]);
-      setMessage(item.name + " · Check Downloads for progress.");
+      setMessage(item.name + " · " + t("reader_download_status"));
     } catch {
       if (!controller.signal.aborted) alertSignal("downloadError",backend,undefined,!device);
-      if (!controller.signal.aborted) setMessage("Download unconfirmed. Check Downloads before retrying.");
+      if (!controller.signal.aborted) setMessage(t("reader_download_failed"));
     } finally {
       request.current = undefined;
       setSaving(undefined);
@@ -174,7 +174,7 @@ export default function ReaderChapterPicker({ visitChapter,labelBook,download, b
           </button>}
           {saved || chapter.isDownloaded && !device ? <small className="shrink-0 text-xs">{t(saved ? "on_device" : "on_server")}</small>
             : download && job && job.mangaTitle === download.title && job.chapterName === chapter.name ? <Link to="/downloads" className="yomi-icon-button" aria-label={t("downloads")+" · "+chapter.name}><TransferGlyph job={job} /></Link>
-            : requested.includes(chapter.id) ? <small>Requested</small> : download && <button className="yomi-icon-button shrink-0" type="button"
+            : requested.includes(chapter.id) ? <small>{t("reader_requested")}</small> : download && <button className="yomi-icon-button shrink-0" type="button"
               aria-label={t(device ? "save_on_device" : "download_on_server") + " · " + chapter.name}
               aria-busy={saving===chapter.id} disabled={saving !== undefined} onClick={()=>void queue(chapter)}><TransferGlyph phase={saving===chapter.id?"queued":"ready"}/></button>}
         </div>;

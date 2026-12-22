@@ -1391,17 +1391,17 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
 
   if (!serverBaseUrl) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-black px-6 text-center text-slate-300">
-        <p className="text-lg font-semibold">No Suwayomi server configured.</p>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500">
-          Connect Yomikura to your Suwayomi server before opening reader routes.
+      <div className="flex min-h-screen flex-col items-center justify-center bg-ink-950 px-6 text-center text-slate-300">
+        <p className="text-lg font-semibold">{t("shell_connect_library")}</p>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">
+          {t("reader_connect_hint")}
         </p>
-        <div className="mt-5 flex gap-3">
-          <button onClick={() => navigate("/")} className="rounded-md bg-yomi-jade px-4 py-2 text-sm font-semibold text-ink-950">
-            Connect server
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <button onClick={() => navigate("/")} className="yomi-button yomi-button-primary">
+            {t("welcome_connect")}
           </button>
-          <button onClick={() => navigate("/settings")} className="rounded-md border border-white/10 px-4 py-2 text-sm text-yomi-jade">
-            Settings
+          <button onClick={() => navigate("/settings")} className="yomi-button yomi-button-secondary">
+            {t("settings")}
           </button>
         </div>
       </div>

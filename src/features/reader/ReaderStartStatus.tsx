@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { useLayoutEffect, useRef } from "react";
 import { Info } from "lucide-react";
 
@@ -14,6 +15,7 @@ interface ReaderStartStatusProps {
 }
 
 export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed, offline, failed, loading, knownIndex, pagedTop, stripHeader }: ReaderStartStatusProps) {
+  const { t } = useTranslation();
   const start = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const node = start.current;
@@ -28,18 +30,18 @@ export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed
     return () => { observer.disconnect(); node.removeAttribute("data-obscured"); };
   }, [stripHeader]);
   let message: string;
-  if (firstPageFailed) message = "The first page couldn’t be loaded.";
-  else if (!firstPageReady) message = "Waiting for the first page…";
-  else if (offline) message = "Reconnect to check for a previous chapter.";
-  else if (failed) message = "Couldn’t load the chapter list.";
-  else if (loading) message = "Checking for a previous chapter…";
-  else if (knownIndex < 0) message = "The previous chapter couldn’t be confirmed.";
-  else if (knownIndex > 0) message = "No previous chapter in this reading list.";
-  else message = "There’s no previous chapter.";
+  if (firstPageFailed) message = t("reader_first_failed");
+  else if (!firstPageReady) message = t("reader_first_wait");
+  else if (offline) message = t("reader_prev_offline");
+  else if (failed) message = t("wait_chapters_failed");
+  else if (loading) message = t("reader_prev_check");
+  else if (knownIndex < 0) message = t("reader_prev_unknown");
+  else if (knownIndex > 0) message = t("reader_prev_filtered");
+  else message = t("reader_prev_none");
 
   return <section
     ref={start}
-    aria-label="Chapter start"
+    aria-label={t("reader_start")}
     className={`yomi-reader-start${pagedTop !== undefined ? " yomi-reader-start-paged" : ""}`}
     style={pagedTop !== undefined ? { top: pagedTop + 8 } : undefined}
     onClick={(event) => event.stopPropagation()}

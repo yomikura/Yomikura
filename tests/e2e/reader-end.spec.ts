@@ -9,7 +9,7 @@ const backend = "http://127.0.0.1:45676";
 const title = "Chapter ending fixture";
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#264653"/></svg>';
 
-async function fixture(page: Page, options: { failLastPage?: boolean; failMiddlePage?: boolean; filteredNext?: boolean; lightPalette?: string; autoAdvance?: boolean; gap?: boolean; paged?: boolean; infinite?: boolean; skipIntermediate?: boolean; filteredPrevious?: boolean; firstOnly?: boolean } = {}) {
+async function fixture(page: Page, options: { language?: string; failLastPage?: boolean; failMiddlePage?: boolean; filteredNext?: boolean; lightPalette?: string; autoAdvance?: boolean; gap?: boolean; paged?: boolean; infinite?: boolean; skipIntermediate?: boolean; filteredPrevious?: boolean; firstOnly?: boolean } = {}) {
   let includeNext = options.filteredNext || options.autoAdvance || options.gap || options.skipIntermediate;
   const next = options.gap || options.skipIntermediate ? 62 : 60;
   const listedChapters = () => [
@@ -23,14 +23,14 @@ async function fixture(page: Page, options: { failLastPage?: boolean; failMiddle
   let failSecondPage = options.failLastPage || options.failMiddlePage;
   let currentPage = 0, read = false;
   const patches: { isRead?: boolean; lastPageRead?: number }[] = [];
-  await page.addInitScript(({ backend, filteredNext, lightPalette, autoAdvance, paged, infinite }) => {
+  await page.addInitScript(({ backend, language, filteredNext, lightPalette, autoAdvance, paged, infinite }) => {
     localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: "11111111-1111-4111-8111-111111111111" } }));
     localStorage.setItem("yomikura-settings", JSON.stringify({ state: {
-      serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: paged ? "LTR" : "WEBTOON", pageTransition: "none", infiniteChapterReading: infinite, autoDownloadCount: 0, autoDeleteReadChapters: false,
+      language, serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: paged ? "LTR" : "WEBTOON", pageTransition: "none", infiniteChapterReading: infinite, autoDownloadCount: 0, autoDeleteReadChapters: false,
       themeMode: lightPalette ? "light" : "dark", colorPalette: lightPalette || "ember",
       experience: { reader: { pauseBetweenChapters: !autoAdvance, skipRead: filteredNext } },
     }, version: 0 }));
-  }, { backend, filteredNext: !!(options.filteredNext || options.skipIntermediate || options.filteredPrevious), lightPalette: options.lightPalette, autoAdvance: options.autoAdvance, paged: !!options.paged, infinite: !!options.infinite });
+  }, { backend, language: options.language ?? "en", filteredNext: !!(options.filteredNext || options.skipIntermediate || options.filteredPrevious), lightPalette: options.lightPalette, autoAdvance: options.autoAdvance, paged: !!options.paged, infinite: !!options.infinite });
   await page.route(`${backend}/api/graphql`, async (route) => {
     const { query, variables = {}, operationName } = route.request().postDataJSON();
     const operation = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1] || "ConnectionTest";
@@ -74,7 +74,9 @@ async function fixture(page: Page, options: { failLastPage?: boolean; failMiddle
   await page.goto("/reader/12");
   await expect(page.getByText("Chapter 59", { exact: true }).first()).toBeVisible();
   if (!options.firstOnly) await goToReaderPage(page, 2);
-  if (!failSecondPage) {
+  if (options.language) {
+    await expect(page.locator("[data-reader-session] [id^=reader-page-] img").first()).toHaveCSS("opacity","1");
+  } else if (!failSecondPage) {
     await expect(page.getByRole("region", { name: "Reading surface", exact: true })).toHaveAttribute("aria-busy", "false");
     await expect(page.locator('[id^="reader-page-"]').getByRole("img", { name: options.firstOnly ? "Page 1" : "Page 2", exact: true })).toHaveCSS("opacity", "1");
   }
@@ -309,3 +311,82 @@ test("a queued automatic turn cannot replace a newer destination", async ({ page
   await page.clock.runFor(1000);
   await expect(page).toHaveURL(/\/library$/);
 });
+
+for(const [language,label,none,filtered] of [
+  [
+    "en",
+    "Chapter start",
+    "There’s no previous chapter.",
+    "No previous chapter in this reading list."
+  ],
+  [
+    "de",
+    "Kapitelanfang",
+    "Es gibt kein vorheriges Kapitel.",
+    "In dieser Leseliste gibt es kein früheres Kapitel."
+  ],
+  [
+    "es",
+    "Inicio del capítulo",
+    "No hay un capítulo anterior.",
+    "No hay un capítulo anterior en esta lista de lectura."
+  ],
+  [
+    "fr",
+    "Début du chapitre",
+    "Il n’y a pas de chapitre précédent.",
+    "Aucun chapitre précédent dans cette liste de lecture."
+  ],
+  [
+    "it",
+    "Inizio capitolo",
+    "Non ci sono capitoli precedenti.",
+    "Nessun capitolo precedente in questo elenco di lettura."
+  ],
+  [
+    "pt",
+    "Início do capítulo",
+    "Não há capítulo anterior.",
+    "Não há capítulo anterior nesta lista de leitura."
+  ],
+  [
+    "ru",
+    "Начало главы",
+    "Предыдущей главы нет.",
+    "В этом списке нет предыдущей главы."
+  ],
+  [
+    "ja",
+    "エピソードの冒頭",
+    "前の話はありません。",
+    "この読書リストに前の話はありません。"
+  ],
+  [
+    "ko",
+    "회차 시작",
+    "이전 회차가 없습니다.",
+    "이 읽기 목록에는 이전 회차가 없습니다."
+  ],
+  [
+    "zh",
+    "章节开头",
+    "没有上一章。",
+    "此阅读列表中没有上一章。"
+  ]
+]) for(const earlier of [false,true]) {
+  test("localized chapter start preserves filters and page one · "+language+" filtered="+earlier,async({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    const data=await fixture(page,{language,firstOnly:true,paged:true,filteredPrevious:earlier});
+    const start=page.getByRole("region",{name:label,exact:true});
+    await expect(start).toHaveCount(0);
+    await page.keyboard.press("ArrowLeft");
+    const status = start.getByRole("status");
+    await expect(status.getByText(earlier ? filtered : none, {exact:true})).toBeVisible();
+    await expect(status.getByText(earlier ? none : filtered, {exact:true})).toHaveCount(0);
+    await expect(start).toBeInViewport({ratio:1});
+    await expect(page).toHaveURL(/\/reader\/12$/);
+    await expect.poll(()=>data.patches.length).toBeGreaterThan(0);
+    expect(data.patches.every(p=>p.lastPageRead===0 && p.isRead===false)).toBe(true);
+    if(earlier && ["ru","de","ja"].includes(language))await page.screenshot({path:info.outputPath("start-"+language+".png")});
+  });
+}
