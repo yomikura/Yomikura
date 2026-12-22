@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, Save } from "lucide-react";
 import { createGraphqlClient } from "../../api/graphql/client";
 import { type ProgressBackend } from "../../api/suwayomi/backendIdentity";
-import { getErrorMessage } from "../../api/suwayomi/errors";
+import { useCollectionCopy } from "../../locales/collections/useCollectionCopy";
+import { useTranslation } from "../../hooks/useTranslation";
 import { isSelectedLibrary } from "../../api/suwayomi/libraryUpdateState";
 import { useFeedback } from "../ui/FeedbackProvider";
 import { useModalFocus } from "../../hooks/useModalFocus";
@@ -26,6 +27,8 @@ type CategoryPatch = { addToCategories: number[]; removeFromCategories: number[]
 
 export function BulkCategoryModal({ backend, onClose, books, categories }: BulkCategoryModalProps) {
   const { confirm } = useFeedback();
+  const { copy, message } = useCollectionCopy();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [membership] = useState(() => new Map(categories.map(({ id }) => {
     const count = books.filter((book) => book.categoryIds.includes(id)).length;
@@ -66,8 +69,8 @@ export function BulkCategoryModal({ backend, onClose, books, categories }: BulkC
           ? !confirmed.inLibrary || patch.addToCategories.some((id) => !confirmedIds.has(id))
             || patch.removeFromCategories.some((id) => confirmedIds.has(id))
           : confirmed.inLibrary)) throw new Error("The change could not be confirmed.");
-      } catch (error) {
-        failures.push(`${book.title}: ${getErrorMessage(error)}`);
+      } catch {
+        failures.push(book.title);
       }
     }
     return failures;
@@ -82,10 +85,10 @@ export function BulkCategoryModal({ backend, onClose, books, categories }: BulkC
     },
     onSuccess: (failures) => {
       if (!isSelectedLibrary(backend)) return;
-      if (failures.length) setErrorMsg(`Changes could not be confirmed for ${failures.length} of ${books.length} titles. ${failures.join(" ")}`);
+      if (failures.length) setErrorMsg(message("bulkUnconfirmed",{failed:failures.length,total:books.length}) + " " + failures.join(" · "));
       else onClose(true);
     },
-    onError: (error) => setErrorMsg(getErrorMessage(error)),
+    onError: () => setErrorMsg(copy.libraryChanged),
   });
   const close = () => { if (!isPending) onClose(); };
   const modal = useModalFocus(true, close);
@@ -108,6 +111,7 @@ export function BulkCategoryModal({ backend, onClose, books, categories }: BulkC
   };
 
   const apply = () => {
+    if (isPending) return;
     if (!changes.size) { close(); return; }
     const patch: CategoryPatch = { addToCategories: [], removeFromCategories: [] };
     for (const [id, included] of changes) {
@@ -118,17 +122,17 @@ export function BulkCategoryModal({ backend, onClose, books, categories }: BulkC
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm select-none">
-      <div {...modal} className="w-full max-w-sm rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" role="dialog" aria-modal="true" aria-labelledby="bulk-category-title" aria-busy={isPending}>
+      <div {...modal} className="w-full max-w-sm max-h-full overflow-y-auto rounded-2xl border border-white/10 bg-ink-900 p-6 shadow-panel" role="dialog" aria-modal="true" aria-labelledby="bulk-category-title" aria-busy={isPending}>
         <div className="flex items-center justify-between border-b border-white/5 pb-4">
           <div>
-            <h2 id="bulk-category-title" className="text-lg font-semibold text-white">Bulk Categories</h2>
-            <p className="text-xs text-slate-400">Applying to {books.length} selected {books.length === 1 ? "title" : "titles"}</p>
+            <h2 id="bulk-category-title" className="text-lg font-semibold text-white">{copy.bulkTitle}</h2>
+            <p className="text-xs text-slate-400">{books.length === 1 ? copy.bulkOne : message("bulkMany",{count:books.length})}</p>
           </div>
-          <button type="button" onClick={close} disabled={isPending} aria-label="Close bulk category editor" className="yomi-icon-button">
+          <button type="button" onClick={close} disabled={isPending} aria-label={copy.bulkClose} className="yomi-icon-button">
             <X />
           </button>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Only edited categories change. A dash means some selected titles are in that category.</p>
+        <p className="mt-3 text-xs text-slate-400">{copy.bulkHint}</p>
         {errorMsg && <p role="alert" className="mt-3 max-h-28 overflow-y-auto text-sm text-red-400">{errorMsg}</p>}
         <div className="mt-4 max-h-56 overflow-y-auto space-y-3">
           {categories.map(({ id, name }) => {
@@ -144,23 +148,23 @@ export function BulkCategoryModal({ backend, onClose, books, categories }: BulkC
                   disabled={isPending}
                   className="h-4 w-4 shrink-0"
                 />
-                <span className="min-w-0 text-sm font-medium text-slate-200">{name}</span>
+                <span dir="auto" className="min-w-0 break-words text-sm font-medium text-slate-200">{name}</span>
               </label>
             );
           })}
-          {categories.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No custom categories created yet.</p>}
+          {categories.length === 0 && <p className="py-6 text-center text-sm text-slate-400">{copy.empty}</p>}
         </div>
-        <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/5 pt-4">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
           <button type="button" onClick={async () => {
-            if (await confirm({ title: `Remove ${books.length} titles?`, detail: "The selected titles leave your library. Reading progress on the server is not deleted.", confirmLabel: "Remove titles", danger: true })) mutate(null);
+            if (await confirm({ title: copy.bulkRemoveTitle, detail: copy.bulkRemoveDetail, confirmLabel: copy.bulkConfirm, danger: true })) mutate(null);
           }} disabled={isPending} className="rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50">
-            Remove
+            {copy.bulkRemove}
           </button>
           <div className="flex gap-2">
-            <button type="button" onClick={close} disabled={isPending} className="yomi-button yomi-button-secondary">Cancel</button>
-            <button type="button" onClick={apply} disabled={isPending} className="yomi-button yomi-button-primary">
+            <button type="button" onClick={close} disabled={isPending} className="yomi-button yomi-button-secondary">{t("cancel")}</button>
+            <button type="button" onClick={apply} aria-disabled={isPending} className="yomi-button yomi-button-primary">
               {isPending ? <Loader2 className="animate-spin" /> : <Save />}
-              Apply
+              {copy.bulkApply}
             </button>
           </div>
         </div>

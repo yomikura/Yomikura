@@ -331,8 +331,6 @@ html.reduce-motion .yomi-sidebar * { transition-delay: 0s !important; }
 
 .yomi-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform 120ms var(--ease-out), background-color 140ms ease, border-color 140ms ease; }
 .yomi-button svg { width: 15px; height: 15px; }
-.yomi-button-secondary { border: 1px solid var(--line); color: var(--text); }
-.yomi-button-danger { border: 1px solid rgba(var(--yomi-signature), .4); }
 .yomi-empty-state { display: flex; min-height: 70vh; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; text-align: center; }
 .yomi-empty-state p { max-width: 430px; margin-bottom: 22px; }
 /* The fixed backdrop must span the viewport, including the area normally
@@ -604,7 +602,7 @@ button:disabled { cursor: not-allowed; }
 }
 .yomi-search input::placeholder { color: var(--text-muted); }
 .yomi-button { min-height: 38px; border-radius: 8px; padding: 0 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.yomi-button-secondary { background: transparent; }
+.yomi-button-secondary { border: 1px solid var(--line); color: var(--text); background: transparent; }
 .yomi-continue { container-type: inline-size; margin-bottom: 16px; }
 .yomi-continue-card {
   position: relative;
@@ -1242,7 +1240,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .yomi-library-header p, .yomi-page-header p, .yomi-workspace-head p { font-size: 12px; }
 .yomi-button-primary, .light-theme .yomi-button-primary { border: 1px solid color-mix(in srgb, var(--action-bg) 80%, white); color: var(--action-text); background: var(--action-bg); box-shadow: inset 0 1px 0 #ffffff12; }
 .yomi-button-primary:hover, .light-theme .yomi-button-primary:hover { background: color-mix(in srgb, var(--action-bg) 93%, black); }
-.yomi-button-danger { color: #fff6f0; background: #A9382B; border-color: #C66E64; }
+.yomi-button-danger { color: #fff6f0; background: #A9382B; border: 1px solid #C66E64; }
 .yomi-unread-badge { background: var(--action-bg); color: var(--action-text); border-color: #fff2; box-shadow: none; }
 .yomi-book-cover { border: 1px solid var(--line); }
 .yomi-book-selection.is-selected { background: var(--action-bg); border-color: rgb(var(--yomi-signature)); color: var(--action-text); }

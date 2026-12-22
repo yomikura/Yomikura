@@ -565,7 +565,7 @@ export default function MangaDetailPage() {
       {(panel === "categories" || panel === "membership") && canOrganize && <Suspense fallback={<Opening close={()=>setPanel(null)}/>}>
         <MangaCategoryModal key={[policyBackend.key, policyBackend.libraryId, manga.id].join(":")} backend={policyBackend}
           onClose={() => setPanel(null)} mangaId={manga.id} title={manga.title}
-          currentCategoryIds={currentCategoryIds} allowRemoval={panel === "membership"} />
+          sourceId={manga.sourceId} currentCategoryIds={currentCategoryIds} allowRemoval={panel === "membership"} />
       </Suspense>}
       {panel === "add" && !isOfflineMode && <LibraryEntryDialog mangaId={manga.id} mangaTitle={manga.title} onClose={() => setPanel(null)} />}
       <SourceMigrationModal

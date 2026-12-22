@@ -87,7 +87,7 @@ const limits = {
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
   libraryRoutesBytes: 140 * 1024, // also keep a verified first shelf mounted across connection probes
   bookDetailsCssBytes: 20 * 1024,
-  bookOrganizationBytes: 9 * 1024,
+  bookOrganizationBytes: 10 * 1024, // membership reads before and after edits
   trackerPanelBytes: 16 * 1024,
   startupAttemptsBytes: 3 * 1024,
   portableStorageBytes: 4 * 1024,
@@ -261,7 +261,7 @@ try {
   console.log("Manual sync copy:", syncCopy[0]?.bytes, "largest translation:", Math.max(...syncLocales.map(item=>item.bytes)));
   const collections = javascript.filter(({ file }) => /^collections-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestCollections = Math.max(...collections.map(item => item.bytes));
-  if (collections.length !== 9 || largestCollections > 5 * 1024) failures.push("Expected nine lazy collection translations within 5 KiB each.");
+  if (collections.length !== 9 || largestCollections > 7 * 1024) failures.push("Expected nine lazy collection translations within 7 KiB each.");
   console.log("Largest collection translation:", largestCollections, "bytes");
   const editionsPacks = javascript.filter(({ file }) => /^editions-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const largestEditions = Math.max(...editionsPacks.map(item => item.bytes));
@@ -317,7 +317,7 @@ try {
   console.log("Quick Open and shortcut help: " + commandBytes + " JS bytes, " + commandCss + " CSS bytes");
   // Catalog review reuses the same optional text as both collection dialogs.
   // Charge that shared chunk once, including its English fallback.
-  const dialogs = javascript.filter(({ file }) => /^(AddToLibraryDialog|CategoryDialog|CollectionCopy)-[\w-]+\.js$/.test(path.basename(file)));
+  const dialogs = javascript.filter(({ file }) => /^(AddToLibraryDialog|CategoryDialog|BulkCategoryModal|CollectionCopy)-[\w-]+\.js$/.test(path.basename(file)));
   const dialogBytes = dialogs.reduce((sum, item) => sum + item.bytes, 0);
   const spare = limits.libraryRoutesBytes - libraryRoutesBytes
     + limits.deviceRecoveryBytes - deviceRecoveryBytes
@@ -325,9 +325,9 @@ try {
     + limits.coverActionsBytes - coverActionsBytes
     + limits.trackerLoginBytes - trackerLoginBytes;
   // Keep the previous shared capacity check and account separately for the
-  // English fallback, language loader and keyboard behavior of both dialogs.
-  const dialogLimit = Math.min(16 * 1024, spare) + 4.75 * 1024;
-  if (dialogs.length !== 3 || dialogBytes > dialogLimit)
+  // English fallback, language loader and keyboard behavior of the collection dialogs.
+  const dialogLimit = Math.min(21 * 1024, spare) + 6 * 1024;
+  if (dialogs.length !== 4 || dialogBytes > dialogLimit)
     failures.push("Collection dialogs must be lazy and fit unused tool capacity (" + dialogBytes + " bytes)");
   console.log("Collection dialogs: " + dialogBytes + " bytes, available " + dialogLimit);
   const activity = sizes.filter(({file}) => /^(ActivityPanel|TransferGlyph)-[\w-]+\.(js|css)$/.test(path.basename(file)));

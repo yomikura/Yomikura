@@ -369,3 +369,41 @@ test("chapter inversion resets the range anchor and never opens a selected chapt
   await expect(page).toHaveURL(/\/manga\/42$/);
   expect(state.queued).toEqual([]);
 });
+
+for(const [language,actions,select,groups] of [
+  ["de","Bibliotheksaktionen","Bücher auswählen","Kategorien"],
+  ["ru","Действия с библиотекой","Выбрать книги","Категории"],
+  ["ja","ライブラリ操作","本を選択","カテゴリー"],
+  ["en","Library actions","Select books","Categories"],
+])test("mixed membership and bulk removal review remain cancellable · "+language,async({page},info)=>{
+  const copy:typeof import("../../src/locales/collections/collections-en").default=(await import("../../src/locales/collections/collections-"+language)).default;
+  const state=await fixture(page,undefined,true);
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/settings/appearance");
+  await chooseOption(page.locator("#appearance-language"),language);
+  await expect(page.locator("html")).toHaveAttribute("lang",language);
+  await page.goto("/library");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button(actions).press("Enter");
+  await button(select).press("Enter");
+  await button("Device only").press("Space");
+  await button("No downloads").press("Space");
+  const opener=button(groups);
+  await opener.press("Enter");
+  const dialog=page.getByRole("dialog",{name:copy.bulkTitle,exact:true});
+  await expect(dialog.getByRole("checkbox",{name:"Weekend shelf"})).toHaveJSProperty("indeterminate",true);
+  const remove=dialog.getByRole("button",{name:copy.bulkRemove,exact:true});
+  await remove.press("Enter");
+  const confirm=page.getByRole("alertdialog");
+  await expect(confirm).toContainText(copy.bulkRemoveDetail);
+  await expect(confirm.getByRole("button",{name:copy.bulkConfirm,exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await page.setViewportSize({width:600,height:340});
+  await expect(dialog).toBeInViewport({ratio:1});
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath("bulk-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  expect(state.collectionWrites).toEqual([]);
+});

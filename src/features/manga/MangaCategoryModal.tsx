@@ -2,7 +2,10 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createGraphqlClient } from "../../api/graphql/client";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
-import { getErrorMessage } from "../../api/suwayomi/errors";
+import { useSettingsStore } from "../../stores/useSettingsStore";
+import { currentAuthRevision } from "../../api/suwayomi/desktopAuth";
+import { useCollectionCopy } from "../../locales/collections/useCollectionCopy";
+import { useTranslation } from "../../hooks/useTranslation";
 import { assertLibraryEntryBackend, libraryInventoryKey } from "../../components/library/libraryEntry";
 import { BookDetailDialog } from "./BookDetailDialog";
 
@@ -11,13 +14,23 @@ interface MangaCategoryModalProps {
   onClose: () => void;
   mangaId: number;
   title: string;
+  sourceId: unknown;
   currentCategoryIds: number[];
   allowRemoval: boolean;
 }
 
-export default function MangaCategoryModal({ backend, onClose, mangaId, title, currentCategoryIds, allowRemoval }: MangaCategoryModalProps) {
+export default function MangaCategoryModal({ backend, onClose, mangaId, title, sourceId, currentCategoryIds, allowRemoval }: MangaCategoryModalProps) {
   const queryClient = useQueryClient();
-  const [selectedIds, setSelectedIds] = useState(currentCategoryIds);
+  const { copy } = useCollectionCopy();
+  const { t } = useTranslation();
+  // Derive the edit from the original view, even if Details refetches while open.
+  const [original] = useState(() => ({
+    ids: currentCategoryIds, title, sourceId: String(sourceId),
+    profile: useSettingsStore.getState().activeProfileId, auth: currentAuthRevision(),
+  }));
+  const [selectedIds, setSelectedIds] = useState(original.ids);
+  const added = selectedIds.filter(id => !original.ids.includes(id));
+  const removed = original.ids.filter(id => !selectedIds.includes(id));
   const sdk = useMemo(() => createGraphqlClient(backend.serverBaseUrl + "/api/graphql",
     { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live"), [backend]);
 
@@ -27,14 +40,39 @@ export default function MangaCategoryModal({ backend, onClose, mangaId, title, c
   });
   const save = useMutation({
     mutationFn: async (remove: boolean) => {
-      assertLibraryEntryBackend(backend);
       const signal = AbortSignal.timeout(15000);
+      const checkOwner = () => {
+        assertLibraryEntryBackend(backend);
+        if (original.profile !== useSettingsStore.getState().activeProfileId || original.auth !== currentAuthRevision())
+          throw new Error("Session changed");
+      };
+      const readBook = async () => {
+        checkOwner();
+        const { manga } = await sdk.GetMigrationManga({ id: mangaId }, undefined, signal);
+        checkOwner();
+        if (manga.id !== mangaId || manga.title !== original.title || String(manga.sourceId) !== original.sourceId)
+          throw new Error("Book changed");
+        return manga;
+      };
+      const current = await readBook();
       if (remove) {
+        if (!current.inLibrary) return;
+        checkOwner();
         await sdk.ToggleMangaLibrary({ input: { id: mangaId, patch: { inLibrary: false } } }, undefined, signal);
-      } else {
-        await sdk.UpdateMangaCategories({ input: { id: mangaId, patch: { clearCategories: true, addToCategories: selectedIds } } }, undefined, signal);
+        if ((await readBook()).inLibrary) throw new Error("Removal unconfirmed");
+        return;
       }
-      assertLibraryEntryBackend(backend);
+      if (!current.inLibrary) throw new Error("Membership changed");
+      const ids = new Set(current.categories.nodes.map(item => item.id));
+      const addToCategories = added.filter(id => !ids.has(id));
+      const removeFromCategories = removed.filter(id => ids.has(id));
+      if (!addToCategories.length && !removeFromCategories.length) return;
+      checkOwner();
+      await sdk.UpdateMangaCategories({ input: { id: mangaId, patch: { addToCategories, removeFromCategories } } }, undefined, signal);
+      const result = await readBook();
+      const actual = new Set(result.categories.nodes.map(item => item.id));
+      if (!result.inLibrary || added.some(id => !actual.has(id)) || removed.some(id => actual.has(id)))
+        throw new Error("Collection changes unconfirmed");
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["manga", String(mangaId), backend.serverBaseUrl, backend.isDemo] });
@@ -44,17 +82,17 @@ export default function MangaCategoryModal({ backend, onClose, mangaId, title, c
       onClose();
     },
   });
-  const changed = selectedIds.length !== currentCategoryIds.length || selectedIds.some((id) => !currentCategoryIds.includes(id));
+  const changed = added.length > 0 || removed.length > 0;
   const entries = categories.data?.categories.nodes ?? [];
 
-  return <BookDetailDialog title="Edit categories" subtitle={title} variant="compact" onClose={onClose} busy={save.isPending}>
+  return <BookDetailDialog title={t("detail_edit")} subtitle={title} variant="compact" onClose={onClose} busy={save.isPending}>
     <form onSubmit={(event) => { event.preventDefault(); if (changed && categories.isSuccess && !save.isPending) save.mutate(false); }}>
-      {categories.isPending && <p className="text-sm text-slate-400" role="status">Loading categories…</p>}
-      {categories.isError && <p className="text-sm" role="alert">Categories couldn’t be loaded. <button type="button"
-        className="yomi-text-link" onClick={() => void categories.refetch()}>Try again</button></p>}
-      {categories.isSuccess && !entries.length && <p className="text-sm text-slate-400">Create a category in Library to organize this comic.</p>}
+      {categories.isPending && <p className="text-sm text-slate-400" role="status">{copy.editLoading}</p>}
+      {categories.isError && <p className="text-sm" role="alert">{copy.editLoadFailed} <button type="button"
+        className="yomi-text-link" onClick={() => void categories.refetch()}>{t("retry")}</button></p>}
+      {categories.isSuccess && !entries.length && <p className="text-sm text-slate-400">{copy.editEmpty}</p>}
       <fieldset className="yomi-book-category-list" disabled={save.isPending}>
-        <legend className="sr-only">Categories for this book</legend>
+        <legend className="sr-only">{copy.editGroup}</legend>
         {entries.map(({ id, name }) => {
           const categoryId = Number(id);
           return <label key={id}>
@@ -66,13 +104,13 @@ export default function MangaCategoryModal({ backend, onClose, mangaId, title, c
           </label>;
         })}
       </fieldset>
-      {save.isError && <p role="alert" className="mt-3 text-sm">{getErrorMessage(save.error)}</p>}
+      {save.isError && <p role="alert" className="mt-3 text-sm">{copy.editFailed}</p>}
       <div className="yomi-book-dialog-footer">
         {allowRemoval && <button type="button" className="yomi-button yomi-button-secondary yomi-book-remove" disabled={save.isPending}
-          onClick={() => save.mutate(true)}>Remove from library</button>}
-        <button type="button" className="yomi-button yomi-button-secondary" disabled={save.isPending} onClick={onClose}>Cancel</button>
-        <button type="submit" className="yomi-button yomi-button-primary" disabled={!changed || !categories.isSuccess || save.isPending}>
-          {save.isPending && !save.variables ? "Saving…" : "Save"}
+          onClick={() => save.mutate(true)}>{copy.editRemove}</button>}
+        <button type="button" className="yomi-button yomi-button-secondary" disabled={save.isPending} onClick={onClose}>{t("cancel")}</button>
+        <button type="submit" className="yomi-button yomi-button-primary" disabled={!changed || !categories.isSuccess} aria-disabled={save.isPending}>
+          {save.isPending && !save.variables ? copy.editSaving : copy.editSave}
         </button>
       </div>
     </form>

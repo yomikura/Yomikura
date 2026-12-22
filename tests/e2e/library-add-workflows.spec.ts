@@ -217,3 +217,70 @@ test("one alternate edition stays one choice when linked to several trackers", a
   await review.getByRole("button",{name:"Cancel",exact:true}).click();
   expect(data.mutations).toEqual([]);
 });
+
+for(const scenario of ["concurrent add","concurrent removal","ignored","replaced","other source","lost response","remove one"]){
+  test("editing collections preserves other changes · "+scenario,async({page})=>{
+    const {titles,mutations}=await fixture(page,false);
+    const book=titles.get(1)!;
+    const writes:unknown[]=[];
+    await page.route("**/api/graphql",async route=>{
+      const payload=route.request().postDataJSON();
+      if(payload.operationName!=="UpdateMangaCategories")return route.fallback();
+      const patch=payload.variables.input.patch;
+      writes.push(patch);
+      if(scenario!=="ignored"){
+        const before=patch.clearCategories?[]:book.categories;
+        book.categories=[...new Set<number>([...before.filter((id:number)=>!patch.removeFromCategories?.includes(id)),...patch.addToCategories])];
+      }
+      if(scenario==="lost response")return route.abort("failed");
+      return route.fulfill({json:{data:{updateMangaCategories:{manga:{id:1}}}}});
+    });
+    await page.goto("/manga/1");
+    const open=page.getByRole("button",{name:"Edit categories",exact:true});
+    await open.click();
+    const dialog=page.getByRole("dialog",{name:"Edit categories",exact:true});
+    await expect(dialog.getByRole("checkbox",{name:"Weekend reading"})).toBeChecked();
+    if(scenario==="remove one")await dialog.getByRole("checkbox",{name:"Weekend reading"}).uncheck();
+    else await dialog.getByRole("checkbox",{name:"Favorites"}).check();
+    if(scenario==="concurrent add"||scenario==="remove one")book.categories.push(9);
+    if(scenario==="other source")book.sourceId="different";
+    if(scenario==="concurrent removal")book.categories=[];
+    if(scenario==="replaced")book.title="Other title";
+    await dialog.getByRole("button",{name:"Save",exact:true}).click();
+    const changedBook=scenario==="replaced" || scenario==="other source";
+    if(scenario==="ignored" || changedBook || scenario==="lost response"){
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await expect(dialog.getByRole("checkbox",{name:"Favorites"})).toBeChecked();
+      await expect(dialog.getByRole("button",{name:"Save",exact:true})).toBeEnabled();
+      if(scenario==="lost response"){
+        await dialog.getByRole("button",{name:"Save",exact:true}).click();
+        await expect(dialog).toHaveCount(0);
+      }
+    }else{
+      await expect(dialog).toHaveCount(0);
+      await expect(open).toBeFocused();
+      expect(book.categories).toEqual(scenario==="remove one"?[9]:scenario==="concurrent add"?[5,9,7]:[7]);
+    }
+    expect(mutations).toEqual([]);
+    expect(writes).toEqual(changedBook?[]:scenario==="remove one"?[{addToCategories:[],removeFromCategories:[5]}]:[{addToCategories:[7],removeFromCategories:[]}]);
+  });
+}
+
+for(const [language,label] of Object.entries({en:"Edit categories",de:"Kategorien bearbeiten",es:"Editar categorías",fr:"Modifier les catégories",it:"Modifica categorie",ja:"カテゴリーを編集",ko:"카테고리 편집",pt:"Editar categorias",ru:"Изменить категории",zh:"编辑分类"}))test("localized membership edit keeps the book selected on cancel · "+language,async({page},info)=>{
+  const copy:typeof english=(await import("../../src/locales/collections/collections-"+language)).default;
+  const state=await fixture(page,false,{language});
+  await page.setViewportSize({width:1024,height:768});
+  await page.goto("/manga/1");
+  const edit=page.getByRole("button",{name:label,exact:true});
+  await edit.press("Enter");
+  const dialog=page.getByRole("dialog",{name:label,exact:true});
+  const choices=dialog.getByRole("group",{name:copy.editGroup,exact:true});
+  await expect(choices.getByRole("checkbox",{name:"Weekend reading"})).toBeChecked();
+  await choices.getByRole("checkbox",{name:"Favorites"}).press("Space");
+  await expect(dialog.getByRole("button",{name:copy.editSave,exact:true})).toBeEnabled();
+  if(["ru","ja","de"].includes(language))await page.screenshot({path:info.outputPath("edit-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeFocused();
+  expect(state.mutations).toEqual([]);
+  expect(state.titles.get(1)?.categories).toEqual([5]);
+});

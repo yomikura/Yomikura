@@ -24,7 +24,7 @@ import { libraryFilterChoices } from "./LibraryFilterChoices";
 import { LibraryFilters } from "./LibraryFilters";
 import { LibraryGrid, LibraryManga } from "./LibraryGrid";
 
-import { BulkCategoryModal } from "../../components/library/BulkCategoryModal";
+const BulkCategoryModal = lazy(async () => ({ default: (await import("../../components/library/BulkCategoryModal")).BulkCategoryModal }));
 import { LibraryList } from "./LibraryList";
 import { ContinueReading } from "./ContinueReading";
 import { invalidateChapterState } from "../../api/suwayomi/chapterState";
@@ -833,13 +833,13 @@ export default function LibraryPage() {
       /></Suspense>}
 
       {/* Bulk category modal */}
-      {bulkCategories && isSelectedLibrary(bulkCategories.backend) && <BulkCategoryModal
+      {bulkCategories && isSelectedLibrary(bulkCategories.backend) && <Suspense fallback={<Opening close={()=>setBulkCategories(null)}/>}><BulkCategoryModal
         {...bulkCategories}
         onClose={applied => {
           setBulkCategories(null);
           if (applied) handleClearSelection();
         }}
-      />}
+      /></Suspense>}
     </div>
   );
 }

@@ -40,8 +40,11 @@ async function fixture(page: Page, count = 1, firstChapterSaved = false,
       data = { manga: { ...base.manga, id: 42, initialized: true, inLibrary: true, categories: { nodes: selectedCategories.map((id) => ({ id })) }, title, thumbnailUrl: "/covers/long-title.svg", realUrl: "https://source.example/series/long-title", author: "A Writer", artist: "An Artist", description: "A reader can move through the chapter list while the book details stay within view. ".repeat(14), source: { name: "Fixture source" }, chapters: { nodes: chapters } } };
     } else if (operation === "GetCategories") {
       data = { categories: { nodes: categories } };
+    } else if (operation === "GetMigrationManga") {
+      data = { manga: { id: 42, title, sourceId: "mock-source", inLibrary: true, categories: { nodes: selectedCategories.map(id=>({id})) } } };
     } else if (operation === "UpdateMangaCategories") {
-      selectedCategories = variables.input.patch.addToCategories;
+      const {addToCategories,removeFromCategories}=variables.input.patch;
+      selectedCategories = [...selectedCategories.filter(id=>!removeFromCategories.includes(id)),...addToCategories];
       data = { updateMangaCategories: { manga: { id: 42 } } };
     } else if (operation === "GetMangaNotes") {
       data = { manga: { id: 42, meta: [...metadata].map(([key, value]) => ({ key, value })) } };

@@ -79,7 +79,7 @@ it("reports an unconfirmed title and can retry without rewriting already-applied
   const { records, close, inputs, apply, update } = await fixture();
   mocks.update.mockImplementationOnce(update).mockRejectedValueOnce(new Error("Disconnected"));
   await act(async () => { inputs[3].click(); apply.click(); });
-  await waitForRender(() => expect(view?.container.querySelector('[role="alert"]')?.textContent).toContain("1 of 2 titles. Garden"));
+  await waitForRender(() => expect(view?.container.querySelector('[role="alert"]')?.textContent).toContain("1 of 2. Review these books before retrying. Garden"));
   expect(close).not.toHaveBeenCalled();
   expect(records.get(1)).toEqual([1, 3, 4]);
   await act(async () => apply.click());
@@ -95,7 +95,7 @@ it("does not send a mutation if the selected library changes during the membersh
     return { manga: { id: 1, title: "Courier", inLibrary: true, categories: { nodes: [{ id: 1 }] } } };
   });
   await act(async () => { inputs[3].click(); apply.click(); });
-  await waitForRender(() => expect(apply.disabled).toBe(false));
+  await waitForRender(() => expect(apply.getAttribute("aria-disabled")).toBe("false"));
   expect(mocks.read).toHaveBeenCalledOnce();
   expect(mocks.update).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
