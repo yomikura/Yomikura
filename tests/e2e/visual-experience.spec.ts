@@ -658,3 +658,43 @@ for(const width of [832,1024,1440])test("RTL shelf follows visual direction and 
   await page.keyboard.press("Escape");
   await expect(filters).toBeFocused();
 });
+
+for (const available of [true,false]) test("a remembered connected flag cannot fetch an unverified shelf · available="+available,async({page})=>{
+  await page.addInitScript(url=>localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+    serverBaseUrl:url,activeProfileId:"one",profiles:[{id:"one",name:"Library",url}],
+    mockMode:false,connectionStatus:"connected",
+  }})),backend);
+  let release!:()=>void;
+  const held = new Promise<void>(resolve=>{release=resolve});
+  const calls:string[]=[];
+  await page.route("**/api/graphql",async route=>{
+    const {operationName:name,variables}=route.request().postDataJSON();
+    calls.push(name);
+    if(name==="ConnectionTest"){
+      await held;
+      if(!available)return route.fulfill({status:503,body:"Unavailable"});
+    }
+    const method=(mockSdk as unknown as Record<string,(input:unknown)=>Promise<unknown>>)[name];
+    const data=method?await method(variables??{}):{__typename:"Query"};
+    await route.fulfill({json:{data}});
+  });
+  try {
+    await page.goto("/library");
+    await expect.poll(()=>calls.includes("ConnectionTest")).toBe(true);
+    expect(calls).not.toContain("GetLibrary");
+    expect(calls).not.toContain("GetCategories");
+  } finally {release()}
+  if(available){
+    await expect.poll(()=>calls.includes("GetLibrary")).toBe(true);
+    await expect(page.getByRole("heading",{name:"Library",exact:true})).toBeVisible();
+    expect(calls.indexOf("YomikuraLibraryIdentity")).toBeGreaterThan(-1);
+    expect(calls.indexOf("YomikuraLibraryIdentity")).toBeLessThan(calls.indexOf("GetLibrary"));
+    expect(calls.filter(name=>name==="GetLibrary")).toHaveLength(1);
+    expect(calls.filter(name=>name==="GetCategories")).toHaveLength(1);
+  }else{
+    await expect(page.getByRole("heading",{name:"Make yourself at home.",exact:true})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Try demo · Explore Demo Library",exact:true})).toBeVisible();
+    expect(calls).not.toContain("GetLibrary");
+    expect(calls).not.toContain("GetCategories");
+  }
+});

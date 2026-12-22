@@ -64,11 +64,11 @@ export default function LibraryPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { connectionStatus, activeProfileId, serverBaseUrl, testConnection, mockMode, libraryViewMode:defaultLayout, librarySortMode, librarySortDescending, experience, updateExperience } = useSettingsStore();
-  const backendKey = useMemo(() => progressBackend(serverBaseUrl, mockMode).key, [serverBaseUrl, mockMode]);
+  const backend = useProgressBackend();
+  const backendKey = backend?.key ?? "";
   const { cachedChapters, cachedChapterIds, loadCachedChapters, downloadChapter } = useDownloadStore();
   const queryClient = useQueryClient();
 
-  const backend = useProgressBackend();
   const shelfKey = JSON.stringify([activeProfileId, backendKey, backend?.libraryId]);
   const ruleOwner = backend && (backend.isDemo || backend.libraryId) && !experience.incognito ? shelfKey : "";
   const {rules,raw,update,refresh} = useSmartShelves(ruleOwner);
@@ -181,12 +181,18 @@ export default function LibraryPage() {
     return createGraphqlClient(`${cleanUrl}/api/graphql`, undefined, mockMode ? "demo" : "live");
   }, [serverBaseUrl, mockMode, backend?.libraryId]);
 
+  // A persisted Web connection can predate the first library marker.
+  // Do not request two inventories on either side of that identity check.
+  const connected = connectionStatus === "connected";
+  const checkingIdentity = !canScope && (connected || connectionStatus === "testing");
+  const loadShelf = !!serverBaseUrl && !checkingIdentity;
+
   // Fetch Categories
   const { data: catData, isLoading: catLoading } = useQuery({
     queryKey: ["categories", serverBaseUrl, mockMode, backend?.libraryId],
     queryFn: () => sdk.GetCategories(),
     retry: (attempt) => cachedChapters.length === 0 && attempt < 2,
-    enabled: !!serverBaseUrl,
+    enabled: loadShelf,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -207,10 +213,10 @@ export default function LibraryPage() {
       const value = { mangas: { nodes } };
       return isMetadataSnapshot(nodes) ? markMetadataSnapshot(value) : value;
     },
-    enabled: !!serverBaseUrl,
+    enabled: loadShelf,
   });
 
-  const isLoading = catLoading || libLoading;
+  const isLoading = checkingIdentity || catLoading || libLoading;
 
   // Extract and format categories
   const categories = useMemo(() => {
@@ -575,7 +581,7 @@ export default function LibraryPage() {
     if (mockMode || isOfflineMode || libError || !libData || !backend?.libraryId ||
         libData.mangas.nodes.length > 1 || connectionStatus === "disconnected") {
       verifiedShelf.current = undefined;
-    } else if (connectionStatus === "connected") {
+    } else if (connected) {
       verifiedShelf.current = { key: shelfKey, inventory: libData };
     } else if (verifiedShelf.current?.key !== shelfKey || verifiedShelf.current.inventory !== libData) {
       verifiedShelf.current = undefined;
@@ -635,7 +641,7 @@ export default function LibraryPage() {
   const inventory = libData?.mangas.nodes;
   if (inventory && inventory.length <= 1 && inventory.length === count && toolsFor !== shelfKey &&
       !isLoading && !libError && !isOfflineMode && !mockMode &&
-      (connectionStatus === "connected" || verifiedShelf.current?.key === shelfKey && verifiedShelf.current.inventory === libData) &&
+      (connected || verifiedShelf.current?.key === shelfKey && verifiedShelf.current.inventory === libData) &&
       backend?.libraryId && !filtersApplied && !isSelectMode && !isCategoryDialogOpen && !bulkCategories &&
       (!count || libraryViewMode === "grid")) {
     const book = inventory[0];
