@@ -1,3 +1,4 @@
+import { useImportCopy } from "../../locales/imports/useImportCopy";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useState, useLayoutEffect, useRef } from "react";
 import { currentAuthRevision, useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
@@ -9,21 +10,23 @@ import { isSelectedLibrary } from "../../api/suwayomi/libraryUpdateState";
 import { isTauri, useSettingsStore } from "../../stores/useSettingsStore";
 import type { ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
-import { validateImportSelection } from "./importValidation";
+import { confirmedCopies, ImportSelectionError, validateImportSelection } from "./importValidation";
 import { ChapterFolderImport } from "./ChapterFolderImport";
 
 export default function LocalImportSection() {
+  const { copy } = useImportCopy();
   const backend = useProgressBackend();
   const profile = useSettingsStore(state => state.activeProfileId);
   const auth=useDesktopAuthRevision();
   return backend ? <LocalImport key={JSON.stringify([profile, auth, backend.key, backend.libraryId])} backend={backend} profile={profile} auth={auth} /> : <section className="yomi-surface p-6">
-    <h2 className="text-lg font-semibold text-white">Local archive import</h2>
-    <p className="mt-2 text-sm text-slate-400">Connect your library to import archives.</p>
+    <h2 className="text-lg font-semibold text-white">{copy.heading}</h2>
+    <p className="mt-2 text-sm text-slate-400">{copy.connect}</p>
   </section>;
 }
 
 function LocalImport({backend,profile,auth}:{backend:ProgressBackend;profile:string;auth:number}) {
-  const {t,language}=useTranslation();
+  const {t}=useTranslation();
+  const {copy}=useImportCopy();
   const client=useQueryClient();
   const queryKey=["managed-import-target",backend.key,backend.libraryId,profile,auth];
   // Both checks form a single result. A new verification retires the old
@@ -53,14 +56,14 @@ function LocalImport({backend,profile,auth}:{backend:ProgressBackend;profile:str
     return !!verified && state?.fetchStatus==="idle" && state.status==="success" && state.data===destination.data &&
       useSettingsStore.getState().activeProfileId===profile && currentAuthRevision()===auth;
   };
-  if (backend.isDemo) return <section className="yomi-surface p-6"><h2 className="text-lg font-semibold text-white">Local archive import</h2><p className="mt-2 text-sm text-slate-400">Connect a server to import your archives. The demo sandbox contains sample titles.</p></section>;
+  if (backend.isDemo) return <section className="yomi-surface p-6"><h2 className="text-lg font-semibold text-white">{copy.heading}</h2><p className="mt-2 text-sm text-slate-400">{copy.demo}</p></section>;
   const instructions=<ol className="list-decimal space-y-2 ps-5">
     <li>{t("shelf_title_folder")}</li>
     <li>{t("shelf_archive")} <code dir="ltr">Manga Title/Chapter 02.5.cbz</code></li>
     <li>{t("shelf_images")} <code dir="ltr">Manga Title/Chapter 02/001.jpg</code></li>
   </ol>;
   return <section className="rounded-md border border-white/10 bg-ink-900 p-6 shadow-panel" aria-labelledby="local-import-heading">
-    <h2 id="local-import-heading" className="flex items-center gap-2 text-lg font-semibold text-white"><FolderOpen className="h-5 w-5 text-yomi-jade" />{language==="en"?"Local archive import":t("shelf_dialog")}</h2>
+    <h2 id="local-import-heading" className="flex items-center gap-2 text-lg font-semibold text-white"><FolderOpen className="h-5 w-5 text-yomi-jade" />{copy.heading}</h2>
     <p className="mt-2 text-sm text-slate-400">{t("shelf_format")}</p>
     {checking && <p role="status" className="mt-4 text-sm text-slate-400">{t("shelf_check")}</p>}
     {destination.isSuccess && !checking &&
@@ -87,6 +90,8 @@ function LocalImport({backend,profile,auth}:{backend:ProgressBackend;profile:str
 function CopyForms({backend,localSourcePath,supportsEpub,checking,current}:{
   backend:ProgressBackend; localSourcePath:string; supportsEpub:boolean; checking:boolean; current:()=>boolean;
 }) {
+  const {copy,count}=useImportCopy();
+  const [detail,setDetail]=useState("");
   const [mangaTitle, setMangaTitle] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [status, setStatus] = useState<"idle" | "importing" | "success" | "error">("idle");
@@ -94,14 +99,16 @@ function CopyForms({backend,localSourcePath,supportsEpub,checking,current}:{
   const mounted = useRef(false);
   useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const applyFiles = (files: File[]) => {
+    if (!files.length) return;
+    setDetail("");
     try { validateImportSelection(files, supportsEpub); setSelectedFiles(files); setMessage(""); setStatus("idle");
       if (!mangaTitle) setMangaTitle(files[0].name.replace(/\.[^.]+$/, "").replace(/[-_]ch(?:apter)?\s*\d+/i, "").trim());
-    } catch (error) { setSelectedFiles([]); setStatus("error"); setMessage(error instanceof Error ? error.message : "Archive selection is invalid."); }
+    } catch (error) { setSelectedFiles([]); setStatus("error"); setDetail(error instanceof Error ? error.message : ""); setMessage(error instanceof ImportSelectionError ? copy[error.reason] : copy.archiveLimits); }
   };
   const importFiles = async (event: React.FormEvent) => {
-    event.preventDefault(); if (!current() || !mangaTitle.trim() || status === "importing") return;
+    event.preventDefault(); if (!selectedFiles.length || !current() || !mangaTitle.trim() || status === "importing") return;
     const captured = backend; const title = mangaTitle.trim(); const files = selectedFiles; const reportedPath = localSourcePath;
-    setStatus("importing"); setMessage("");
+    setStatus("importing"); setMessage(""); setDetail("");
     try {
       validateImportSelection(files, supportsEpub);
       const archives = [];
@@ -114,25 +121,33 @@ function CopyForms({backend,localSourcePath,supportsEpub,checking,current}:{
       await assertLibrarySession(captured.serverBaseUrl, captured.libraryId);
       if (!mounted.current) return;
       if (!current() || !captured.libraryId || !isSelectedLibrary(captured)) {
-        throw new Error("The library changed. Choose the archives again.");
+        setStatus("error"); setMessage(copy.changed); return;
       }
       const result = await invoke<{ imported: string[]; error: string | null }>("import_local_archives", { serverBaseUrl: captured.serverBaseUrl, reportedPath, title, archives });
       if (!mounted.current) return;
-      setSelectedFiles(files.filter((file) => !result.imported.includes(file.name)));
+      const copied = confirmedCopies(files.map(file => file.name), result);
+      if (copied === undefined || !current() || !isSelectedLibrary(captured)) {
+        setStatus("error");
+        setMessage(copy.unknown);
+        return;
+      }
+      setSelectedFiles(files.slice(copied));
       setStatus(result.error ? "error" : "success");
-      setMessage(result.error ? `${result.imported.length} archives copied and verified. ${result.error} Retry to copy the remaining archives.` : `${result.imported.length} archives copied and verified. Open the Local source to refresh the title.`);
-      if (!result.error) setMangaTitle("");
-    } catch (error) { if (mounted.current) { setStatus("error"); setMessage(String(error instanceof Error ? error.message : error)); } }
+      setMessage(count(result.error ? "partial" : "success", copied));
+      if (result.error) setDetail(result.error);
+      else setMangaTitle("");
+    } catch (error) { if (mounted.current) { setStatus("error"); setMessage(copy.unknown); setDetail(String(error instanceof Error ? error.message : error)); } }
   };
   return <fieldset className="min-w-0" disabled={checking}>
     <form onSubmit={importFiles} className="mt-5 max-w-xl space-y-4">
-      <p className="text-sm text-slate-400">A submitted copy can finish after you close this view. Up to 128 MiB per archive and 256 MiB per batch. {supportsEpub ? "Image-based EPUBs can be copied here." : "For EPUBs, extract the images into a chapter folder or make a CBZ."}</p>
-      <label className="block text-sm text-slate-300">Manga title<input className="yomi-field mt-2 w-full" required value={mangaTitle} onChange={(event) => setMangaTitle(event.target.value)} disabled={status === "importing"} /></label>
-      <label className="block text-sm text-slate-300">Archive files<input className="yomi-field mt-2 w-full" type="file" multiple accept={supportsEpub ? ".cbz,.zip,.epub" : ".cbz,.zip"} disabled={status === "importing"} onChange={(event) => { applyFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} /></label>
-      {selectedFiles.length > 0 && <p className="text-xs text-slate-400">{selectedFiles.map((file) => file.name).join(", ")}</p>}
-      <button type="submit" className="yomi-button yomi-button-primary" disabled={status === "importing" || !selectedFiles.length || !mangaTitle.trim()}>{status === "importing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{status === "importing" ? "Copying archives…" : "Import to Local source"}</button>
+      <p className="text-sm text-slate-400">{copy.limit} {supportsEpub ? copy.supported : copy.epub}</p>
+      <label className="block text-sm text-slate-300">{copy.title}<input dir="auto" className="yomi-field mt-2 w-full" required value={mangaTitle} onChange={(event) => setMangaTitle(event.target.value)} disabled={status === "importing"} /></label>
+      <label className="yomi-button yomi-button-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-4">{copy.archives}<input className="sr-only" type="file" multiple accept={supportsEpub ? ".cbz,.zip,.epub" : ".cbz,.zip"} disabled={status === "importing"} onChange={(event) => { applyFiles(Array.from(event.target.files ?? [])); event.currentTarget.value = ""; }} /></label>
+      {selectedFiles.length > 0 && <p dir="auto" className="break-words text-xs text-slate-400">{selectedFiles.map((file) => file.name).join(", ")}</p>}
+      <button type="submit" className="yomi-button yomi-button-primary" aria-disabled={status === "importing"} disabled={!selectedFiles.length || !mangaTitle.trim()}>{status === "importing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{status === "importing" ? copy.copying : copy.submit}</button>
     </form>
-    <ChapterFolderImport backend={backend} reportedPath={localSourcePath} current={current} />
     {message && <p role={status === "error" ? "alert" : "status"} className={`mt-4 text-sm ${status === "error" ? "text-amber-200" : "text-slate-200"}`}>{message}</p>}
+    {detail && <details className="mt-2 break-words text-xs"><summary>{copy.details}</summary><p dir="auto">{detail}</p></details>}
+    <ChapterFolderImport backend={backend} reportedPath={localSourcePath} current={current} />
   </fieldset>;
 }

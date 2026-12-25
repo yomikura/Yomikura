@@ -438,3 +438,100 @@ for(const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]) {
     await expect(pose).toHaveAttribute("data-pose","connected");
   });
 }
+
+for (const receipt of ["missing","duplicate","wrong","partial"]) {
+  test("desktop import checks the returned archive names · "+receipt,async({page})=>{
+    await desktopPreview(page,1024,768,"light","en",true);
+    await openShelf(page,"desktop");
+    await page.evaluate(receipt=>{
+      const host=window as any;
+      const bridge=host.__TAURI_INTERNALS__;
+      const original=bridge.invoke.bind(bridge);
+      host.batches=[];
+      bridge.invoke=async(cmd:string,args:any)=>{
+        if(cmd==="get_local_import_target")return {path:"C:/Sample/local",supportsEpub:false};
+        if(cmd!=="import_local_archives")return original(cmd,args);
+        host.batches.push(args.archives.map((a:any)=>a.name));
+        if(host.batches.length>1)return {imported:["02.cbz"],error:null};
+        if(receipt==="partial")return {imported:["01.cbz"],error:"Simulated copy failure"};
+        return {imported:receipt==="wrong"?["01.cbz","other.cbz"]:receipt==="duplicate"?["01.cbz","01.cbz"]:["01.cbz"],error:null};
+      };
+    },receipt);
+    await page.getByRole("button",{name:/Open local comics/}).click();
+    const dialog=page.getByRole("dialog",{name:"Local comics"});
+    const files=dialog.getByLabel("Archive files",{exact:true});
+    await files.setInputFiles(["01.cbz","02.cbz"].map(name=>({name,mimeType:"application/zip",buffer:Buffer.from("sample")})));
+    const submit=dialog.getByRole("button",{name:"Import to Local source"});
+    await submit.press("Enter");
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(dialog.getByLabel("Manga title",{exact:true})).toHaveValue("01");
+    const batches=()=>page.evaluate(()=>(window as any).batches);
+    expect(await batches()).toEqual([["01.cbz","02.cbz"]]);
+    if(receipt==="partial"){
+      await expect(dialog.getByText("Simulated copy failure")).toBeHidden();
+      await dialog.getByText("Technical details",{exact:true}).press("Enter");
+      await expect(dialog.getByText("Simulated copy failure")).toBeVisible();
+      await expect(dialog.getByText("02.cbz",{exact:true})).toBeVisible();
+      await submit.press("Enter");
+      await expect(dialog.getByRole("status")).toContainText("copied and verified");
+      expect(await batches()).toEqual([["01.cbz","02.cbz"],["02.cbz"]]);
+    }else{
+      await expect(dialog.getByText(/copied and verified/)).toHaveCount(0);
+      await expect(dialog.getByText("01.cbz, 02.cbz",{exact:true})).toBeVisible();
+    }
+  });
+}
+
+for(const [language,open] of [
+  ["en","Open local comics"],["de","Lokale Comics öffnen"],["es","Abrir cómics locales"],
+  ["fr","Ouvrir des BD locales"],["it","Apri fumetti locali"],["ja","ローカルの漫画を開く"],
+  ["ko","로컬 만화 열기"],["pt","Abrir quadrinhos locais"],["ru","Локальные комиксы"],["zh","打开本地漫画"],
+])test("translated archive and folder review with a delayed copy · "+language,async({page},info)=>{
+  const copy:typeof import("../../src/locales/imports/imports-en").default=(await import("../../src/locales/imports/imports-"+language)).default;
+  await desktopPreview(page,1024,768,"light",language,true);
+  await openShelf(page,"desktop",language);
+  const packs=()=>page.evaluate(()=>performance.getEntriesByType("resource")
+    .flatMap(e=>e.name.match(/\/imports-([a-z]{2})-[\w-]+\.js$/)?.[1]??[]));
+  expect(await packs()).toEqual([]);
+  await page.evaluate(()=>{
+    const host=window as any;
+    const bridge=host.__TAURI_INTERNALS__;
+    const original=bridge.invoke.bind(bridge);
+    host.copies=0;
+    bridge.invoke=async(cmd:string,args:any)=>{
+      if(cmd==="get_local_import_target")return {path:"C:/Sample/local",supportsEpub:false};
+      if(cmd!=="import_local_archives")return original(cmd,args);
+      host.copies++;
+      await new Promise<void>(resolve=>host.completeCopy=resolve);
+      return {imported:["test.cbz"],error:null};
+    };
+  });
+  const trigger=page.getByRole("button",{name:new RegExp(open)});
+  await trigger.press("Enter");
+  const dialog=page.getByRole("dialog");
+  const files=dialog.getByLabel(copy.archives,{exact:true});
+  await expect(files).toBeVisible();
+  expect(await packs()).toEqual(language==="en"?[]:[language]);
+  await dialog.getByText(copy.folder,{exact:true}).press("Enter");
+  await expect(dialog.getByLabel(copy.select,{exact:true})).toBeVisible();
+  await dialog.getByText(copy.folder,{exact:true}).press("Enter");
+  const picker=page.waitForEvent("filechooser");
+  await files.press("Enter");
+  await (await picker).setFiles({name:"test.cbz",mimeType:"application/zip",buffer:Buffer.from("sample")});
+  await expect(dialog.getByText("test.cbz",{exact:true})).toBeVisible();
+  await dialog.getByLabel(copy.title,{exact:true}).fill("كتاب");
+  const submit=dialog.getByRole("button",{name:copy.submit,exact:true});
+  await submit.press("Enter");
+  const pending=dialog.getByRole("button",{name:copy.copying,exact:true});
+  try {
+    await expect(pending).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(()=>page.evaluate(()=>(window as any).copies)).toBe(1);
+  } finally {await page.evaluate(()=>(window as any).completeCopy?.())}
+  await expect(dialog.getByRole("status")).toHaveText(copy.success.replace("{count}","1"));
+  expect(await page.evaluate(()=>(window as any).copies)).toBe(1);
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  if(["ru","ja","de"].includes(language))await page.screenshot({path:info.outputPath("import-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

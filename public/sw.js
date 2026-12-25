@@ -4,8 +4,8 @@ const APP_SCOPE = self.registration.scope;
 const SCOPE = new URL(APP_SCOPE).pathname;
 const CACHE_PREFIX = SCOPE === "/" ? "yomikura-shell-" : `yomikura-subpath-${encodeURIComponent(SCOPE)}-`;
 const CACHE_NAME = CACHE_PREFIX + BUILD_ID;
-const PRECACHE_ASSETS = Object.entries(/*__YOMIKURA_PRECACHE__*/{}).flatMap(
-  ([directory, files]) => files.map((file) => SCOPE + directory + file),
+const PRECACHE_ASSETS = /*__YOMIKURA_PRECACHE__*/[].flatMap(
+  ([directory, suffix, files]) => files.map((file) => SCOPE + directory + file + suffix),
 );
 const INDEX_URL = SCOPE + "index.html";
 const SHARE_PATH = SCOPE + "open-title";

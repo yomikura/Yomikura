@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 const backend = "http://127.0.0.1:45679";
@@ -250,4 +250,19 @@ test("a previously unused language opens Reader and Download settings offline",a
   await expect(page.locator("#storage-preload-pages")).toHaveAccessibleName("Seiten vorladen");
   await expect(page.getByRole("combobox",{name:"Gelesene Kopien entfernen von"})).toBeVisible();
   expect(await page.evaluate(async()=>await (await caches.match("/fixture"))?.text())).toBe("preserve");
+});
+
+test("offline shell caches every emitted script, style and font at its original address",async({page})=>{
+  const dist=resolve(process.env.YOMIKURA_TEST_WEB_ROOT || "dist");
+  const assets=(await readdir(resolve(dist,"assets"))).filter(name=>/\.(?:js|css|woff2?)$/.test(name)).sort();
+  expect(assets.some(name=>/^[\w-]{8}\.js$/.test(name))).toBe(true);
+  await page.goto(origin+"/library");
+  const cached=await page.evaluate(async()=>{
+    await navigator.serviceWorker.ready;
+    const names=(await caches.keys()).filter(name=>name.startsWith("yomikura-shell-"));
+    const cache=await caches.open(names[0]);
+    return (await cache.keys()).map(req=>new URL(req.url).pathname)
+      .filter(path=>path.startsWith("/assets/")).map(path=>path.slice(8)).sort();
+  });
+  expect(cached).toEqual(assets);
 });
