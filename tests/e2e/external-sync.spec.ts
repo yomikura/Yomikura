@@ -42,7 +42,7 @@ async function setup(page:Page,conflict=false) {
 async function settingsPage(page:Page) {
   await page.goto("/settings/advanced");
   // Wait for the connected Settings tree before expanding its lazy controls.
-  await expect(page.getByText(/Choose the matching edition on a book/)).toBeVisible({timeout:15000});
+  await expect(page.locator("#tracker-accounts")).toBeVisible({timeout:15000});
   await page.getByText("SyncYomi · KOReader",{exact:true}).click();
   await expect(button(page,"Sync now")).toBeVisible();
 }
