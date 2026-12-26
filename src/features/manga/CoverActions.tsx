@@ -18,6 +18,7 @@ export default function CoverActions({ scope, book, title, source, custom }: {
   }, [preview]);
   const feedback = useRef<HTMLParagraphElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
   const paste = useRef<HTMLButtonElement>(null);
   const clipboard = useRef(0);
   const controller = useRef<AbortController>();
@@ -32,7 +33,7 @@ export default function CoverActions({ scope, book, title, source, custom }: {
     controller.current?.abort();
   }, []);
 
-  const perform = async (change: File | "reset" | "export") => {
+  const perform = async (change: File | "reset" | "export", trigger?: HTMLButtonElement) => {
     if (controller.current) return;
     clipboard.current++;
     const abort = new AbortController();
@@ -47,6 +48,7 @@ export default function CoverActions({ scope, book, title, source, custom }: {
         const reset = change === "reset";
         await changeCustomCover(scope, book, reset ? undefined : change, abort.signal);
         if (!abort.signal.aborted) {
+          if (trigger && (document.activeElement === document.body || document.activeElement === trigger)) edit.current?.focus();
           setPreview(undefined);
           setMessage({ text: reset ? copy.restored : copy.savedCover });
         }
@@ -69,10 +71,10 @@ export default function CoverActions({ scope, book, title, source, custom }: {
       event.currentTarget.value = "";
       if (file) void perform(file);
     }} />
-    <button type="button" className="yomi-button yomi-button-primary" aria-disabled={busy} onClick={() => { if (!busy) { clipboard.current++; input.current?.click(); } }}><ImagePlus aria-hidden="true" />{copy.editCover}</button>
+    <button ref={edit} type="button" className="yomi-button yomi-button-primary" aria-disabled={busy} onClick={() => { if (!busy) { clipboard.current++; input.current?.click(); } }}><ImagePlus aria-hidden="true" />{copy.editCover}</button>
     <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || !source && !custom} onClick={() => void perform("export")}><Download aria-hidden="true" />{copy.downloadCover}</button>
-    {custom && <button type="button" className="yomi-button yomi-button-secondary" disabled={busy}
-      onClick={() => void perform("reset")}><RotateCcw aria-hidden="true" />{copy.restoreCover}</button>}
+    {custom && <button type="button" className="yomi-button yomi-button-secondary" aria-disabled={busy}
+      onClick={event => void perform("reset",event.currentTarget)}><RotateCcw aria-hidden="true" />{copy.restoreCover}</button>}
     <button type="button" className="yomi-button yomi-button-secondary" disabled={busy}
       ref={paste}
       onPaste={event => {
@@ -98,7 +100,7 @@ export default function CoverActions({ scope, book, title, source, custom }: {
       }}>{copy.pasteCover}</button>
     {preview && <div className="w-full space-y-2">
       <img src={url} alt={copy.proposedCover} className="mx-auto max-h-40" />
-      <button type="button" disabled={busy} className="yomi-button yomi-button-primary" onClick={()=>void perform(preview)}>{copy.applyCover}</button>
+      <button type="button" aria-disabled={busy} className="yomi-button yomi-button-primary" onClick={event=>void perform(preview,event.currentTarget)}>{copy.applyCover}</button>
       <button type="button" disabled={busy} className="yomi-text-link ml-3" onClick={() => {
         clipboard.current++;
         setPreview(undefined);

@@ -145,7 +145,7 @@ export function LibraryGrid({ mangas, reading, offlineChapterIds, serverBaseUrl,
               <small>{position ? t("page_position",{page:position.page,total:position.total}) : activity?.isRead ? t("lib_finished") : manga.unreadCount ? t("lib_unread",{count:manga.unreadCount}) : ""}</small>
             </div>
           </>;
-          return isSelectMode ? <button key={manga.id} type="button" aria-label={manga.title} aria-pressed={selected} onClick={(event) => onToggleSelectManga?.(manga.id, event.shiftKey)} onKeyDown={(event) => { if (rangeKey(event)) onToggleSelectManga?.(manga.id, true); }} className="yomi-book">{body}</button> : (
+          return isSelectMode ? <button key={manga.id} type="button" data-select-book={manga.id} aria-label={manga.title} aria-pressed={selected} onClick={(event) => onToggleSelectManga?.(manga.id, event.shiftKey)} onKeyDown={(event) => { if (rangeKey(event)) onToggleSelectManga?.(manga.id, true); }} className="yomi-book">{body}</button> : (
             <div key={manga.id} className="yomi-library-card">
               <BookLink aria-label={manga.title} aria-describedby={!hideUnreadBadge && manga.unreadCount ? "unread-" + manga.id : undefined} bookId={manga.id} onContextMenu={(event) => { event.preventDefault(); onToggleSelectManga?.(manga.id); }} className="yomi-book">{body}</BookLink>
               {resume && <div className="yomi-card-cover-actions">

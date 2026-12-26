@@ -698,3 +698,50 @@ for (const available of [true,false]) test("a remembered connected flag cannot f
     expect(calls).not.toContain("GetCategories");
   }
 });
+
+test("modified and secondary shelf navigation",async({page,baseURL,context},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  await libraryFixture(page,30,baseURL!,"dark",true);
+  const first=page.getByRole("link",{name:"Book 001",exact:true});
+  const firstRow = async () => {
+    const images=page.locator(".yomi-book-cover img");
+    await expect.poll(()=>images.evaluateAll(nodes=>nodes.slice(0,4).filter(n=>
+      n instanceof HTMLImageElement && n.complete && n.naturalWidth>0).length)).toBe(4);
+    await images.evaluateAll(nodes=>Promise.all(nodes.slice(0,4).map(node=>(node as HTMLImageElement).decode())));
+  };
+  await firstRow();
+  await page.screenshot({path:info.outputPath("cover-grid.png")});
+  const tab=context.waitForEvent("page");
+  await first.click({modifiers:["Control"]});
+  const extra=await tab;
+  await expect(extra).toHaveURL(/\/manga\/1$/);
+  await extra.close();
+  await page.bringToFront();
+  await expect(page).toHaveURL(/\/library$/);
+  await first.click({button:"right"});
+  const selected=page.getByRole("button",{name:"Book 001",exact:true});
+  await expect(selected).toHaveAttribute("aria-pressed","true");
+  await expect(page).toHaveURL(/\/library$/);
+  await firstRow();
+  await page.screenshot({path:info.outputPath("selection.png")});
+  await expect(selected).toBeFocused();
+  await selected.evaluate(el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,isComposing:true})));
+  await expect(selected).toHaveAttribute("aria-pressed","true");
+  const amount=page.locator(".shelf-bulk").getByRole("combobox");
+  await amount.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(amount).toBeFocused();
+  await expect(selected).toHaveAttribute("aria-pressed","true");
+  await page.keyboard.press("Escape");
+  await expect(first).toBeFocused();
+
+  await page.getByRole("button",{name:"Display",exact:true}).click();
+  await page.getByRole("button",{name:"List view",exact:true}).click();
+  await page.keyboard.press("Escape");
+  const listLink=page.locator('[data-book-link="1"]').first();
+  await listLink.click({button:"right"});
+  await expect(selected).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(listLink).toBeFocused();
+});

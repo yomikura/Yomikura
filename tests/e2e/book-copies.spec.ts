@@ -231,9 +231,7 @@ test("previous unread follows reading order under reverse sort and selection sta
   expect(calls.writes).toEqual([]);
 });
 
-test("a user-pasted image needs a preview decision and an invalid image keeps the existing cover",async ({page})=>{
-  await setup(page);
-  await button(page,"Preview cover").click();
+function coverPaste(page: Page) {
   const paste=button(page,"Paste image");
   const inject=async(valid:boolean)=>paste.evaluate((element,good)=>{
     const transfer=new DataTransfer();
@@ -242,6 +240,13 @@ test("a user-pasted image needs a preview decision and an invalid image keeps th
     transfer.items.add(new File([pixels],"test.png",{type:"image/png"}));
     element.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,clipboardData:transfer}));
   },valid);
+  return inject;
+}
+
+test("a user-pasted image needs a preview decision and an invalid image keeps the existing cover",async ({page})=>{
+  await setup(page);
+  await button(page,"Preview cover").click();
+  const inject=coverPaste(page);
   await inject(true);
   await button(page,"Discard preview").click();
   await expect(button(page,"Restore original")).toHaveCount(0);
@@ -610,4 +615,29 @@ for(const [language,filter,review,remove,stop,stopped] of [
   expect(calls.deleted).toEqual([10]);
   expect(calls.writes).toEqual([]);
   expect(chapters[1].isDownloaded).toBe(true);
+});
+
+test("cover replacement and reset retain focus and survive a reload",async ({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  await setup(page);
+  await button(page,"Preview cover").click();
+  const inject=coverPaste(page);
+  await inject(true);
+  await button(page,"Use this image").click();
+  await expect(button(page,"Restore original")).toBeVisible();
+  await expect(button(page,"Edit cover")).toBeFocused();
+
+  await page.reload();
+  await button(page,"Preview cover").click();
+  await button(page,"Restore original").press("Enter");
+  await expect(page.getByText("Original cover restored.",{exact:true})).toBeVisible();
+  await expect(button(page,"Restore original")).toHaveCount(0);
+  await page.screenshot({path:info.outputPath("reset.png")});
+  await expect(button(page,"Edit cover")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button(page,"Preview cover")).toBeFocused();
+  await page.reload();
+  await button(page,"Preview cover").click();
+  await expect(button(page,"Edit cover")).toBeVisible();
+  await expect(button(page,"Restore original")).toHaveCount(0);
 });

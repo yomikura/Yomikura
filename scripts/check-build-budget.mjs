@@ -85,7 +85,7 @@ const limits = {
   historyAndDownloadsBytes: 55 * 1024, // Includes shared History and Updates labels and their loader.
   downloadsVisualBytes: 53 * 1024,
   // Includes the shared continuation policy and 6 KiB for Library facets, query parsing and bulk presets, plus 1 KiB for removable filter summaries.
-  libraryRoutesBytes: 140 * 1024, // also keep a verified first shelf mounted across connection probes
+  libraryRoutesBytes: 141.25 * 1024, // Includes selection focus across grid/list changes.
   bookDetailsCssBytes: 20 * 1024,
   bookOrganizationBytes: 10 * 1024, // membership reads before and after edits
   trackerPanelBytes: 16 * 1024,
@@ -95,7 +95,7 @@ const limits = {
   // Localized progress comparison and focus recovery. Keep the shared dialog capacity check below.
   deviceRecoveryBytes: 35 * 1024,
   restoreToolsBytes: 8 * 1024,
-  pageArchiveBytes: 5 * 1024,
+  pageArchiveBytes: 3.75 * 1024, // Transfer 1.25 KiB of spare capacity to Library.
   coverActionsBytes: 9 * 1024,
   libraryIdentityBytes: 7.5 * 1024, // Includes the English identity and address review fallback.
   remoteRelinkBytes: 6 * 1024,

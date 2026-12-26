@@ -439,7 +439,9 @@ export default function LibraryPage() {
     clear();
   }
 
+  const selectionFocus = useRef<{owner: typeof workspace.token; id?: string}>();
   const handleToggleSelectManga = (mangaId: string | number, extend = false) => {
+    if (!isSelectMode) selectionFocus.current = { owner: workspace.token, id: String(mangaId) };
     setIsSelectMode(true);
     toggle(mangaId, extend);
   };
@@ -551,6 +553,17 @@ export default function LibraryPage() {
   // Keep independent shelf positions across primary navigation. NavigationScroll handles
   // route changes. Never restore a different search, profile or layout.
   const list = useRef<HTMLDivElement>(null);
+  // Secondary-click replaces a link with a selection button in the grid.
+  // Follow the book across that replacement, never across a profile change.
+  useLayoutEffect(() => {
+    const target = selectionFocus.current;
+    selectionFocus.current = undefined;
+    if (!target || target.owner !== workspace.token || !list.current) return;
+    const key = isSelectMode ? "data-select-book" : "data-book-link";
+    const book = target.id && list.current.querySelector<HTMLElement>(`[${key}="${CSS.escape(target.id)}"]`);
+    (book || filterTrigger.current)?.focus({preventScroll:!!book});
+  }, [isSelectMode, workspace.token]);
+
   const pendingShelf = useRef(false);
   const shelfPosition = JSON.stringify([shelfKey, grouping, activeCategoryId, activeRule, searchQuery, metadata, filterChoices,
     sortMode, sortDescending, libraryViewMode, experience.incognito]);
@@ -656,7 +669,18 @@ export default function LibraryPage() {
     : count === 1 ? "library_collection_one" : "library_collection_many";
 
   return (
-    <div className="yomi-library-page">
+    <div className="yomi-library-page" onKeyDown={event => {
+      if (!isSelectMode || event.key !== "Escape" || event.defaultPrevented || event.repeat ||
+          event.nativeEvent.isComposing || event.keyCode === 229 || batch?.owner === shelfKey ||
+          !(event.target instanceof HTMLElement) || !event.currentTarget.contains(event.target) ||
+          event.target.closest('[aria-modal="true"],[role="listbox"],[aria-expanded="true"]') ||
+          (event.target instanceof HTMLInputElement && event.target.value)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      selectionFocus.current = {owner:workspace.token, id:event.target.dataset.selectBook
+        ?? event.target.dataset.bookLink ?? visibleSelection[0]?.toString()};
+      handleClearSelection();
+    }}>
       <header className="yomi-library-header">
         <div>
           <h1>{t("library")}</h1>
