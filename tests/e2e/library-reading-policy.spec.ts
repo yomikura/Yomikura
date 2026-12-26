@@ -385,6 +385,8 @@ for(const [language,actions,select,groups] of [
   await page.goto("/library");
   const button=(name:string)=>page.getByRole("button",{name,exact:true});
   await button(actions).press("Enter");
+  // On a cold shelf the menu can open before the inventory enables selection.
+  await expect(button(select)).toBeEnabled();
   await button(select).press("Enter");
   await button("Device only").press("Space");
   await button("No downloads").press("Space");
