@@ -6,10 +6,10 @@ const sample=[
   "- A quieter reading room: Reduce motion across reader controls.",
   "- More: <strong>this is plain text</strong>",
 ].join("\n");
-async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,language="en",showReadingSpirit=true){
+async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,language="en",showReadingSpirit=true,palette?:string){
   await page.route("**/api/graphql",r=>r.abort());
-  await page.addInitScript(({themeMode,version,body,language,showReadingSpirit})=>{
-    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{language,showReadingSpirit,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",connectionStatus:"connected",themeMode,colorPalette:themeMode==="dark"?"ember":"moonstone"}}));
+  await page.addInitScript(({themeMode,version,body,language,showReadingSpirit,palette})=>{
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{language,showReadingSpirit,mockMode:true,activeProfileId:"default",serverBaseUrl:"http://127.0.0.1:4567",connectionStatus:"connected",themeMode,colorPalette:palette??(themeMode==="dark"?"ember":"moonstone")}}));
     let token=0;
     Object.assign(window,{
       __TAURI_INTERNALS__:{
@@ -32,7 +32,7 @@ async function desktop(page:Page,themeMode="dark",version="2.0.0",body=sample,la
       },
       __TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener(){}}
     });
-  },{themeMode,version,body,language,showReadingSpirit});
+  },{themeMode,version,body,language,showReadingSpirit,palette});
   await page.goto("/library");
 }
 const offer=(page:Page)=>page.getByRole("button",{name:"Update",exact:true});
@@ -207,4 +207,168 @@ test("cancelling a delayed release review cannot start the installation",async({
     await expect(dialog(page)).toHaveCount(0);
     expect(await page.evaluate(()=>sessionStorage.getItem("updater"))).toBeNull();
   } finally {release()}
+});
+
+// Exercise the real frontend updater wrapper against a synthetic event channel.
+// This fixture never contacts a feed, writes a package or starts a process.
+async function holdUpdate(page: Page) {
+  await page.evaluate(()=>{
+    const host=window as any;
+    const bridge=host.__TAURI_INTERNALS__;
+    const invoke=bridge.invoke.bind(bridge);
+    host.downloads=0;
+    host.installs=0;
+    host.restarts=0;
+    bridge.invoke=async(cmd:string,args:any)=>{
+      if(cmd==="plugin:updater|download"){
+        host.downloads++;
+        host.channel=args.onEvent;
+        return new Promise((resolve,reject)=>{
+          host.verified=()=>resolve(65);
+          host.rejectUpdate=()=>reject(new Error("Signature verification failed"));
+        });
+      }
+      if(cmd==="plugin:updater|install"){
+        host.installs++;
+        return new Promise(resolve=>host.installerReturned=resolve);
+      }
+      if(cmd==="plugin:process|restart"){
+        host.restarts++;
+        return new Promise((_,reject)=>host.restartFailed=()=>reject(new Error("Restart denied")));
+      }
+      return invoke(cmd,args);
+    };
+  });
+}
+const room=(page:Page)=>page.locator(".update-room");
+const startUpdate=async(page:Page,language="en",theme="dark",spirit=true,palette="ember")=>{
+  await page.setViewportSize({width:1024,height:768});
+  await desktop(page,theme,"2.3.7",sample,language,spirit,palette);
+  await holdUpdate(page);
+  await page.locator('button[aria-haspopup="dialog"]').filter({has:page.locator(".lucide-sparkles")}).first().click();
+  const review=page.locator(".release-review");
+  await expect(review).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).downloads)).toBe(0);
+  await review.locator("footer button").last().press("Enter");
+  await expect(room(page)).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>(window as any).downloads)).toBe(1);
+};
+async function bytes(page:Page,total?:number,chunk=3400000){
+  await page.evaluate(({total,chunk})=>{
+    const send=(window as any).channel.onmessage;
+    send({event:"Started",data:{contentLength:total}});
+    send({event:"Progress",data:{chunkLength:chunk}});
+  },{total,chunk});
+}
+test("Reading Room follows native stages and never invents a verified relaunch",async({page},info)=>{
+  await startUpdate(page);
+  const progress=room(page).getByRole("progressbar");
+  await expect(progress).not.toHaveAttribute("aria-valuenow",/.+/);
+  await bytes(page,8000000);
+  await expect(progress).toHaveAttribute("aria-valuenow","42.5");
+  await expect(room(page)).toContainText("v2.3.7");
+  await expect(room(page)).toContainText("3.4 MB");
+  await expect(room(page).locator("[data-lit]")).toHaveCount(15);
+  await expect(page.getByRole("button",{name:"Hide progress"})).toBeFocused();
+  await page.screenshot({path:info.outputPath("room.png"),animations:"disabled"});
+  await page.keyboard.press("Escape");
+  await expect(room(page)).toHaveCount(0);
+  await page.getByRole("button",{name:"Update progress",exact:true}).click();
+  await expect(progress).toHaveAttribute("aria-valuenow","42.5");
+  await page.evaluate(()=>(window as any).channel.onmessage({event:"Finished"}));
+  await expect(room(page)).toHaveAttribute("data-step","verify");
+  await expect(progress).not.toHaveAttribute("aria-valuenow",/.+/);
+  expect(await page.evaluate(()=>(window as any).installs)).toBe(0);
+  await page.evaluate(()=>(window as any).verified());
+  await expect.poll(()=>page.evaluate(()=>(window as any).installs)).toBe(1);
+  await expect(room(page)).toHaveAttribute("data-step","install");
+  await page.evaluate(()=>(window as any).channel.onmessage({event:"Progress",data:{chunkLength:45}}));
+  await expect(room(page)).toHaveAttribute("data-step","install");
+  await page.evaluate(()=>(window as any).installerReturned());
+  await expect(room(page)).toHaveAttribute("data-step","restart");
+  await expect(room(page)).not.toContainText("Update complete");
+  await page.evaluate(()=>(window as any).restartFailed());
+  await expect(room(page)).toHaveCount(0);
+  await expect(page.getByRole("alert").first()).toContainText("usual shortcut");
+  await expect(page.getByText(/was installed|Update complete/)).toHaveCount(0);
+  expect(await page.evaluate(()=>[(window as any).downloads,(window as any).installs,(window as any).restarts])).toEqual([1,1,1]);
+});
+test("Reading Room retry and late progress are isolated after verification rejection",async({page})=>{
+  await startUpdate(page);
+  await bytes(page);
+  const progress=room(page).getByRole("progressbar");
+  await expect(progress).not.toHaveAttribute("aria-valuenow",/.+/);
+  await expect(room(page)).not.toContainText("%");
+  await page.evaluate(()=>{
+    const host=window as any;
+    host.old=host.channel.onmessage;
+    host.channel.onmessage({event:"Finished"});
+    host.rejectUpdate();
+  });
+  const review=page.locator(".release-review");
+  await expect(review.getByRole("alert")).toContainText("could not be verified");
+  await review.getByRole("button",{name:"Retry download"}).press("Enter");
+  await expect.poll(()=>page.evaluate(()=>(window as any).downloads)).toBe(2);
+  await bytes(page,100,30);
+  await page.evaluate(()=>(window as any).old({event:"Finished"}));
+  await expect(progress).toHaveAttribute("aria-valuenow","30");
+  expect(await page.evaluate(()=>(window as any).installs)).toBe(0);
+});
+for(const [i,language] of ["en","de","es","fr","ru","ja","pt","ko","zh","it"].entries()){
+  test("Reading Room accessible presentation · "+language,async({page},info)=>{
+    const theme=["dark","light","system"][i%3];
+    const colorScheme=i%2?"light":"dark";
+    const palette=["ember","sakura","moonstone","forest"][i%4];
+    await page.emulateMedia({reducedMotion:"reduce",colorScheme});
+    await startUpdate(page,language,theme,language!=="it",palette);
+    await expect(page.locator("html")).toHaveAttribute("data-palette",palette);
+    await bytes(page,8000000);
+    await expect(room(page).getByRole("progressbar")).toHaveAttribute("aria-valuenow","42.5");
+    await expect(room(page).locator('li[aria-current="step"]')).toHaveCount(1);
+    await expect(room(page)).not.toContainText("room_");
+    expect(await room(page).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    if(language==="it")await expect(room(page).locator(".update-scene")).toHaveCount(0);
+    await page.screenshot({path:info.outputPath("room-"+language+".png"),animations:"disabled"});
+    await page.emulateMedia({forcedColors:"active",reducedMotion:"reduce"});
+    await page.setViewportSize({width:512,height:360});
+    await expect(room(page).getByRole("status")).toBeVisible();
+    await expect(room(page).locator(".update-scene")).toBeHidden();
+    await bytes(page);
+    expect(await room(page).evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==="running").length)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(room(page)).toHaveCount(0);
+    expect(await page.evaluate(()=>(window as any).installs)).toBe(0);
+  });
+}
+
+test("Reading Room from About reopens one transfer and follows system appearance",async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  await page.emulateMedia({colorScheme:"dark"});
+  await desktop(page,"system","2.4.3",sample,"en",true,"forest");
+  await holdUpdate(page);
+  await expect(offer(page)).toBeVisible();
+  await page.getByRole("link",{name:"Settings",exact:true}).click();
+  await page.getByRole("button",{name:"About",exact:true}).click();
+  const about=page.locator(".yomi-settings");
+  const start=about.getByRole("button",{name:"Download & Relaunch Update"});
+  await start.press("Enter");
+  await expect(room(page)).toHaveCount(1);
+  await expect.poll(()=>page.evaluate(()=>(window as any).downloads)).toBe(1);
+  await bytes(page,100,49);
+  await expect(room(page).getByRole("progressbar")).toHaveAttribute("aria-valuenow","49");
+  await expect(room(page).locator(".release-night")).toBeVisible();
+  await page.emulateMedia({colorScheme:"light"});
+  await expect(room(page).locator(".release-day")).toBeVisible();
+  await expect(room(page)).toContainText("v2.4.3");
+  await page.keyboard.press("Escape");
+  await expect(room(page)).toHaveCount(0);
+  const reopen=about.getByRole("button",{name:"Update progress",exact:true});
+  await expect(reopen).toBeFocused();
+  await reopen.press("Enter");
+  await expect(room(page)).toHaveCount(1);
+  await page.evaluate(()=>(window as any).channel.onmessage({event:"Progress",data:{chunkLength:52}}));
+  await expect(room(page).getByRole("progressbar")).not.toHaveAttribute("aria-valuenow",/.+/);
+  await expect(room(page)).not.toContainText("%");
+  await page.screenshot({path:info.outputPath("room-about.png"),animations:"disabled"});
+  expect(await page.evaluate(()=>[(window as any).downloads,(window as any).installs])).toEqual([1,0]);
 });

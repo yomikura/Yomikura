@@ -1,9 +1,9 @@
+import { ReadingRoomUpdate } from "./ReadingRoomUpdate";
 import { useTranslation } from "../hooks/useTranslation";
 import {useState,useEffect,useRef} from "react";
 import {createPortal} from "react-dom";
 import {ArrowRight, Clock3, ChevronDown, Download, ExternalLink, FileText, X} from "lucide-react";
 import {APP_VERSION} from "../utils/appVersion";
-import {UPDATE_BLOCK_MESSAGES} from "../utils/desktopUpdate";
 import {useDesktopAppUpdate} from "../hooks/useDesktopAppUpdate";
 import {useModalFocus} from "../hooks/useModalFocus";
 import {useSettingsStore} from "../stores/useSettingsStore";
@@ -44,11 +44,11 @@ export default function ReleaseReview({close}:{close:()=>void}){
   };
   const theme=["forest","sakura","moonstone"].includes(palette)?palette:"ember";
   const picture="identity/sanctuary-"+theme+(theme==="ember"?"":"-dark")+".webp";
-  const pct=progress?.total?Math.min(100,Math.floor(progress.loaded/progress.total*100)):undefined;
   return createPortal(
     <div className="yomi-dialog-backdrop release-shade" onKeyDown={e=>e.stopPropagation()} onMouseDown={e=>{if(e.target===e.currentTarget)back()}}>
       <div {...modal} role="dialog" aria-modal="true" aria-labelledby="release-title" className="release-review">
-        <button ref={closeButton} className="yomi-icon-button release-close" type="button" aria-label={t("offer_close")} onClick={back}><X/></button>
+        <button ref={closeButton} className="yomi-icon-button release-close" type="button" aria-label={t(installing?"room_hide":"offer_close")} aria-describedby={installing?"room-hide-note":undefined} onClick={back}><X/></button>
+        {installing ? <ReadingRoomUpdate progress={progress} version={version} palette={theme} artwork={companion}/> : <>
         <div className="release-scroll">
           <header className="release-paint">
             <img className="release-night" src={companion?picture:"identity/journal.webp"} alt=""/>
@@ -72,24 +72,21 @@ export default function ReleaseReview({close}:{close:()=>void}){
             <a href="https://github.com/Yumekaz/Yomikura/releases" target="_blank" rel="noopener noreferrer" className="yomi-text-link">{t("offer_official")} <ExternalLink/></a>
             <p>{t("offer_handoff")}</p>
             {(block || error) && <div ref={problem} tabIndex={-1}>
-              {block && <p role="alert">{UPDATE_BLOCK_MESSAGES[block]}</p>}
+              {block && <p role="alert">{t(block==="restore"?"room_restore":"room_maintenance")}</p>}
               {error && <AppUpdateError error={error}/>}
             </div>}
           </div>
         </div>
         <footer>
           {unsaved && <p role="alert">{t("offer_reminder_error")}</p>}
-          {installing?<div className="release-progress" role="status">
-            <span>{progress?.finished?t("offer_prepare_install"):pct===undefined?t("offer_preparing"):t("update_download_active")+" · "+pct+"%"}</span>
-            <progress max={100} value={progress?.finished?undefined:pct} aria-label={t("offer_progress")}/>
-          </div>:confirmSkip?<><p role="status">{t("offer_confirm",{version})}</p>
+          {confirmSkip?<><p role="status">{t("offer_confirm",{version})}</p>
             <button ref={cancel} className="yomi-button yomi-button-secondary" onClick={back}>{t("cancel")}</button>
             <button className="yomi-button yomi-button-primary" onClick={()=>later("skip")}>{t("offer_skip",{version})}</button></>:<>
             <button ref={skip} className="release-skip" onClick={()=>requestSkip(true)}>{t("offer_skip_version")}</button>
             <button className="yomi-button yomi-button-secondary" onClick={()=>later("tomorrow")}><Clock3/>{t("offer_tomorrow")}</button>
-            <button className="yomi-button yomi-button-primary" onClick={()=>void install()}><Download/>{t("offer_restart")}</button>
+            <button className="yomi-button yomi-button-primary" onClick={()=>void install()}><Download/>{t(error?"room_retry":"offer_restart")}</button>
           </>}
-        </footer>
+        </footer></>}
       </div>
     </div>,document.querySelector(".yomi-privacy-content")??document.body);
 }

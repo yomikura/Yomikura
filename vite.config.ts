@@ -83,7 +83,8 @@ export default defineConfig({
         onlyExplicitManualChunks: true,
         manualChunks: id => id.endsWith("/components/PaletteLandscape.tsx") ? "PaletteLandscape" :
           /\/features\/labels\/(labelStorage|useLabels|EditLabel)\.tsx?$/.test(id) ? "EditLabel" : undefined,
-        chunkFileNames: ({ name, moduleIds }) => moduleIds.some(id => id.endsWith("/locales/tracker/useTrackerCopy.ts")) ? "assets/TrackerCopy-[hash].js" :
+        chunkFileNames: ({ name, moduleIds }) => moduleIds.some(id => id.endsWith("/utils/desktopUpdate.ts")) ? "assets/UpdateTransfer-[hash].js" :
+          moduleIds.some(id => id.endsWith("/locales/tracker/useTrackerCopy.ts")) ? "assets/TrackerCopy-[hash].js" :
           moduleIds.some(id => id.endsWith("/locales/profiles/useProfileCopy.ts")) ? "assets/ProfileCopy-[hash].js" :
           moduleIds.some(id => id.endsWith("/locales/sync/useSyncCopy.ts")) ? "assets/ManualSyncCopy-[hash].js" :
           moduleIds.some(id => id.endsWith("/locales/collections/useCollectionCopy.ts")) ? "assets/CollectionCopy-[hash].js" :

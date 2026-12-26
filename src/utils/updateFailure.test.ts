@@ -3,7 +3,8 @@ import { updateFailure } from "./updateFailure";
 describe("update recovery guidance", () => {
   it("does not call an installed update a failed download when relaunch fails", () => {
     const result = updateFailure(new Error("process spawn failed"), "restarting");
-    expect(result.message).toContain("was installed"); expect(result.message).toContain("shortcut");
+    expect(result.message).toContain("could not reopen"); expect(result.message).toContain("shortcut");
+    expect(result.message).not.toContain("was installed");
     expect(result.details).toBe("process spawn failed");
   });
   it("does not present a failed check as a successful up-to-date result", () => {

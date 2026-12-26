@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it } from "vitest";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { checkStableDesktopUpdate } from "./desktopUpdate";
+import { checkStableDesktopUpdate, trackTransfer, type UpdateProgress } from "./desktopUpdate";
 
 afterEach(() => clearMocks());
 
@@ -35,4 +35,25 @@ it("uses the native offer with the real updater wrapper and releases the right h
     "check_stable_desktop_update", "plugin:updater|download",
     "plugin:updater|install", "plugin:resources|close",
   ]);
+});
+
+it("keeps unknown and inconsistent download lengths indeterminate and rejects late events",()=>{
+  const seen:UpdateProgress[]=[];
+  const transfer=trackTransfer(value=>seen.push(value));
+  transfer.event({event:"Started",data:{contentLength:0}});
+  transfer.event({event:"Progress",data:{chunkLength:150}});
+  expect(seen.at(-1)).toEqual({step:"download",loaded:150,total:undefined});
+  transfer.event({event:"Started",data:{contentLength:300}});
+  transfer.event({event:"Progress",data:{chunkLength:-2}});
+  transfer.event({event:"Progress",data:{chunkLength:100}});
+  expect(seen.at(-1)).toEqual({step:"download",loaded:100,total:300});
+  transfer.event({event:"Progress",data:{chunkLength:500}});
+  expect(seen.at(-1)).toEqual({step:"download",loaded:600,total:undefined});
+  transfer.event({event:"Finished"});
+  expect(seen.at(-1)?.step).toBe("verify");
+  transfer.advance("installing");
+  transfer.event({event:"Started",data:{contentLength:300}});
+  expect(seen.at(-1)?.step).toBe("install");
+  transfer.advance("restarting");
+  expect(seen.at(-1)?.step).toBe("restart");
 });

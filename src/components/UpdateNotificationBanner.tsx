@@ -6,7 +6,6 @@ import { Sparkles, X, Server } from "lucide-react";
 import { isTauri } from "../stores/useSettingsStore";
 import { APP_VERSION } from "../utils/appVersion";
 import { useServerRelease } from "../hooks/useServerRelease";
-import { UPDATE_BLOCK_MESSAGES } from "../utils/desktopUpdate";
 import { useDesktopAppUpdate } from "../hooks/useDesktopAppUpdate";
 import { AppUpdateError } from "./AppUpdateError";
 
@@ -44,31 +43,30 @@ export function UpdateNotificationBanner() {
     >
       {!dismissed && (appUpdate || error) && (
         <div className="flex items-center justify-between gap-3">
-          {appUpdate ? <span>{t("offer_available")} · Yomikura v{APP_VERSION} → <strong>v{appUpdate.version}</strong></span> : <span>Application updates</span>}
+          {appUpdate ? <span>{t("offer_available")} · Yomikura v{APP_VERSION} → <strong>v{appUpdate.version}</strong></span> : <span>{t("room_updates")}</span>}
           <div className="flex items-center gap-2">
             {appUpdate ? <button
               type="button"
-              disabled={installing}
               onClick={() => show(appUpdate)}
               aria-haspopup="dialog"
               className="yomi-button yomi-button-primary"
             >
               <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-              {installing ? t("offer_busy") : t("offer_open")}
-            </button> : <button type="button" className="underline" onClick={() => void refresh()}>Retry update check</button>}
-            <button type="button" disabled={installing} onClick={() => setHiddenOffer(error ?? appUpdate)} aria-label="Dismiss" className="yomi-icon-button">
+              {installing ? t("offer_progress") : t("offer_open")}
+            </button> : <button type="button" className="underline" onClick={() => void refresh()}>{t("room_retry_check")}</button>}
+            <button type="button" disabled={installing} onClick={() => setHiddenOffer(error ?? appUpdate)} aria-label={t("room_dismiss")} className="yomi-icon-button">
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
       )}
-      {!dismissed && block && <p>{UPDATE_BLOCK_MESSAGES[block]} {block === "restore" && <Link className="underline" to="/settings/backup">Open Backups</Link>}</p>}
+      {!dismissed && block && <p>{t(block==="restore"?"room_restore":"room_maintenance")} {block === "restore" && <Link className="underline" to="/settings/backup">{t("room_backups")}</Link>}</p>}
       {!dismissed && error && <AppUpdateError error={error} />}
       {serverUpdate && (
         <div className="flex items-center justify-between gap-3 border-t border-yomi-jade/15 pt-2">
           <span className="min-w-0">
             <Server aria-hidden="true" className="mr-1 inline h-3.5 w-3.5" />
-            Suwayomi Server <strong>v{serverUpdate}</strong> is available. Back up before upgrading.
+            Suwayomi Server <strong>v{serverUpdate}</strong> {t("room_available")}
           </span>
           <div className="flex items-center gap-2">
             <a
@@ -77,9 +75,9 @@ export function UpdateNotificationBanner() {
               rel="noreferrer"
               className="rounded-lg border border-yomi-jade/30 px-3 py-1 font-semibold hover:bg-yomi-jade/15"
             >
-              View release
+              {t("room_release")}
             </a>
-            <button type="button" aria-label="Dismiss server release" className="p-2" onClick={()=>hideRelease(scope)}>
+            <button type="button" aria-label={t("room_dismiss_server")} className="p-2" onClick={()=>hideRelease(scope)}>
               <X className="h-4 w-4" />
             </button>
           </div>

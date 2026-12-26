@@ -14,9 +14,8 @@ const ReleaseReview=lazy(()=>import("../ReleaseReview"));
 export function TauriUpdaterRow() {
   const {t}=useTranslation();
   const {copy, message} = useAboutCopy();
-  const {update:updateInfo,error,block,checked,checking,installing,refresh,install,progress}=useDesktopAppUpdate();
+  const {update:updateInfo,error,block,checked,checking,installing,refresh,install}=useDesktopAppUpdate();
   const [review,show]=useState<typeof updateInfo>(null);
-  const percent=progress?.total && !progress.finished ? Math.min(100,Math.floor(progress.loaded/progress.total*100)) : null;
   return (
     <div className="rounded-xl border border-white/5 bg-ink-950/40 p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -37,8 +36,8 @@ export function TauriUpdaterRow() {
           <button className="yomi-text-link text-sm" type="button" aria-haspopup="dialog" onClick={()=>show(updateInfo)}>{t("offer_new")}</button>
         </div>
         {review===updateInfo && <Suspense fallback={<Opening message="offer_new" close={()=>show(null)}/>}><ReleaseReview close={()=>show(null)}/></Suspense>}
-        <button onClick={() => void install()} disabled={installing} className="w-full flex items-center justify-center gap-2 rounded-lg bg-yomi-jade py-2 px-4 text-xs font-bold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50">
-          {installing ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>{percent!==null ? message("download", {percent}) : progress?.finished ? t("offer_busy") : t("offer_preparing")}</span></> : <span>{copy.install}</span>}
+        <button onClick={() => {show(updateInfo); if (!installing) void install();}} aria-haspopup="dialog" className="w-full flex items-center justify-center gap-2 rounded-lg bg-yomi-jade py-2 px-4 text-xs font-bold text-ink-950 hover:bg-yomi-jade/90 transition disabled:opacity-50">
+          {installing ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>{t("offer_progress")}</span></> : <span>{copy.install}</span>}
         </button>
       </div>}
     </div>

@@ -100,8 +100,10 @@ it("successful installation followed by relaunch failure explains how to reopen"
   const update = { version: "9.0.0", close: vi.fn().mockResolvedValue(undefined), download: vi.fn(), install: vi.fn() };
   mocks.check.mockResolvedValue(update); mocks.relaunch.mockRejectedValue(new Error("relaunch denied"));
   const { container, click } = mount(); await click("Check for Updates"); await click("Download & Relaunch Update");
-  await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain("was installed"));
+  await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain("could not reopen"));
   expect(container.querySelector('[role="alert"]')?.textContent).toContain("usual shortcut");
+  expect(container.textContent).not.toContain("was installed");
+  expect(container.textContent).not.toContain("Download & Relaunch Update");
   expect(update.download).toHaveBeenCalledOnce(); expect(update.install).toHaveBeenCalledOnce(); expect(mocks.relaunch).toHaveBeenCalledOnce();
 });
 

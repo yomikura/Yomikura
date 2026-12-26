@@ -19,11 +19,7 @@ async function waitForDownloadCheckpoint(checkpoint: Promise<void>): Promise<voi
   }
 }
 
-export const UPDATE_BLOCK_MESSAGES = {
-  restore: "Finish or review the library restore before updating.",
-  update: "Another maintenance action is running. Wait for it to finish.",
-};
-export type UpdateBlock = keyof typeof UPDATE_BLOCK_MESSAGES;
+export type UpdateBlock = "restore" | "update";
 
 export async function checkStableDesktopUpdate(): Promise<Update | null> {
   const { invoke } = await import("@tauri-apps/api/core");
@@ -38,6 +34,49 @@ export async function checkStableDesktopUpdate(): Promise<Update | null> {
     return null;
   }
   return update;
+}
+
+export type UpdateProgress = {
+  step: "download" | "verify" | "install" | "restart";
+  loaded: number;
+  total?: number;
+};
+
+// The download callback is per chunk. Coalesce updates without assuming
+// a Content-Length, or accepting a late event after the handoff.
+export function trackTransfer(show: (value: UpdateProgress) => void) {
+  let loaded = 0, last = -1;
+  let total: number | undefined;
+  let finished = false;
+  const publish = (step: UpdateProgress["step"]) => show({step, loaded, total});
+  return {
+    event(event: DownloadEvent) {
+      if (finished) return;
+      if (event.event === "Finished") {
+        finished = true;
+        publish("verify");
+      } else if (event.event === "Started") {
+        const size = event.data.contentLength;
+        total = size && Number.isSafeInteger(size) && size > 0 ? size : undefined;
+        loaded = 0;
+        last = -1;
+        publish("download");
+      } else {
+        const bytes = event.data.chunkLength;
+        if (!Number.isSafeInteger(bytes) || bytes < 0 || !Number.isSafeInteger(loaded + bytes)) return;
+        loaded += bytes;
+        if (total && loaded > total) total = undefined;
+        const position = total ? Math.floor(1000 * loaded / total) : Math.floor(loaded / 262144);
+        if (position === last) return;
+        last = position;
+        publish("download");
+      }
+    },
+    advance(phase: UpdatePhase) {
+      finished = true;
+      publish(phase === "restarting" ? "restart" : "install");
+    },
+  };
 }
 
 export async function installDesktopUpdate(
@@ -56,6 +95,9 @@ export async function installDesktopUpdate(
     };
     if (await hasPendingRestore()) return "restore";
     await update.download(onProgress);
+    // Finished is emitted before signature verification. Only the resolved
+    // download tells us that preparation for the installer may begin.
+    onPhase("installing");
     // Windows can exit as soon as install starts. Keep this check on the
     // same side of that boundary as the restore journal and update lock.
     if (await hasPendingRestore()) return "restore";

@@ -34,11 +34,10 @@
 .release-copy details[open] summary svg:last-child{rotate:180deg}
 .release-copy .release-prose{white-space:pre-wrap;padding:6px 0 18px;color:var(--text)}
 .release-review footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;padding:16px var(--pad);border-top:1px solid var(--line);background:var(--ink-900)}
-.release-review footer p,.release-progress{width:100%}
+.release-review footer p{width:100%}
 .release-review footer button{min-height:42px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .release-skip{color:var(--text-muted);margin-inline-end:auto;font-size:14px}
 .release-skip:hover{color:var(--text-strong);text-decoration:underline}
-.release-progress progress{display:block;width:100%;height:8px;accent-color:var(--room-accent);margin-top:8px}
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none){
   :root:not(.reduce-motion) .release-review{animation:room-arrive var(--room-reveal) var(--room-ease)}
   :root:not(.reduce-motion) .release-copy summary svg:last-child{transition:rotate var(--room-feedback) var(--room-ease)}
@@ -49,3 +48,53 @@
  .release-copy h3{margin-block:6px 14px}
 }
 @media (forced-colors:active){.release-paint img,.light-theme .release-paint .release-day,.release-art{display:none}.release-copy li{display:block}.release-review{border:1px solid CanvasText}}
+
+/* Reading Room is only mounted after an explicit Desktop update choice. */
+.release-review:has(.update-room){width:min(790px,100%);border-radius:21px;background:var(--ink-900);animation:none}
+.update-room{display:grid;grid-template-columns:42% minmax(0,1fr);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.update-room[data-art=false]{grid-template-columns:1fr}
+.update-scene{position:relative;overflow:hidden}
+.update-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 52%}
+.update-scene .release-day,.light-theme .update-scene .release-night{display:none}
+.light-theme .update-scene .release-day{display:block}
+.update-page{display:flex;flex-direction:column;gap:36px;min-width:0;min-height:422px;justify-content:space-between;padding:32px clamp(22px,4vw,40px);color:var(--text);overflow-wrap:anywhere}
+.update-brand{display:flex;align-items:center;gap:9px;font:600 22px var(--font-display);color:var(--text-strong);padding-inline-end:36px;flex-wrap:wrap}
+.update-brand img{width:34px;height:34px}
+.update-brand bdi{margin-inline-start:auto;font:500 12px var(--font-body,system-ui);color:var(--text-muted)}
+.update-step{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--room-accent)}
+.update-room h2{color:var(--text-strong);font:550 clamp(27px,3.4vw,36px)/1.14 var(--font-display);letter-spacing:-.035em;margin:12px 0 14px;text-wrap:balance}
+.update-room [role=status] p:last-child{font-size:14px;line-height:1.5}
+.update-measure{margin-block-start:auto}
+.update-shelf{display:flex;gap:clamp(1px,.2vw,3px);align-items:end;position:relative;padding-bottom:4px;border-bottom:1px solid var(--line-strong);color:var(--room-accent);isolation:isolate}
+.update-shelf i{flex:1;position:relative;border-radius:2px 2px 0 0;background:currentColor;opacity:.18;color:var(--text)}
+.update-shelf i:nth-child(4n){flex:1.4}
+.update-shelf i:nth-child(3n)::after{content:"";position:absolute;inset:5px 1px auto;height:3px;border-block:1px solid var(--ink-900)}
+.update-shelf i[data-lit]{color:inherit;opacity:.88}
+.update-shelf i[data-lit]:nth-child(3n){opacity:1}
+.update-shelf i[data-lit]:has(+i:not([data-lit])){box-shadow:0 0 11px currentColor;opacity:1}
+.update-shelf:not([aria-valuenow]) i:nth-child(n+15):nth-child(-n+21){color:inherit;opacity:.86}
+.update-bytes,.update-room ol{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.update-bytes{margin-top:10px;min-height:23px}
+.update-bytes strong{font-size:16px;color:var(--text-strong)}
+.update-room ol{list-style:none;padding:0;margin:0;color:var(--text-muted)}
+.update-room li::before{display:inline-block;content:"";width:7px;height:7px;margin-inline-end:6px;border-radius:50%;border:1px solid currentColor;vertical-align:middle}
+.update-room li[aria-current]{font-weight:700;color:var(--room-accent)}
+.update-room :is(li[aria-current],li[data-past])::before{background:currentColor}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+  :root:not(.reduce-motion) .update-shelf i{transition:opacity .18s ease,color .18s ease}
+  :root:not(.reduce-motion) .update-shelf:not([aria-valuenow]) i:nth-child(n+15):nth-child(-n+21){animation:shelf-lantern 1.5s ease-in-out infinite alternate}
+}
+@keyframes shelf-lantern{from{opacity:.42}to{opacity:1}}
+@media(max-width:720px),(max-height:510px){
+  .update-room{grid-template-columns:1fr}
+  .update-scene{display:none}
+  .update-page{min-height:0;gap:22px;padding:24px}
+}
+@media(forced-colors:active){
+  .update-room{grid-template-columns:1fr}
+  .update-scene{display:none}
+  .update-shelf{border-color:CanvasText}
+  .update-shelf i{background:Canvas;border:1px solid CanvasText;opacity:1}
+  .update-shelf i[data-lit],.update-shelf:not([aria-valuenow]) i:nth-child(n+15):nth-child(-n+21){background:Highlight;forced-color-adjust:none;opacity:1}
+  .update-room li[aria-current]{text-decoration:underline}
+}

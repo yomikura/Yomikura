@@ -1,7 +1,7 @@
 import {defer,remaining,type Deferral} from "../utils/releaseNotice";
 import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
 import type { DownloadEvent, Update } from "@tauri-apps/plugin-updater";
-import type { UpdateBlock } from "../utils/desktopUpdate";
+import type { UpdateBlock, UpdateProgress } from "../utils/desktopUpdate";
 import type { updateFailure, UpdatePhase } from "../utils/updateFailure";
 
 async function describeFailure(failure: unknown, phase: UpdatePhase) {
@@ -9,7 +9,7 @@ async function describeFailure(failure: unknown, phase: UpdatePhase) {
     const { updateFailure } = await import("../utils/updateFailure");
     return updateFailure(failure, phase);
   } catch {
-    return { message: "Update tools unavailable. Reopen Yomikura to retry.", details: String(failure).slice(0, 4000) };
+    return { key: "room_failed" as const, message: "Update tools unavailable. Reopen Yomikura to retry.", details: String(failure).slice(0, 4000) };
   }
 }
 
@@ -31,7 +31,7 @@ export function useUpdateOwner() {
   const [installing, setInstalling] = useState(false);
   const request = useRef(0);
   const [hiddenUntil,setHiddenUntil]=useState(0);
-  const [progress,setProgress]=useState<{loaded:number;total:number;finished:boolean}>();
+  const [progress,setProgress]=useState<UpdateProgress>();
   useEffect(()=>{
     if(!hiddenUntil || !Number.isFinite(hiddenUntil))return;
     const timer=window.setTimeout(()=>setHiddenUntil(0),Math.max(0,hiddenUntil-Date.now()));
@@ -88,26 +88,32 @@ export function useUpdateOwner() {
     active.current = update;
     setHiddenUntil(0);
     setInstalling(true);
-    setProgress(undefined);
+    setProgress({step:"download",loaded:0});
     setError(null);
     setBlock(null);
     let phase: UpdatePhase = "installing";
     try {
-      const { installDesktopUpdate } = await import("../utils/desktopUpdate");
+      const { installDesktopUpdate, trackTransfer } = await import("../utils/desktopUpdate");
       if (current.current !== update) return;
-      let total=0,loaded=0,last=-1;
-      setBlock(await installDesktopUpdate(update, (next) => { phase = next; },event=>{
-        if(event.event==="Started"){total=event.data.contentLength||0;loaded=0}
-        if(event.event==="Progress")loaded+=event.data.chunkLength;
-        const percent=total?Math.floor(100*loaded/total):0;
-        if(event.event!=="Progress" || percent!==last){
-          last=percent;
-          setProgress({loaded,total,finished:event.event==="Finished"});
-        }
-        onProgress?.(event);
-      }));
+      let live = true;
+      const transfer = trackTransfer(setProgress);
+      try {
+        setBlock(await installDesktopUpdate(update, next => {
+          phase = next;
+          transfer.advance(next);
+        }, event => {
+          if (!live || current.current !== update) return;
+          transfer.event(event);
+          onProgress?.(event);
+        }));
+      } finally { live = false; }
     } catch (failure) {
       setError(await describeFailure(failure, phase));
+      // Never offer a second install after a failed restart.
+      if ((phase as UpdatePhase) === "restarting") {
+        retire();
+        setUpdate(null);
+      }
     } finally {
       active.current = null;
       if (current.current !== update) void update.close().catch(() => undefined);
