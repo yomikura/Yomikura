@@ -1130,6 +1130,10 @@ test("returning to page one in a two-page spread never advances or completes it"
   await expect(back).toBeVisible();
   await expect.poll(()=>data.writes.some(w=>w.id===13)).toBe(true);
   await expect(page.getByRole("status",{name:"Progress synchronization"})).toHaveCount(0);
+  // Quiet reading hides routine synchronization. Its absent banner cannot
+  // establish that the earlier visit has been acknowledged by the server.
+  await expect.poll(async () => (await acknowledgedVisit(page, 13)) ?? 0).toBeGreaterThan(0);
+  const visit = await acknowledgedVisit(page, 13);
   const before=data.writes.length;
   await back.click();
   await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
@@ -1137,6 +1141,7 @@ test("returning to page one in a two-page spread never advances or completes it"
   await page.waitForTimeout(850);
   expect(data.writes.slice(before).filter(w=>w.id===13)).toEqual([]);
   expect(data.records.get(13)).toMatchObject({read:false,page:0});
+  expect(await acknowledgedVisit(page, 13)).toBe(visit);
 });
 
 for(const infinite of [false,true])test("a short strip return waits for deliberate input, infinite="+infinite,async({page})=>{
@@ -1597,4 +1602,49 @@ for (const flow of ["RTL","LTR"] as const) {
     await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBe(flow==="RTL"?-101:101);
     await expect(page).toHaveURL(/reader\/12$/);
   });
+}
+
+test("a delayed strip image is centered on its first visible frame before any zoom", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    const offsets: number[] = [];
+    Object.assign(window, { initialOffsets: offsets });
+    const sample = () => {
+      const image = document.querySelector<HTMLImageElement>('[data-reader-chapter="12"][data-reader-page="1"] img');
+      const viewport = image?.closest(".yomi-reader-image-viewport");
+      if (image?.naturalWidth && viewport && getComputedStyle(image).opacity === "1") {
+        const art = image.getBoundingClientRect();
+        const frame = viewport.getBoundingClientRect();
+        offsets.push(Math.abs(art.top - frame.top), Math.abs(art.left - frame.left));
+      }
+      if (offsets.length < 24) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await fixture(page, { saved: 1, delayed: true });
+  const offsets = () => page.evaluate(() => (window as Window & { initialOffsets?: number[] }).initialOffsets ?? []);
+  await expect.poll(async () => (await offsets()).length).toBe(24);
+  expect(Math.max(...await offsets())).toBeLessThan(1);
+  await expect(page.getByText("2 of 4 pages", { exact: true })).toBeVisible();
+});
+
+async function acknowledgedVisit(page: Page, id: number) {
+  return page.evaluate(async chapterId => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("yomikura-progress");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      return await new Promise<number | undefined>((resolve, reject) => {
+        const read = db.transaction("heads").objectStore("heads").getAll();
+        read.onsuccess = () => {
+          const head = read.result.find(row => row.chapter.chapterId === chapterId);
+          resolve(head && head.sequence === head.acknowledgedSequence ? head.sequence : undefined);
+        };
+        read.onerror = () => reject(read.error);
+      });
+    } finally { db.close(); }
+  }, id);
 }
