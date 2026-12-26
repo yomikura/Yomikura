@@ -55,12 +55,13 @@ function ImageMaintenance({ backend, profile, auth, connected }: { backend: Prog
   };
   return <section className="yomi-reader-preferences" aria-labelledby="image-maintenance-title">
     <h2 id="image-maintenance-title">{t("maint_title")}</h2>
-    <p>{t(available ? "maint_intro" : "maint_connect")}</p>
+    <p role={busy || message ? "status" : undefined}>
+      {t(busy ? "maint_pending" : message ?? (available ? "maint_intro" : "maint_connect"))}
+    </p>
     <div className="mt-4 flex flex-wrap gap-3">
       {[false,true].map(covers => <button key={String(covers)} type="button"
         className="yomi-button yomi-button-secondary" disabled={!available} aria-disabled={busy || !available}
         onClick={() => void clear(covers)}>{t(covers ? "maint_covers" : "maint_temp")}</button>)}
     </div>
-    {(busy || message) && <p role="status" className="!mb-0 mt-3 text-xs">{t(message ?? "maint_pending")}</p>}
   </section>;
 }

@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from "react";
+import { useTranslation } from "../../hooks/useTranslation";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
@@ -7,6 +9,7 @@ import { assertLibrarySession } from "../../api/suwayomi/librarySession";
 import { readBookShortcut, shortcutEditionMatches, shortcutLibraryMatches } from "./bookShortcuts";
 
 export default function BookShortcutPage() {
+  const { t } = useTranslation();
   const location = useLocation();
   const ready = useSettingsStore((state) => state.hasHydrated);
   const connection = useSettingsStore((state) => state.connectionStatus);
@@ -32,19 +35,29 @@ export default function BookShortcutPage() {
       return shortcutEditionMatches(shortcut!, result.manga);
     },
   });
-  if (!ready || matches && (connecting || connected && book.isPending)) return <p className="yomi-workspace" role="status">Checking the book shortcut…</p>;
+  const checking = !ready || matches && (connecting || connected && book.isPending);
+  const retry = useRef<HTMLButtonElement>(null);
+  const library = useRef<HTMLAnchorElement>(null);
+  const returnTo = useRef<string>();
+  useLayoutEffect(() => {
+    if (returnTo.current !== location.key || checking) return;
+    returnTo.current = undefined;
+    if (document.activeElement === document.body) (retry.current ?? library.current)?.focus();
+  }, [checking, location.key, book.fetchStatus]);
+  if (checking) return <p className="yomi-workspace" role="status">{t("shortcut_checking")}</p>;
   if (matches && connected && book.data && !book.isError) return <Navigate to={`/manga/${shortcut!.id}`} replace />;
   const needsConnection = !connected || book.isError;
   return <section className="yomi-route-empty">
-    <h1>Book shortcut unavailable</h1>
-    <p role="status">{!shortcut ? "Open this shortcut in the Yomikura profile where you created it."
-      : !matches ? "Switch to the library where you created this shortcut, then open it again."
-      : needsConnection ? "Reconnect to the original library and try again."
-      : "This shortcut no longer points to the original edition. Open the book in your library to create a new shortcut."}</p>
-    {matches && needsConnection && <button className="yomi-button yomi-button-secondary" type="button" onClick={() => {
-      if (connected) void book.refetch();
+    <h1>{t("shortcut_unavailable")}</h1>
+    <p role="status">{t(!shortcut ? "shortcut_profile"
+      : !matches ? "shortcut_library"
+      : needsConnection ? "shortcut_network"
+      : "shortcut_edition")}</p>
+    {matches && needsConnection && <button ref={retry} className="yomi-button yomi-button-secondary" type="button" onClick={() => {
+      returnTo.current = location.key;
+      if (connected) void book.refetch({cancelRefetch:false});
       else void testConnection();
-    }}>Retry shortcut</button>}
-    <Link to="/library" className="yomi-button yomi-button-primary">Open Library</Link>
+    }}>{t("shortcut_retry")}</button>}
+    <Link ref={library} to="/library" className="yomi-button yomi-button-primary">{t("open_library")}</Link>
   </section>;
 }

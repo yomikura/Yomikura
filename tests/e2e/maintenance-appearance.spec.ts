@@ -71,6 +71,7 @@ for(const [language,covers,question,confirm,failed] of [
     await expect(dialog).toHaveCount(0);
   }finally{release()}
   await expect(panel.getByRole("status")).toHaveText(failed);
+  await expect(panel.getByRole("status")).toBeInViewport({ratio:1});
   await expect(action).toBeFocused();
   await expect(action).toBeEnabled();
   expect(writes).toEqual([{clientMutationId:expect.any(String),cachedPages:false,cachedThumbnails:true,downloadedThumbnails:true}]);
