@@ -320,3 +320,24 @@ for(const leave of [false,true])test("delayed Desktop setup failure keeps the se
   else await expect(setup).toBeFocused();
   expect(await page.evaluate(()=>(window as any).stops)).toBe(1);
 });
+
+test("a labelled More destination never covers its neighbour with a duplicate hint", async ({ page }, info) => {
+  await demo(page);
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/history");
+  const nav = page.getByRole("navigation", { name: "Mobile navigation" });
+  await nav.getByRole("button", { name: "More" }).click();
+  const menu = page.getByRole("dialog", { name: "More destinations" });
+  const settings = menu.getByRole("link", { name: "Settings" });
+  await expect(settings.getByText("Settings", { exact: true })).toBeVisible();
+  await settings.hover();
+  await expect(menu.locator("a[data-tooltip]")).toHaveCount(0);
+  const quick = menu.getByRole("button", { name: "Quick Open", exact: true });
+  await expect(quick).toHaveAttribute("aria-keyshortcuts", "Alt+K");
+  await expect(quick).toContainText("Alt K");
+  await expect(quick).not.toHaveAttribute("data-tooltip", /.*/);
+  await page.screenshot({ path: info.outputPath("more.png") });
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await settings.click();
+  await expect(page).toHaveURL(/\/settings(?:\/|$)/);
+});

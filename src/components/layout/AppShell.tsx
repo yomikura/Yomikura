@@ -1049,7 +1049,7 @@ function ShellNavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => 
       state={settingsBackdrop ? { settingsBackdrop } : destination.state}
       data-prefs={settingsBackdrop ? "" : undefined}
       aria-label={label}
-      data-tooltip=""
+      data-tooltip={onNavigate ? undefined : ""}
       data-tooltip-side="right"
       data-nav-destination={item.label}
       onClick={onNavigate}
@@ -1069,7 +1069,7 @@ function ShellNavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => 
 
 function QuickButton({ open }: { open: () => void }) {
   return <button type="button" className="yomi-nav-link w-full" aria-label="Quick Open" aria-haspopup="dialog"
-    aria-keyshortcuts="Alt+K" data-tooltip="Quick Open · Alt+K" data-tooltip-side="right" onClick={open}>
+    aria-keyshortcuts="Alt+K" onClick={open}>
     <Search aria-hidden="true" /><span>Quick Open</span><span className="ml-auto text-xs">Alt K</span>
   </button>;
 }
