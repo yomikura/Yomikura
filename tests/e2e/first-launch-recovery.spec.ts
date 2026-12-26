@@ -143,3 +143,69 @@ for(const [language,skip,custom,portable,choose] of [
   expect(await page.evaluate(()=>(window as any).setupAttempts)).toBeUndefined();
   if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("folder-"+language+".png")});
 });
+
+
+for(const [language,use,question,latest,timeout,unreadable] of [
+  ["en", "Use portable folder", "Use this portable library folder?", "Latest attempt", "Suwayomi didn’t open its port within 75 seconds", "Startup diagnostics could not be read."],
+  ["de", "Portablen Ordner verwenden", "Diesen portablen Ordner verwenden?", "Letzter Versuch", "Suwayomi hat den Port nicht innerhalb von 75 Sekunden geöffnet", "Startdiagnose konnte nicht gelesen werden."],
+  ["es", "Usar carpeta portátil", "¿Usar esta carpeta portátil?", "Último intento", "Suwayomi no abrió el puerto en 75 segundos", "No se pudo leer el diagnóstico de inicio."],
+  ["fr", "Utiliser le dossier portable", "Utiliser ce dossier portable ?", "Dernière tentative", "Suwayomi n’a pas ouvert son port dans les 75 secondes", "Impossible de lire le diagnostic."],
+  ["it", "Usa cartella portatile", "Usare questa cartella portatile?", "Ultimo tentativo", "Suwayomi non ha aperto la porta entro 75 secondi", "Impossibile leggere la diagnostica."],
+  ["ja", "ポータブルフォルダーを使う", "このポータブルフォルダーを使いますか？", "直近の起動", "75 秒以内に Suwayomi のポートが開きませんでした", "起動診断を読み込めませんでした。"],
+  ["ko", "휴대용 폴더 사용", "이 휴대용 폴더를 사용할까요?", "최근 시도", "Suwayomi가 75초 안에 포트를 열지 못했습니다", "시작 진단을 읽을 수 없습니다."],
+  ["pt", "Usar pasta portátil", "Usar esta pasta portátil?", "Última tentativa", "O Suwayomi não abriu a porta em 75 segundos", "Não foi possível ler o diagnóstico."],
+  ["ru", "Использовать портативную папку", "Использовать эту портативную папку?", "Последняя попытка", "Suwayomi не открыл порт за 75 секунд", "Не удалось прочитать данные запуска."],
+  ["zh", "使用便携文件夹", "使用此便携文件夹？", "最近一次尝试", "Suwayomi 未在 75 秒内打开端口", "无法读取启动诊断。"],
+]) test("desktop diagnostics and portable folder review stay local · "+language,async({page},info)=>{
+  await desktopPreview(page,1024,768,"dark",language);
+  await page.goto("/library");
+  await page.addInitScript(({language})=>{
+    const serverBaseUrl="http://127.0.0.1:4567";
+    localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+      language,serverBaseUrl,activeProfileId:"default",managedLibraryProfileId:"default",
+      profiles:[{name:"Local",id:"default",url:serverBaseUrl}],serverDataPath:"C:/Example/Original",
+      mockMode:false,connectionStatus:"connected",portableMode:false,
+    }}));
+  },{language});
+  await page.goto("/settings/advanced");
+  await page.evaluate(()=>{
+    const host=(window as any).__TAURI_INTERNALS__;
+    const invoke=host.invoke;
+    const calls:string[]=(window as any).deviceChecks=[];
+    host.invoke=async(cmd:string,args:any)=>{
+      calls.push(cmd);
+      if(cmd==="get_backend_startup_attempts"){
+        if(calls.filter(n=>n===cmd).length>1)throw Error("Unavailable");
+        return [{id:"sample",startedAt:1700000000000,elapsedMs:75600,port:4567,java:[21,0,7,0],runtime:"Suwayomi",exitCode:1,outcome:"portTimeout"}];
+      }
+      if(cmd==="get_portable_data_path")return "D:/Example/portable";
+      if(cmd==="validate_library_folder")return;
+      return invoke(cmd,args);
+    };
+  });
+  const tools=page.locator('section[aria-labelledby="portable-storage-title"]');
+  const select=tools.getByRole("button",{name:use,exact:true});
+  await select.press("Enter");
+  const modal=page.getByRole("alertdialog",{name:question,exact:true});
+  await expect(modal).toContainText("D:/Example/portable");
+  await expect(modal.getByRole("button").first()).toBeFocused();
+  if(["ru","ja","de"].includes(language))await page.screenshot({path:info.outputPath("portable-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(select).toBeFocused();
+  const diagnostics=page.getByRole("dialog").locator("details.yomi-error-details");
+  await expect(diagnostics).toHaveCount(1);
+  await diagnostics.locator("summary").focus();
+  await expect(diagnostics.locator("summary")).toBeFocused();
+  await diagnostics.locator("summary").press("Enter");
+  await expect(diagnostics).toContainText(latest);
+  await expect(diagnostics).toContainText(timeout);
+  await expect(diagnostics).toContainText((75.6).toLocaleString(language));
+  await expect(diagnostics).toContainText("4567");
+  await diagnostics.locator("summary").press("Enter");
+  await expect(diagnostics).not.toHaveAttribute("open","");
+  await diagnostics.locator("summary").press("Enter");
+  await expect(diagnostics).toContainText(unreadable);
+  await expect(diagnostics).not.toContainText(timeout);
+  expect(await page.evaluate(()=>(window as any).deviceChecks.filter((cmd:string)=>["stop_backend","validate_library_folder"].includes(cmd)))).toEqual(["validate_library_folder"]);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.serverDataPath)).toBe("C:/Example/Original");
+});
