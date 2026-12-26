@@ -215,7 +215,7 @@ for (const language of Object.keys(translations)) for (const desktop of [false, 
     expect(state.actions).toEqual([]);
     await update.press("Enter");
     await expect(page.getByText(copy.batchDone, {exact:true})).toBeVisible();
-    await expect(page.getByText(copy.hiddenName, {exact:true})).toBeVisible();
+    await expect(page.getByText(healthLabels[language].hiddenName, {exact:true})).toBeVisible();
     await expect(page.getByText(/Second source/)).toHaveCount(0);
     expect(state.actions).toEqual([{ id:"first", patch:{ update:true } }, { id:"second", patch:{ update:true } }]);
   });
@@ -250,3 +250,77 @@ test("hiding a restricted extension while updating also hides its name in the re
     release();
   }
 });
+
+const healthLabels: Record<string,{hiddenName:string;obsolete:string}> = {
+  "en": {
+    "hiddenName": "Hidden extension",
+    "obsolete": "No longer listed"
+  },
+  "de": {
+    "hiddenName": "Ausgeblendete Erweiterung",
+    "obsolete": "Nicht mehr gelistet"
+  },
+  "es": {
+    "hiddenName": "Extensión oculta",
+    "obsolete": "Ya no figura en el catálogo"
+  },
+  "fr": {
+    "hiddenName": "Extension masquée",
+    "obsolete": "Retirée du catalogue"
+  },
+  "it": {
+    "hiddenName": "Estensione nascosta",
+    "obsolete": "Non più in catalogo"
+  },
+  "ja": {
+    "hiddenName": "非表示の拡張機能",
+    "obsolete": "配布終了"
+  },
+  "ko": {
+    "hiddenName": "숨겨진 확장 프로그램",
+    "obsolete": "목록에서 제외됨"
+  },
+  "pt": {
+    "hiddenName": "Extensão oculta",
+    "obsolete": "Fora do catálogo"
+  },
+  "ru": {
+    "hiddenName": "Скрытое расширение",
+    "obsolete": "Больше нет в каталоге"
+  },
+  "zh": {
+    "hiddenName": "已隐藏的扩展",
+    "obsolete": "已下架"
+  }
+};
+
+for (const language of Object.keys(translations)) {
+  test("Advanced conceals hidden extension names and shows each package once · "+language, async({page},info)=>{
+    await page.setViewportSize({width:1024,height:768});
+    const backend=trackerFixture().backend;
+    await page.addInitScript(({language,backend})=>{
+      localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
+        language,serverBaseUrl:backend,activeProfileId:"first",profiles:[{id:"first",name:"Synthetic",url:backend}],
+        connectionStatus:"connected",mockMode:false,showNsfw:false,reducedMotion:true,
+      }}));
+    },{language,backend});
+    const state=await extensionFixture(page);
+    state.extensions[0].isObsolete=true;
+    state.extensions[1].isNsfw=true;
+    await page.goto("/settings/advanced");
+    const health=page.locator("#advanced-health").locator("..");
+    await expect(health.getByText("First source",{exact:true}).first()).toBeVisible();
+    await expect(health).not.toContainText("Second source");
+    await expect(health.getByText("First source",{exact:true})).toHaveCount(1);
+    await expect(health.getByRole("listitem")).toHaveCount(2);
+    await expect(health.getByText(healthLabels[language].hiddenName,{exact:true})).toBeVisible();
+    const retired=health.getByRole("listitem").filter({hasText:"First source"});
+    await expect(retired).toContainText(healthLabels[language].obsolete);
+    if(language!=="en")await expect(health.locator("#advanced-health")).not.toHaveText("Extension health");
+    if(language!=="en")await expect(health).not.toContainText(/\bObsolete\b|\bobsolete\b|\bupdate\b/);
+    await health.scrollIntoViewIfNeeded();
+    expect(await health.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    if(["de","ru","ja"].includes(language))await page.screenshot({path:info.outputPath("health-"+language+".png")});
+    expect(state.actions).toEqual([]);
+  });
+}

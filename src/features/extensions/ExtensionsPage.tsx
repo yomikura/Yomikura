@@ -290,7 +290,7 @@ export default function ExtensionsPage() {
   }, [extensions, searchInput, showNsfw, langFilter, view]);
 
   const displayName = ({ name, restricted }: Pick<ExtensionAction, "name" | "restricted">) =>
-    restricted && !showNsfw ? copy.hiddenName : name;
+    restricted && !showNsfw ? t("ext_hiddenName") : name;
   const shown = filteredExtensions.slice(0, visibleLimit);
   const outsideList = outdatedExtensions.length - shown.filter(ext => ext.isInstalled && ext.hasUpdate).length;
   const allLabel = message("updateAll", { count: outdatedExtensions.length });
@@ -404,7 +404,7 @@ export default function ExtensionsPage() {
       <div className="max-w-6xl mx-auto p-4 sm:p-6">
         {updatingAll && !!batch?.length && <div className="mb-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          {batch[checked] && <p role="status" className="mb-1 text-sm"><bdi>{batch[checked].isNsfw && !showNsfw ? copy.hiddenName : batch[checked].name}</bdi> · {t(`ext_${stages.get(batch[checked].pkgName)??"check"}`)}</p>}
+          {batch[checked] && <p role="status" className="mb-1 text-sm"><bdi>{batch[checked].isNsfw && !showNsfw ? t("ext_hiddenName") : batch[checked].name}</bdi> · {t(`ext_${stages.get(batch[checked].pkgName)??"check"}`)}</p>}
           {checked+1<batch.length && <button className="yomi-text-link text-sm" type="button"
             aria-disabled={stopping} onClick={()=>{stop.current=true;setStopping(true)}}>
             {t(stopping?"ext_stopping":"ext_stop")}</button>}
@@ -532,7 +532,7 @@ export default function ExtensionsPage() {
                       <span>v{ext.versionName}</span>
                       {(step || queued) && <span className="extension-stage" key={step}>{t(step ? `ext_${step}` : "ext_queued")}</span>}
                       {ext.contentWarning === "MIXED" && <span className="yomi-chip">{copy.mixed}</span>}
-                      {ext.isObsolete && <span className="yomi-chip">{copy.obsolete}</span>}
+                      {ext.isObsolete && <span className="yomi-chip">{t("ext_obsolete")}</span>}
                     </div>
                     <p className="mt-1 text-xs text-slate-400"><bdi>{ext.extensionStore?.name || copy.unknown}</bdi></p>
                   </div>

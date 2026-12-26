@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { useSettingsStore } from "../../stores/useSettingsStore";
 import { currentAuthRevision, subscribeDesktopAuth, useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { useState } from "react";
@@ -20,15 +21,22 @@ function ImageMaintenance({ backend, profile, auth, connected }: { backend: Prog
     return available && state.connectionStatus === "connected" && profile === state.activeProfileId &&
       auth === currentAuthRevision() && isSelectedLibrary(backend);
   };
-  const { confirm } = useFeedback(), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const { t } = useTranslation();
+  const { confirm } = useFeedback();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<"maint_done" | "maint_refreshed" | "maint_error">();
   const clear = async (covers: boolean) => {
-    if (!current() || busy || !await confirm({ title: covers ? "Refresh library covers?" : "Clear temporary images?", detail: covers ? "The connected library will fetch covers again when you browse. Downloaded chapter files, device copies, notes and progress stay saved." : "Only temporary page and thumbnail images on the connected library are cleared. Downloaded chapter files and device copies stay saved.", confirmLabel: covers ? "Refresh covers" : "Clear temporary images" })) return;
+    if (busy || !current() || !await confirm({
+      title: t(covers ? "maint_coversQ" : "maint_clearQ"),
+      detail: t(covers ? "maint_coversInfo" : "maint_clearInfo"),
+      confirmLabel: t(covers ? "maint_refresh" : "maint_clear"),
+    })) return;
     if (!current()) return;
     const controller = new AbortController();
     const check = () => { if (!current()) controller.abort(); };
     const unsubscribe = useSettingsStore.subscribe(check);
     const unsubscribeAuth = subscribeDesktopAuth(check);
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(undefined);
     try {
       const id = crypto.randomUUID(), result = (await createGraphqlClient(`${backend.serverBaseUrl}/api/graphql`, { libraryId: backend.libraryId ?? null }, backend.isDemo ? "demo" : "live").ClearTemporaryLibraryImages({ input: { clientMutationId: id, cachedPages: !covers, cachedThumbnails: true, downloadedThumbnails: covers } }, undefined, AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]))).clearCachedImages;
       // Stock returns null for skipped targets. A wider cleanup is never a match.
@@ -36,9 +44,23 @@ function ImageMaintenance({ backend, profile, auth, connected }: { backend: Prog
         requested ? value === true : value === null || value === false;
       if (result.clientMutationId !== id || result.cachedThumbnails !== true ||
           !matches(result.downloadedThumbnails,covers) || !matches(result.cachedPages,!covers)) throw Error("Unconfirmed cleanup");
-      if (current()) setMessage(covers ? "Covers will be fetched again as you browse." : "Temporary library images cleared. Your saved chapters are kept.");
-    } catch { if (current()) setMessage("Your library couldn’t confirm the cleanup. Reconnect and try again; an older engine may not support it."); }
-    finally { unsubscribe(); unsubscribeAuth(); setBusy(false); }
+      if (current()) setMessage(covers ? "maint_refreshed" : "maint_done");
+    } catch {
+      if (current()) setMessage("maint_error");
+    } finally {
+      unsubscribe();
+      unsubscribeAuth();
+      setBusy(false);
+    }
   };
-  return <section className="yomi-reader-preferences" aria-labelledby="image-maintenance-title"><h2 id="image-maintenance-title">Image maintenance</h2><p>{available ? "Refresh source images without removing your books or saved chapters." : "Connect a verified library to manage its images."}</p><div className="mt-4 flex flex-wrap gap-3"><button className="yomi-button yomi-button-secondary" disabled={!available || busy} onClick={() => void clear(false)}>Clear temporary library images</button><button className="yomi-button yomi-button-secondary" disabled={!available || busy} onClick={() => void clear(true)}>Refresh library covers</button></div>{(busy || message) && <p role="status" className="!mb-0 mt-3 text-xs">{busy ? "Waiting for your library to confirm…" : message}</p>}</section>;
+  return <section className="yomi-reader-preferences" aria-labelledby="image-maintenance-title">
+    <h2 id="image-maintenance-title">{t("maint_title")}</h2>
+    <p>{t(available ? "maint_intro" : "maint_connect")}</p>
+    <div className="mt-4 flex flex-wrap gap-3">
+      {[false,true].map(covers => <button key={String(covers)} type="button"
+        className="yomi-button yomi-button-secondary" disabled={!available} aria-disabled={busy || !available}
+        onClick={() => void clear(covers)}>{t(covers ? "maint_covers" : "maint_temp")}</button>)}
+    </div>
+    {(busy || message) && <p role="status" className="!mb-0 mt-3 text-xs">{t(message ?? "maint_pending")}</p>}
+  </section>;
 }
