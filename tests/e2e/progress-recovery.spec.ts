@@ -186,7 +186,8 @@ test("offline progress survives Chrome restart and remains isolated through prof
   } finally { await context.close(); }
 });
 
-test("a reset from another tab survives a delayed completion acknowledgement", async ({ context, page }) => {
+for (const withNotice of [false, true]) test("a reset from another tab survives a delayed completion acknowledgement" +
+  (withNotice ? " at the end notice" : ""), async ({ context, page }) => {
   const servers = states(); servers[first].online = true;
   const writes = await configure(context, servers);
   await seedCache(page);
@@ -195,10 +196,16 @@ test("a reset from another tab survives a delayed completion acknowledgement", a
   await expect.poll(() => writes.length).toBeGreaterThan(0);
   let release!: () => void;
   servers[first].pause = new Promise<void>((resolve) => { release = resolve; });
+  // Stop on the artwork. Another forward turn opens the chapter boundary.
   await page.keyboard.press("End");
-  // Use normal page navigation when End is not a configured reader shortcut.
-  for (let i = 0; i < 3; i += 1) { await page.keyboard.press("ArrowRight"); }
   await expect(fullPage(page, 4)).toHaveCSS("opacity", "1");
+  const notice = page.locator(".reader-boundary");
+  await expect(notice).toHaveCount(0);
+  if (withNotice) {
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    await expect(notice).toBeVisible();
+    await expect(page.getByText("4 of 4 pages", { exact: true })).toBeVisible();
+  }
   await expect.poll(() => writes.some((write) => write.patch.isRead)).toBe(true);
   const other = await context.newPage();
   await other.goto("/manga/42");
@@ -211,6 +218,15 @@ test("a reset from another tab survives a delayed completion acknowledgement", a
   await expect.poll(() => servers[first].read).toBe(false);
   await expect.poll(() => servers[first].page).toBe(0);
   await page.bringToFront();
+  // A hidden window can dismiss the notice on blur. If it is still open,
+  // the first reverse input must return to the last real page.
+  if (withNotice && await notice.isVisible()) {
+    await page.keyboard.press("ArrowLeft");
+    await expect(notice).toHaveCount(0);
+    await expect(fullPage(page, 4)).toHaveCSS("opacity", "1");
+    expect(servers[first].read).toBe(false);
+    expect(servers[first].page).toBe(0);
+  }
   await page.keyboard.press("ArrowLeft");
   await expect(fullPage(page, 3)).toHaveCSS("opacity", "1");
   await expect(page.getByText(/Progress was reset in another view/)).toBeVisible();
