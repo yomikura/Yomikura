@@ -9,7 +9,7 @@ export function desktopInstaller(assets: ReleaseAsset[], platform: string): stri
   const matches = assets.filter((asset) => windows ? /setup\.exe$/i.test(asset.name) : mac ? /\.dmg$/i.test(asset.name) : /\.AppImage$/i.test(asset.name));
   const asset = matches.find((item) => /x64|x86_64|universal/i.test(item.name)) ?? matches[0];
   if (!asset) return undefined;
-  try { const url = new URL(asset.browser_download_url); return url.protocol === "https:" && url.hostname === "github.com" && url.pathname.startsWith("/Yumekaz/Yomikura/releases/download/") ? url.href : undefined; } catch { return undefined; }
+  try { const url = new URL(asset.browser_download_url); return url.protocol === "https:" && url.hostname === "github.com" && !url.username && !url.password && !url.port && !url.search && !url.hash && ["Yumekaz/Yomikura", "yomikura/Yomikura"].some(repo => url.pathname.startsWith(`/${repo}/releases/download/`)) ? url.href : undefined; } catch { return undefined; }
 }
 export function DesktopDownloadLink() {
   const { t } = useTranslation();

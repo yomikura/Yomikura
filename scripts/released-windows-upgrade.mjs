@@ -39,6 +39,9 @@ if (stableTarget) {
 }
 assert.ok(!(verifyStaleShell || verifyRollback) || candidate, 'The Windows upgrade journey requires a candidate installer');
 assert.ok(!verifyStaleShell || !verifyRollback, 'Run stale shell and rollback on separate profiles');
+const repository = process.env.GITHUB_REPOSITORY || 'Yumekaz/Yomikura';
+assert.ok(['Yumekaz/Yomikura', 'yomikura/Yomikura'].includes(repository));
+if (process.env.GITHUB_REPOSITORY_ID) assert.equal(process.env.GITHUB_REPOSITORY_ID, '1241144145');
 const target = candidate ? process.env.YOMIKURA_TESTED_COMMIT || process.env.GITHUB_SHA : stableTarget || 'v1.0.25', run = promisify(execFile);
 const testNotes = from !== 'v1.0.24';
 const root = path.resolve('.cache/released-upgrade', from); await mkdir(root, { recursive: true });
@@ -51,7 +54,7 @@ async function ps(script, env = {}) {
   return result.stdout.trim();
 }
 async function github(route) {
-  const response = await fetch('https://api.github.com/repos/Yumekaz/Yomikura/' + route, { headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${process.env.GITHUB_TOKEN}` } });
+  const response = await fetch(`https://api.github.com/repos/${repository}/` + route, { headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${process.env.GITHUB_TOKEN}` } });
   assert.equal(response.status, 200); return response.json();
 }
 async function graphql(query, variables = {}) {
@@ -202,20 +205,32 @@ try {
     assert.equal(current.tag_name, target, 'GitHub latest must point at the expected stable release');
     assert.equal(current.prerelease, false);
     assert.equal(current.draft, false);
-    const response = await fetch('https://github.com/Yumekaz/Yomikura/releases/latest/download/latest.json', { signal: AbortSignal.timeout(15000) });
+    const response = await fetch(`https://github.com/${repository}/releases/latest/download/latest.json`, { signal: AbortSignal.timeout(15000) });
     assert.equal(response.status, 200);
-    const feed = await response.json();
+    const feedBytes = Buffer.from(await response.arrayBuffer());
+    const feed = JSON.parse(feedBytes.toString('utf8'));
     assert.equal(feed.version.replace(/^v/, ''), target.slice(1), 'The public feed must offer the expected stable version');
     const windows = feed.platforms?.['windows-x86_64'];
     assert.ok(windows?.signature?.trim(), 'The public feed must offer a signed Windows payload');
     targetInstaller = current.assets.find(asset => asset.name.endsWith('_x64-setup.exe'));
     assert.ok(targetInstaller);
-    assert.equal(windows.url, targetInstaller.browser_download_url, 'The feed must point at the published Windows installer');
+    const expected = `https://github.com/${repository}/releases/download/${target}/${encodeURIComponent(targetInstaller.name)}`;
+    assert.equal(targetInstaller.browser_download_url, expected);
+    // Only the exact pre-transfer stable feed can refer to the old installer location.
+    const legacy = target === 'v1.0.25'
+      && hash(feedBytes) === 'e1fe1f89c9dd4a821e9ebcb2415a95c35036166524e3d344b20f78f869202105'
+      && targetInstaller.digest === 'sha256:8ea0ae175dd256f2c48d89afcd5718c0a125ce4a1db840c2229fc40e6dcff3c8';
+    assert.equal(windows.url, legacy ? expected.replace('/yomikura/', '/Yumekaz/') : expected);
+    if (legacy) {
+      const redirected = await fetch(windows.url, { signal: AbortSignal.timeout(60000) });
+      assert.equal(redirected.status, 200);
+      assert.equal(hash(Buffer.from(await redirected.arrayBuffer())), targetInstaller.digest.slice(7));
+    }
     assert.match(targetInstaller.digest, /^sha256:[a-f0-9]{64}$/);
   }
   const installer = old.assets.find((asset) => asset.name.endsWith('_x64-setup.exe')); assert.ok(installer);
   assert.match(installer.digest, /^sha256:[a-f0-9]{64}$/);
-  assert.ok(installer.browser_download_url.startsWith(`https://github.com/Yumekaz/Yomikura/releases/download/${from}/`));
+  assert.ok(installer.browser_download_url.startsWith(`https://github.com/${repository}/releases/download/${from}/`));
   const response = await fetch(installer.browser_download_url); assert.equal(response.status, 200);
   const bytes = Buffer.from(await response.arrayBuffer()); assert.equal(hash(bytes), installer.digest.slice(7));
   const installerPath = path.join(root, 'old-setup.exe'); await writeFile(installerPath, bytes);

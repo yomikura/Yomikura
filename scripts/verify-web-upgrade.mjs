@@ -10,7 +10,8 @@ import { downloadSuwayomi, sha256, startSuwayomi, stopSuwayomi, waitForFixture }
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true');
 assert.equal(process.env.RUNNER_OS, 'Linux');
-const repository = 'https://github.com/Yumekaz/Yomikura';
+import { REPOSITORY } from '../website/scripts/releases.mjs';
+const repository = `https://github.com/${REPOSITORY}`;
 const candidateCommit = process.env.YOMIKURA_HOSTED_COMMIT;
 assert.match(candidateCommit, /^[a-f0-9]{40}$/);
 const run = promisify(execFile);

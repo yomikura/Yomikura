@@ -86,7 +86,7 @@ try {
   // homepage can load those images without request-time filesystem access.
   await hosted.close(); hosted = await serve(build.output);
 
-  const desktop = await context(); const page = currentPage = await desktop.newPage(); observe(page);
+  const desktop = await context({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/145.0.0.0" }); const page = currentPage = await desktop.newPage(); observe(page);
   await page.goto(hosted.origin + PAGES_BASE);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await settledImages(page);

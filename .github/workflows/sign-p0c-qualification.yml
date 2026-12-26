@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   sign:
-    if: github.repository == 'Yumekaz/Yomikura' && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_revision
+    if: github.repository_id == '1241144145' && ((github.repository_owner_id == '373937288' && github.repository == 'yomikura/Yomikura') || (github.repository_owner_id == '160401319' && github.repository == 'Yumekaz/Yomikura')) && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_revision
     environment: production-updater-qualification
     runs-on: ubuntu-24.04
     timeout-minutes: 8

@@ -12,3 +12,11 @@ it("rejects an asset link outside the project's official GitHub releases", () =>
   expect(desktopInstaller([asset("setup.exe", "https://other.example/setup.exe")], "Win32")).toBeUndefined();
   expect(desktopInstaller([asset("setup.exe", "http://github.com/Yumekaz/Yomikura/releases/download/v1/setup.exe")], "Win32")).toBeUndefined();
 });
+
+it("validates the organization download origin", () => {
+  const url = "https://github.com/yomikura/Yomikura/releases/download/v1/setup.exe";
+  expect(desktopInstaller([asset("setup.exe", url)], "Win32")).toBe(url);
+  for (const bad of [url.replace("github.com", "github.com:444"), url.replace("github.com", "other@github.com"), url + "?x=1", url + "#fragment", url.replace("/yomikura/", "/unrelated/")]) {
+    expect(desktopInstaller([asset("setup.exe", bad)], "Win32")).toBeUndefined();
+  }
+});
