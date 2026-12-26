@@ -193,9 +193,16 @@ try {
   const bookShortcutBytes = javascript.filter(({ file }) => /^(BookShortcutAction|BookShortcutPage|bookShortcuts)-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const readingTranslations = javascript.filter(({ file }) => /^reading-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const trackerLoginBytes = javascript.filter(({ file }) => /^(TrackerAccountSignIn-[\w-]+|tracker-return)\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
-  const readingTranslationsBytes = readingTranslations.reduce((sum, item) => sum + item.bytes, 0);
-  // Additional dictionaries load only for the selected non-English locale.
   const failures = [];
+  const essentials = javascript.filter(({ file }) => /^readingEssentials-[\w-]+\.js$/.test(path.basename(file)));
+  const english = readingTranslations.find(({ file }) => path.basename(file).startsWith("reading-en-"));
+  const essentialBytes = essentials.reduce((sum, item) => sum + item.bytes, 0);
+  if (essentials.length !== 1 || !english || english.bytes + essentialBytes > limits.readingTranslationPerLanguageBytes) {
+    failures.push("Count English and its shared essential labels together within the language budget.");
+  }
+  console.log("Essential English labels:", essentialBytes, "bytes");
+  const readingTranslationsBytes = essentialBytes + readingTranslations.reduce((sum, item) => sum + item.bytes, 0);
+  // Additional dictionaries load only for the selected non-English locale.
   const discoverControls = javascript.filter(({ file }) => /^Discover(?:Controls|Copy)-[\w-]+\.js$/.test(path.basename(file)));
   const discoverBytes = discoverControls.reduce((sum, item) => sum + item.bytes, 0);
   if (discoverControls.length !== 2 || new Set(discoverControls.map(({file}) => path.basename(file).split("-")[0])).size !== 2 || discoverBytes > 8.5 * 1024) failures.push("Expected lazy Discover labels and catalog controls within 8.5 KiB combined.");

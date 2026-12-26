@@ -1,3 +1,4 @@
+import { desktopPreview } from "./fixtures/desktopPreview";
 import { expect, test, type Page } from "@playwright/test";
 import { mockSdk } from "../../src/api/graphql/mockSdk";
 import { chooseOption } from "./fixtures/themedSelect";
@@ -298,3 +299,51 @@ for (const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]) {
     expect(writes).toEqual([]);
   });
 }
+
+test.describe("history language recovery", () => {
+  test.use({ serviceWorkers: "block" });
+  for (const desktop of [false, true]) for (const missing of [false, true]) {
+    test('History protects request details · desktop ' + desktop + ' · missing dictionaries ' + missing, async ({ page }, info) => {
+      if (desktop) await desktopPreview(page, 1024, 768, "light", "de");
+      const blocked = new Set<string>();
+      const essentials: string[] = [];
+      page.on("request", request => {
+        if (request.url().includes("/readingEssentials-") && !request.serviceWorker()) essentials.push(request.url());
+      });
+      if (missing) await page.route(/\/reading-(de|en)-[^/]+\.js$/, route => {
+        blocked.add(route.request().url().includes("/reading-de-") ? "de" : "en");
+        return route.abort("failed");
+      });
+      const writes = await historyFixture(page, desktop ? "light" : "dark", "de");
+      let denied = true, requests = 0;
+      await page.route("**/api/graphql", async route => {
+        if (route.request().postDataJSON().operationName === "GetReadingChapters") {
+          requests++;
+          if (denied) return route.fulfill({ json: { errors: [{ message: "HTTP 429 private-history-path user@example.invalid" }] } });
+        }
+        await route.fallback();
+      });
+      const action = page.getByRole("button", { name: /Kapitel nach .*Chapter 2.* öffnen|Open next chapter after Chapter 2/ }).first();
+      await action.press("Enter");
+      await expect(page.getByText(missing ? "Too many requests. Try again later." :
+        "Zu viele Anfragen. Warte kurz und versuche es erneut.", { exact: true })).toBeVisible();
+      await expect(page.locator("body")).not.toContainText(/private-history-path|user@example|request_limit/);
+      expect(requests).toBe(1);
+      await expect(page).toHaveURL(/\/history$/);
+      expect(essentials).toHaveLength(missing ? 1 : 0);
+      if (missing) {
+        expect(blocked).toEqual(new Set(["de", "en"]));
+        await expect(page.getByText("Year in review", { exact: true })).toBeVisible();
+        await expect(page.getByText("Continue reading", { exact: true }).first()).toBeVisible();
+        await expect(page.getByText("2 comics recently read", { exact: true })).toBeVisible();
+        await expect(page.locator("body")).not.toContainText(/\b[a-z]+_[a-z_]+\b/i);
+      }
+      await page.screenshot({ path: info.outputPath("history.png") });
+      denied = false;
+      await action.press("Enter");
+      await expect.poll(() => requests).toBe(2);
+      await expect(action).toBeEnabled();
+      expect(writes).toEqual([]);
+    });
+  }
+});

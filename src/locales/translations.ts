@@ -192,6 +192,7 @@ const readingLoaders: Record<string, () => Promise<{ default: ExtraCopy }>> = {
   it: () => import("./reading-it"),
   ko: () => import("./reading-ko"),
 };
+let emergencyCopy: ExtraCopy | undefined;
 const readingCopy = new Map<string, ExtraCopy>();
 const pendingCopy = new Map<string, Promise<void>>();
 const copyListeners = new Set<() => void>();
@@ -203,7 +204,16 @@ export function prepareReadingCopy(language: string): Promise<void> | undefined 
   const load = readingLoaders[language]().then(({ default: messages }) => {
     readingCopy.set(language, messages);
     copyListeners.forEach((notify) => notify());
-  }).catch(async () => { if (language !== "en") await prepareReadingCopy("en"); })
+  }).catch(async () => {
+    if (language !== "en") return prepareReadingCopy("en");
+    // Keep this separate from complete packs. Recovery panels depend on
+    // knowing when the full dictionary did not load.
+    try {
+      emergencyCopy = (await import("./readingEssentials")).default;
+    } catch {
+      // The built-in startup, restore and progress warnings still work.
+    }
+  })
     .finally(() => { pendingCopy.delete(language); });
   pendingCopy.set(language, load);
   return load;
@@ -219,7 +229,7 @@ export function extraReadingCopy(language: string): ExtraCopy | undefined {
 }
 
 export function translate(language: string, key: TranslationKey, copy?: ExtraCopy, values?: MessageValues): string {
-  const message = copy?.[key] ?? translations[language][key] ?? key;
+  const message = copy?.[key] ?? translations[language][key] ?? emergencyCopy?.[key] ?? key;
   return values ? message.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
     const value = values[name];
     return typeof value === "number" ? value.toLocaleString(language) : value ?? placeholder;
