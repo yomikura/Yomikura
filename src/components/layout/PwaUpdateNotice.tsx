@@ -1,6 +1,8 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
 export function PwaUpdateNotice() {
+  const { t } = useTranslation();
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (import.meta.env.DEV || !("serviceWorker" in navigator)) return;
@@ -17,6 +19,6 @@ export function PwaUpdateNotice() {
   }, []);
   return ready ? <aside role="status" className="web-release">
     <BookOpen aria-hidden="true"/>
-    <div><strong>An app update is ready.</strong><p>Close all Yomikura tabs and reopen to apply it. Your saved reading progress stays on this device.</p></div>
+    <div><strong>{t("notice_pwa")}</strong><p>{t("notice_pwa_hint")}</p></div>
   </aside> : null;
 }

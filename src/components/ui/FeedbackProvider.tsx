@@ -208,7 +208,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         <div className={`yomi-toast is-${toast.tone}`} role={toast.tone === "error" ? "alert" : "status"} aria-live={toast.tone === "error" ? "assertive" : "polite"}>
           <ToastIcon aria-hidden="true" />
           <span>{toast.message}</span>
-          <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><X /></button>
+          <button type="button" onClick={() => setToast(null)} aria-label={t("notice_dismiss")}><X /></button>
         </div>
       )}
     </FeedbackContext.Provider>

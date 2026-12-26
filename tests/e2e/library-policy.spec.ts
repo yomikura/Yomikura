@@ -350,3 +350,53 @@ for (const language of ["de","ja","ru"]) test("search can open collection rules 
   await expect(page.locator("#collection-rules-title")).toHaveText(labels.collectionRules);
   await expect.poll(()=>assets.filter(url=>url.includes("/policy-"+language+"-")).length).toBe(1);
 });
+
+for (const [language,activity,toggle,stop] of [
+  ["en","Library update activity","New chapter notices","Stop updates"],
+  ["de","Bibliotheksaktualisierung","Hinweise zu neuen Kapiteln","Aktualisierung stoppen"],
+  ["es","Actualización de biblioteca","Avisos de capítulos nuevos","Detener actualizaciones"],
+  ["fr","Mise à jour de la bibliothèque","Avis de nouveaux chapitres","Arrêter les mises à jour"],
+  ["it","Aggiornamento libreria","Avvisi di nuovi capitoli","Ferma aggiornamenti"],
+  ["ja","ライブラリの更新","新しい話を通知","更新を停止"],
+  ["ko","서재 업데이트","새 회차 알림","업데이트 중지"],
+  ["pt","Atualização da biblioteca","Avisos de novos capítulos","Parar atualizações"],
+  ["ru","Обновление библиотеки","Новые главы","Остановить обновления"],
+  ["zh","书库更新","新章节提醒","停止更新"],
+])test("localized chapter notices and a delayed stop preserve keyboard focus · "+language,async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const state=await fixture(page,{language,running:true,reject:true});
+  let release!:()=>void,stops=0;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON()?.operationName==="StopLibraryUpdate"){stops++;await pending}
+    await route.fallback();
+  });
+  await page.goto("/settings/library");
+  const region=page.getByRole("complementary",{name:activity,exact:true});
+  const check=page.getByRole("checkbox",{name:toggle,exact:true});
+  await expect(check).not.toBeChecked();
+  await check.press("Space");
+  const times=page.locator("section[aria-labelledby=chapter-notice-title] input[type=time]");
+  await expect(times).toHaveCount(2);
+  for(const input of await times.all())await expect(input).toHaveAccessibleName(/.+/);
+  await times.first().fill("23:30");
+  await times.last().fill("06:00");
+  await expect(region.getByRole("progressbar")).toHaveAttribute("aria-valuenow","1");
+  const button=region.getByRole("button",{name:stop,exact:true});
+  try{
+    await button.press("Enter");
+    await expect.poll(()=>stops).toBe(1);
+    await page.keyboard.press("Enter");
+    await expect(region.locator("button[aria-disabled=true]")).toBeFocused();
+  }finally{release()}
+  const warning=region.getByRole("alert");
+  await expect(warning).toBeVisible();
+  if(language!=="en")await expect(warning).not.toContainText("Stopping wasn’t confirmed");
+  await expect(button).toBeFocused();
+  expect(stops).toBe(1);
+  expect(state.writes.filter(w=>w.operation==="StopLibraryUpdate")).toHaveLength(1);
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("stop-"+language+".png")});
+  await page.reload();
+  await expect(times.first()).toHaveValue("23:30");
+  await expect(times.last()).toHaveValue("06:00");
+});
