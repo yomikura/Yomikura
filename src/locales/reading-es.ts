@@ -928,6 +928,8 @@ export default {
   check_reading_link: "Comprueba el enlace o vuelve a tu biblioteca.",
   screen_failed: "No se pudo abrir la pantalla",
   screen_retry: "Recarga la página. Si no tienes conexión, vuelve a conectarte primero.",
+  settings_version: "Esta versión no puede leer tus ajustes. Abre la versión que los guardó.",
+  settings_endpoint: "Falta la dirección de la biblioteca. Restaura una copia completa de los ajustes antes de recargar.",
   settings_access: "No se pudieron leer los ajustes. Comprueba el acceso al almacenamiento y recarga.",
   screen_reload: "Recargar página",
   open_library: "Abrir la biblioteca",

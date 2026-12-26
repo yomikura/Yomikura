@@ -928,6 +928,8 @@ export default {
   check_reading_link: "Vérifiez le lien ou revenez à votre bibliothèque.",
   screen_failed: "Impossible d’ouvrir cet écran",
   screen_retry: "Rechargez la page. Si vous êtes hors ligne, reconnectez-vous d’abord.",
+  settings_version: "Cette version ne peut pas lire vos réglages. Ouvrez la version qui les a enregistrés.",
+  settings_endpoint: "L’adresse de la bibliothèque manque. Restaurez une copie complète des réglages avant de recharger.",
   settings_access: "Paramètres illisibles. Vérifiez l’accès au stockage, puis rechargez.",
   screen_reload: "Recharger la page",
   open_library: "Ouvrir la bibliothèque",

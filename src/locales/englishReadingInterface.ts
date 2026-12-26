@@ -77,6 +77,8 @@ export const englishReadingInterface = {
   check_reading_link: "Check the link or return to your library.",
   screen_failed: "We couldn’t open this screen",
   screen_retry: "Try reloading. If you’re offline, reconnect first.",
+  settings_version: "This version can’t read your settings. Open Yomikura with the version that saved them.",
+  settings_endpoint: "Your settings have no library address. Restore a complete settings copy before reloading.",
   settings_access: "Couldn’t read settings. Check storage access, then reload.",
   screen_reload: "Reload page",
   open_library: "Open library",

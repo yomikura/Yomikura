@@ -5,7 +5,7 @@ import { parseLibraryIdentity } from "../../api/suwayomi/libraryIdentity";
 import { rememberedLibrary } from "../../api/suwayomi/librarySession";
 import { validateServerBaseUrl } from "../../config/server";
 import { useSettingsStore, managedProfileId } from "../../stores/useSettingsStore";
-import { relinkRemoteLibrary, remoteRelinkChoices } from "../../api/suwayomi/remoteLibraryContinuity";
+import { reviewRemoteRelink, remoteRelinkChoices } from "../../api/suwayomi/remoteLibraryContinuity";
 import type { RemoteLibraryMove } from "../../api/suwayomi/remoteLibraryLocations";
 import { useFeedback } from "../ui/FeedbackProvider";
 
@@ -88,12 +88,13 @@ export default function RemoteLibraryRelink({ address, disabled, move, retired, 
     setBusy(true);
     setError("");
     try {
+      const commit = reviewRemoteRelink(source, address);
       if (!await confirm({
         title: copy.moveQ,
         detail: "\u2066" + source + " → " + address + "\u2069\n" + copy.moveInfo,
         confirmLabel: copy.move,
       })) return;
-      await relinkRemoteLibrary(source, address);
+      await commit();
       notify(copy.moved, "success");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : copy.moveError);

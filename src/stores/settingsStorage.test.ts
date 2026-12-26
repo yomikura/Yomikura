@@ -2,8 +2,8 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { createSettingsStorage } from "./settingsStorage";
 import { useSettingsStore } from "./useSettingsStore";
-const fs = vi.hoisted(() => ({ files: new Map<string, string>(), write: vi.fn(), remove: vi.fn(), read: vi.fn(), rename: vi.fn() }));
-vi.mock("@tauri-apps/plugin-fs", () => ({ BaseDirectory: { AppConfig: 13 }, exists: async (name: string) => !name || fs.files.has(name), mkdir: vi.fn(), writeTextFile: fs.write, remove: fs.remove, readTextFile: fs.read, rename: fs.rename }));
+const fs = vi.hoisted(() => ({ files: new Map<string, string>(), exists: vi.fn(), write: vi.fn(), remove: vi.fn(), read: vi.fn(), rename: vi.fn() }));
+vi.mock("@tauri-apps/plugin-fs", () => ({ BaseDirectory: { AppConfig: 13 }, exists: fs.exists, mkdir: vi.fn(), writeTextFile: fs.write, remove: fs.remove, readTextFile: fs.read, rename: fs.rename }));
 const snapshot = (serverBaseUrl: string) => JSON.stringify({ state: { serverBaseUrl }, version: 0 });
 const old = snapshot("https://old.example");
 const current = snapshot("https://current.example");
@@ -12,6 +12,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.resetAllMocks();
   fs.files.clear();
+  fs.exists.mockImplementation(async (name: string) => !name || fs.files.has(name));
   fs.write.mockImplementation(async (name: string, value: string) => { fs.files.set(name, value); });
   fs.read.mockImplementation(async (name: string) => fs.files.get(name));
   fs.remove.mockImplementation(async (name: string) => { fs.files.delete(name); });
@@ -156,4 +157,55 @@ it("keeps the damaged-copy guard after a failed configuration write",async()=>{
   vi.unstubAllGlobals();
   await storage.setItem("settings",snapshot(""));
   expect(localStorage.getItem("settings")).toBe("{");
+});
+
+it.each(["local","mirror","during read"])("preserves an unsupported settings version in the %s",async(source)=>{
+  const future=JSON.stringify({version:1,state:{serverBaseUrl:"https://future.example",unknown:true}});
+  const storage=createSettingsStorage(()=>true);
+  const mirror=source==="mirror"?future:old;
+  fs.files.set("settings.json",mirror);
+  if(source==="local")localStorage.setItem("settings",future);
+  if(source==="during read")fs.read.mockImplementationOnce(async()=>{
+    localStorage.setItem("settings",future);
+    return old;
+  });
+  await expect(storage.getItem("settings")).rejects.toThrow();
+  await storage.setItem("settings",current);
+  expect(localStorage.getItem("settings")).toBe(source==="mirror"?null:future);
+  expect(fs.files.get("settings.json")).toBe(mirror);
+  expect(fs.write).not.toHaveBeenCalled();
+  if(source==="local")expect(fs.read).not.toHaveBeenCalled();
+});
+
+it.each([undefined,null])("refuses to invent an address for a live profile (%s)",async serverBaseUrl=>{
+  const saved=JSON.stringify({version:0,state:{activeProfileId:"remote",serverBaseUrl,profiles:[{id:"remote",url:"https://other.example"}]}});
+  localStorage.setItem("settings",saved);
+  fs.files.set("settings.json",old);
+  const store=createSettingsStorage(()=>true);
+  await expect(store.getItem("settings")).rejects.toThrow();
+  await store.setItem("settings",current);
+  expect(localStorage.getItem("settings")).toBe(saved);
+  expect(fs.read).not.toHaveBeenCalled();
+  expect(fs.write).not.toHaveBeenCalled();
+});
+
+it.each([{mockMode:true,activeProfileId:"demo"},{serverBaseUrl:"https://old.example"}])("accepts supported unversioned settings",async state=>{
+  const saved=JSON.stringify({state});
+  localStorage.setItem("settings",saved);
+  expect(await createSettingsStorage(()=>false).getItem("settings")).toBe(saved);
+});
+
+it.each(["valid","future","tombstone"])("rechecks local settings when a native file is absent · %s",async mode=>{
+  const saved=mode==="valid"?current:mode==="tombstone"?"null":JSON.stringify({state:{},version:1});
+  fs.exists.mockImplementationOnce(async()=>{
+    localStorage.setItem("settings",saved);
+    return false;
+  });
+  const storage=createSettingsStorage(()=>true);
+  if(mode==="future"){
+    await expect(storage.getItem("settings")).rejects.toThrow("settings_version");
+    await storage.setItem("settings",old);
+  }else expect(await storage.getItem("settings")).toBe(saved);
+  expect(localStorage.getItem("settings")).toBe(saved);
+  expect(fs.write).not.toHaveBeenCalled();
 });

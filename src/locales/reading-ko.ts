@@ -928,6 +928,8 @@ export default {
   check_reading_link: "링크를 확인하거나 라이브러리로 돌아가세요.",
   screen_failed: "화면을 열 수 없습니다",
   screen_retry: "오프라인이라면 먼저 연결한 후 다시 불러오세요.",
+  settings_version: "이 버전은 설정을 읽을 수 없습니다. 설정을 저장한 버전으로 여세요.",
+  settings_endpoint: "서재 주소가 없습니다. 전체 설정 사본을 복원한 뒤 다시 로드하세요.",
   settings_access: "설정을 읽을 수 없습니다. 저장소 접근 권한을 확인한 후 새로고침하세요.",
   screen_reload: "다시 불러오기",
   open_library: "라이브러리 열기",

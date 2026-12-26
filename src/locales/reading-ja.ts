@@ -928,6 +928,8 @@ export default {
   check_reading_link: "リンクを確認するか、ライブラリに戻ってください。",
   screen_failed: "この画面を開けませんでした",
   screen_retry: "オフラインの場合は接続を確認してから、再読み込みしてください。",
+  settings_version: "このバージョンでは設定を読み込めません。設定を保存したバージョンで開いてください。",
+  settings_endpoint: "ライブラリのアドレスがありません。設定の完全なコピーを復元してから再読み込みしてください。",
   settings_access: "設定を読み込めません。ストレージへのアクセスを確認し、再読み込みしてください。",
   screen_reload: "再読み込み",
   open_library: "ライブラリを開く",

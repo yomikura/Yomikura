@@ -8,7 +8,7 @@ import { readLibraryIdentity } from "./libraryIdentity";
 import { assertLibrarySession, rememberLibrary } from "./librarySession";
 import { getCachedChapter, getOwnedCachedPage, saveCachedChapter } from "./offlineCache";
 import { enqueueProgress, getProgressOperations } from "./progressStorage";
-import { relinkRemoteLibrary, remoteRelinkChoices } from "./remoteLibraryContinuity";
+import { reviewRemoteRelink, remoteRelinkChoices } from "./remoteLibraryContinuity";
 import { pendingRemoteLibraryMove } from "./remoteLibraryLocations";
 
 vi.mock("./libraryIdentity", async (load) => {
@@ -55,7 +55,7 @@ afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
 it("reuses saved bytes and retains pending progress and notes at the verified new address", async () => {
   expect(remoteRelinkChoices(to)).toEqual([from]);
-  await relinkRemoteLibrary(from, to);
+  await reviewRemoteRelink(from, to)();
   expect(await getCachedChapter(from, chapter.chapterId)).toBeNull();
   expect(await getCachedChapter(to, chapter.chapterId)).toMatchObject({ libraryId: marker, networkUrls: [to + pagePath] });
   expect(await (await getOwnedCachedPage(to + pagePath, to))?.text()).toBe("saved page");
@@ -70,7 +70,7 @@ it("declines an unrelated library that reuses the chapter ID", async () => {
   rememberLibrary(to, { marker: other });
   await saveChapter(to, "Different chapter with the same ID", other);
   expect(remoteRelinkChoices(to)).toEqual([]);
-  await expect(relinkRemoteLibrary(from, to)).rejects.toThrow("Connect to the same library");
+  await expect(reviewRemoteRelink(from, to)()).rejects.toThrow("Connect to the same library");
   expect(await getCachedChapter(to, chapter.chapterId)).toMatchObject({ name: "Different chapter with the same ID", libraryId: other });
   expect(await getCachedChapter(from, chapter.chapterId)).toMatchObject({ libraryId: marker });
   expect(await getProgressOperations(progressBackend(to))).toHaveLength(0);
@@ -78,7 +78,7 @@ it("declines an unrelated library that reuses the chapter ID", async () => {
 
 it("refuses to move data while both addresses serve the same marker", async () => {
   vi.mocked(readLibraryIdentity).mockResolvedValue({ marker });
-  await expect(relinkRemoteLibrary(from, to)).rejects.toThrow("still served at the old address");
+  await expect(reviewRemoteRelink(from, to)()).rejects.toThrow("still served at the old address");
   expect(await getCachedChapter(to, chapter.chapterId)).toBeNull();
   expect(pendingRemoteLibraryMove(to)).toBeUndefined();
 });
@@ -89,12 +89,38 @@ it("resumes a checkpoint after the destination changes during the first attempt"
     if (address === from) throw new TypeError("Failed to fetch");
     return { marker: ++checks === 2 ? other : marker };
   });
-  await expect(relinkRemoteLibrary(from, to)).rejects.toThrow("changed during the operation");
+  await expect(reviewRemoteRelink(from, to)()).rejects.toThrow("changed during the operation");
   expect(pendingRemoteLibraryMove(to)).toMatchObject({ from, to, marker });
   await expect(assertLibrarySession(to, marker)).rejects.toThrow("address change is in progress");
   await expect(assertLibrarySession(from, marker)).rejects.toThrow("address change is in progress");
-  await relinkRemoteLibrary(from, to);
+  await reviewRemoteRelink(from, to)();
   expect(pendingRemoteLibraryMove(to)).toBeUndefined();
   expect(await getProgressOperations(progressBackend(to))).toHaveLength(1);
   expect(await getBookNoteDraft(noteKey(to))).toMatchObject({ pending: true });
+});
+
+it.each(["both markers","profile","origin during verification"])("rejects changed consent before moving saved data · %s",async change=>{
+  const execute=reviewRemoteRelink(from,to);
+  if(change==="both markers"){
+    rememberLibrary(from,{marker:other});
+    rememberLibrary(to,{marker:other});
+    vi.mocked(readLibraryIdentity).mockImplementation(async address=>address===from?undefined:{marker:other});
+  }else if(change==="profile"){
+    const previous=useSettingsStore.getState().activeProfileId;
+    useSettingsStore.setState({activeProfileId:"another"});
+    useSettingsStore.setState({activeProfileId:previous});
+  }else{
+    vi.mocked(readLibraryIdentity).mockImplementationOnce(async()=>{
+      rememberLibrary(from,{marker:other});
+      return undefined;
+    });
+  }
+  await expect(execute()).rejects.toThrow();
+  expect(pendingRemoteLibraryMove(to)).toBeUndefined();
+  rememberLibrary(from,{marker});
+  rememberLibrary(to,{marker});
+  expect(await getCachedChapter(to,chapter.chapterId)).toBeNull();
+  expect(await getCachedChapter(from,chapter.chapterId)).toMatchObject({libraryId:marker});
+  expect(await getBookNoteDraft(noteKey(from))).toMatchObject({pending:true});
+  expect(await getProgressOperations(progressBackend(from))).toHaveLength(1);
 });

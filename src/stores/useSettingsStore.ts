@@ -5,7 +5,7 @@ import { DEFAULT_SERVER_BASE_URL } from "../config/server";
 import { progressBackend, type ProgressBackend } from "../api/suwayomi/backendIdentity";
 import { chapterPolicyKey, legacyMangaSettings, mangaReaderSettingsKey, mergeMangaSettings } from "./mangaReaderSettings";
 import type { ChapterPolicy } from "../features/manga/chapterPolicy";
-import { createSettingsStorage } from "./settingsStorage";
+import { createSettingsStorage, SettingsIssue } from "./settingsStorage";
 import { legacyPalette, paletteFor, type PaletteId } from "../theme/palettes";
 import { DEFAULT_EXPERIENCE, normalizeExperience, type ExperiencePreferences } from "./experiencePreferences";
 import type { LibrarySort } from "../features/library/libraryPreferences";
@@ -94,7 +94,7 @@ interface SettingsState {
   toggleSourcePin: (backendKey: string, sourceId: string, previous?: string[]) => void;
   recordSourceVisit: (backendKey: string, sourceId: string) => void;
   hasHydrated: boolean;
-  settingsReadFailed?: boolean;
+  settingsReadFailed?: false | "settings_access" | SettingsIssue["reason"];
   serverBaseUrl: string;
   connectionStatus: ConnectionStatus;
   errorMessage: string;
@@ -684,12 +684,12 @@ export const useSettingsStore = create<SettingsState>()(
           portableReturnPath: typeof persisted?.portableReturnPath === "string" ? persisted.portableReturnPath.trim() || null : null,
         };
       },
-      onRehydrateStorage: () => (state) => {
+      onRehydrateStorage: () => (state, error) => {
         if (state) state.setHasHydrated(true);
         else {
           // Never persist defaults after a failed read. Retry starts a fresh app.
           void pauseSettingsWrites();
-          useSettingsStore.setState({settingsReadFailed:true});
+          useSettingsStore.setState({settingsReadFailed:error instanceof SettingsIssue ? error.reason : "settings_access"});
         }
       },
     }

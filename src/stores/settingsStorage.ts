@@ -1,20 +1,11 @@
 import type { StateStorage } from "zustand/middleware";
 
-function isProfile(profile: { id?: unknown; url?: unknown } | null) {
-  return typeof profile?.id === "string" && typeof profile.url === "string";
+export class SettingsIssue extends Error {
+  constructor(readonly reason: "settings_version" | "settings_endpoint") { super(reason); }
 }
 
-function isSettingsSnapshot(value: string): boolean {
-  try {
-    const snapshot = JSON.parse(value);
-    return !!snapshot?.state && typeof snapshot.state === "object" && !Array.isArray(snapshot.state)
-      && (snapshot.version === undefined || Number.isSafeInteger(snapshot.version) && snapshot.version >= 0)
-      && (snapshot.state.serverBaseUrl == null || typeof snapshot.state.serverBaseUrl === "string")
-      && (snapshot.state.profiles == null || Array.isArray(snapshot.state.profiles)
-        && snapshot.state.profiles.every(isProfile));
-  } catch {
-    return false;
-  }
+function isProfile(profile: { id?: unknown; url?: unknown } | null) {
+  return typeof profile?.id === "string" && typeof profile.url === "string";
 }
 
 /** The synchronous local copy is authoritative; the native file is an ordered recovery mirror. */
@@ -25,6 +16,23 @@ export function createSettingsStorage(native: () => boolean): StateStorage & {
   let writes: Promise<void> = Promise.resolve();
   let unreadable = false;
   let paused = false;
+  // A newer snapshot must not be passed to Zustand (which drops unknown
+  // versions), repaired from an older mirror or overwritten with defaults.
+  let incompatible = false;
+  function isSettingsSnapshot(value: string) {
+    let data;
+    try { data = JSON.parse(value); } catch { return false; }
+    const state = data?.state;
+    const newer = data?.version !== undefined && data.version !== 0;
+    if (newer || (state && state.mockMode !== true && state.serverBaseUrl == null &&
+        (state.activeProfileId || (Array.isArray(state.profiles) && state.profiles.some(isProfile)) || state.serverDataPath))) {
+      incompatible = true;
+      throw new SettingsIssue(newer ? "settings_version" : "settings_endpoint");
+    }
+    return !!state && typeof state === "object" && !Array.isArray(state)
+      && (state.serverBaseUrl == null || typeof state.serverBaseUrl === "string")
+      && (state.profiles == null || Array.isArray(state.profiles) && state.profiles.every(isProfile));
+  }
   const enqueue = (work: () => Promise<void>) => { const operation = writes.catch(() => undefined).then(work); writes = operation.catch(() => undefined); return operation; };
   return {
     needsConnectionSetup: () => unreadable,
@@ -34,35 +42,45 @@ export function createSettingsStorage(native: () => boolean): StateStorage & {
       return () => { paused = false; };
     },
     getItem: async (name) => {
+      incompatible = false;
       unreadable = false;
-      const local = localStorage.getItem(name)?.replace(/^\uFEFF/, "") ?? null;
-      if (local === "null" || local !== null && isSettingsSnapshot(local)) return local;
+      const readLocal = () => localStorage.getItem(name)?.replace(/^\uFEFF/, "") ?? null;
+      const usable = (text: string | null) => text === "null" || (text !== null && isSettingsSnapshot(text));
+      const local = readLocal();
+      if (usable(local)) return local;
       unreadable = local !== null;
       if (!native()) return null;
+
+      let mirror: string | null = null;
       try {
-        const { readTextFile, exists, BaseDirectory } = await import("@tauri-apps/plugin-fs");
-        if (await exists(`${name}.json`, { baseDir: BaseDirectory.AppConfig })) {
-          const value = (await readTextFile(`${name}.json`, { baseDir: BaseDirectory.AppConfig })).replace(/^\uFEFF/, "");
-          const current = localStorage.getItem(name)?.replace(/^\uFEFF/, "") ?? null;
-          if (current === "null" || current !== null && isSettingsSnapshot(current)) {
-            unreadable = false;
-            return current;
-          }
-          if (isSettingsSnapshot(value)) {
-            localStorage.setItem(name, value);
-            unreadable = false;
-            return value;
-          }
-          unreadable = true;
-        }
+        mirror = await (await import("./settingsMirror")).readMirror(name);
       } catch (error) {
         unreadable = true;
         console.warn("Native settings recovery copy could not be read.", error);
       }
+      // A peer may have published a complete snapshot or reset the profile
+      // while the native read was pending, including when no file exists.
+      const current = readLocal();
+      if (usable(current)) {
+        unreadable = false;
+        return current;
+      }
+      if (current !== local) {
+        unreadable = true;
+        return null;
+      }
+      if (mirror !== null) {
+        unreadable = true;
+        if (isSettingsSnapshot(mirror)) {
+          localStorage.setItem(name, mirror);
+          unreadable = false;
+          return mirror;
+        }
+      }
       return null;
     },
     setItem: async (name, value) => {
-      if (paused) return;
+      if (paused || incompatible) return;
       if (unreadable) {
         // Hydration and setup previews can both publish defaults. Do not
         // overwrite an unreadable copy with an unconfigured startup state.
@@ -72,13 +90,7 @@ export function createSettingsStorage(native: () => boolean): StateStorage & {
       localStorage.setItem(name, value);
       unreadable = false;
       if (native()) await enqueue(async () => {
-        const { writeTextFile, readTextFile, rename, mkdir, exists, BaseDirectory } = await import("@tauri-apps/plugin-fs");
-        const baseDir = BaseDirectory.AppConfig;
-        if (!await exists("", { baseDir })) await mkdir("", { baseDir, recursive: true });
-        const staged = `${name}.json.pending`;
-        await writeTextFile(staged, value, { baseDir });
-        if (await readTextFile(staged, { baseDir }) !== value) throw new Error("The staged settings could not be verified.");
-        await rename(staged, `${name}.json`, { oldPathBaseDir: baseDir, newPathBaseDir: baseDir });
+        await (await import("./settingsMirror")).writeMirror(name, value);
       }).catch((error) => console.warn("Settings are retained locally; the native recovery copy could not be updated.", error));
     },
     removeItem: async (name) => {
@@ -86,11 +98,7 @@ export function createSettingsStorage(native: () => boolean): StateStorage & {
       if (!native()) { localStorage.removeItem(name); return; }
       localStorage.setItem(name, "null");
       await enqueue(async () => {
-        const { remove, exists, BaseDirectory } = await import("@tauri-apps/plugin-fs");
-        const options = { baseDir: BaseDirectory.AppConfig };
-        for (const file of [`${name}.json.pending`, `${name}.json`]) {
-          if (await exists(file, options)) await remove(file, options);
-        }
+        await (await import("./settingsMirror")).removeMirror(name);
       });
     },
   };

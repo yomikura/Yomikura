@@ -928,6 +928,8 @@ export default {
   check_reading_link: "Prüfe den Link oder kehre zu deiner Bibliothek zurück.",
   screen_failed: "Diese Ansicht lässt sich nicht öffnen",
   screen_retry: "Lade die Seite neu. Falls du offline bist, stelle zuerst die Verbindung wieder her.",
+  settings_version: "Diese Version kann deine Einstellungen nicht lesen. Öffne die Version, die sie gespeichert hat.",
+  settings_endpoint: "Die Bibliotheksadresse fehlt. Stelle vor dem Neuladen eine vollständige Einstellungskopie wieder her.",
   settings_access: "Einstellungen nicht lesbar. Prüfe den Speicherzugriff und lade neu.",
   screen_reload: "Seite neu laden",
   open_library: "Bibliothek öffnen",

@@ -1,3 +1,4 @@
+import { backupOwner } from "./backupOwner";
 import { useSettingsStore, isTauri } from "../../stores/useSettingsStore";
 import { moveManagedBookNotes } from "../../features/manga/bookNoteStorage";
 import { progressBackend } from "./backendIdentity";
@@ -38,11 +39,16 @@ async function checkOldAddress(from: string, marker: string) {
   }
 }
 
-/** Re-key only data from the explicitly selected, previously verified remote library. */
-export async function relinkRemoteLibrary(from: string, to: string) {
+/** Capture the libraries and sign-in before the confirmation opens. */
+export function reviewRemoteRelink(from: string, to: string) {
   const origin = progressBackend(from), destination = progressBackend(to);
-  from = origin.serverBaseUrl;
-  to = destination.serverBaseUrl;
+  const owner = backupOwner();
+  return () => moveReviewedLibrary(origin, destination, owner);
+}
+
+async function moveReviewedLibrary(origin: ReturnType<typeof progressBackend>, destination: ReturnType<typeof progressBackend>, owner: string) {
+  const from = origin.serverBaseUrl;
+  const to = destination.serverBaseUrl;
   const marker = origin.libraryId;
   const locks = globalThis.navigator?.locks;
   if (!locks) throw new Error("Open Yomikura over HTTPS or on localhost in a browser that supports safe address changes.");
@@ -51,7 +57,9 @@ export async function relinkRemoteLibrary(from: string, to: string) {
   await locks.request("yomikura-remote-library-move", async () => {
     const assertDestination = () => {
       const current = useSettingsStore.getState();
-      if (current.mockMode || normalizeCacheServerUrl(current.serverBaseUrl) !== to ||
+      if (backupOwner() !== owner || destination.libraryId !== marker || rememberedLibrary(from)?.marker !== marker ||
+          managedAddress(from) || managedAddress(to) || retiredRemoteLibrary(from, marker) ||
+          current.mockMode || normalizeCacheServerUrl(current.serverBaseUrl) !== to ||
         current.connectionStatus !== "connected" || rememberedLibrary(to)?.marker !== marker) {
         throw new Error("Connect to the same library at its new address before moving saved data.");
       }
@@ -69,14 +77,18 @@ export async function relinkRemoteLibrary(from: string, to: string) {
     // Wait for a progress request that might already have passed its session
     // check. New writes are fenced at both addresses by the durable checkpoint.
     await locks.request(`yomikura-progress:${first}`, () => locks.request(`yomikura-progress:${second}`, async () => {
+      assertDestination();
       await checkOldAddress(from, marker);
       await verifyLibraryIdentity(to, { marker });
       assertDestination();
       if (pendingLibraryRestore(from) || pendingLibraryRestore(to)) throw new Error("Review the paused restore before moving saved reading data.");
       recordRemoteLibraryMove({ from, to, marker, status: "moving" });
       await moveManagedOfflineRecords(from, to, marker);
+      assertDestination();
       await moveManagedProgress(from, to, marker);
+      assertDestination();
       await moveManagedBookNotes(from, to, marker);
+      assertDestination();
       await moveManagedLibraryMetadata(from, to, marker);
       await verifyLibraryIdentity(to, { marker });
       assertDestination();

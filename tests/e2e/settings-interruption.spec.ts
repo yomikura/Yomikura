@@ -100,3 +100,40 @@ for (const desktop of [false, true]) for (const damage of ["broken", "missing pr
     }
   });
 }
+
+
+for (const desktop of [false,true]) for(const damage of ["unknown settings version","missing endpoint","null endpoint"]) test(damage+" blocks startup without contacting any library · desktop="+desktop,async({page})=>{
+  if(desktop)await desktopPreview(page,1024,768,"light");
+  const network:string[]=[];
+  await page.route("**/api/graphql",route=>{network.push(route.request().url());return route.abort()});
+  await page.addInitScript(damage=>{
+    const key="yomikura-settings";
+    const future=JSON.stringify(damage==="unknown settings version"
+      ? {version:1,state:{serverBaseUrl:"https://future.example",extra:"keep"}}
+      : {version:0,state:{activeProfileId:"remote",profiles:[{id:"remote",url:"https://remote.example"}],
+          serverBaseUrl:damage==="null endpoint"?null:undefined}});
+    localStorage.setItem(key,future);
+    const calls:string[]=[];
+    (window as any).checkVersion=()=>({unchanged:localStorage.getItem(key)===future,calls});
+    const host=(window as any).__TAURI_INTERNALS__;
+    if(!host)return;
+    const original=host.invoke;
+    host.invoke=async(cmd:string,args:any)=>{
+      if(cmd.startsWith("plugin:fs|")){
+        calls.push(cmd);
+        if(cmd==="plugin:fs|exists")return true;
+        if(cmd==="plugin:fs|read_text_file")return Array.from(new TextEncoder().encode(JSON.stringify({
+          version:0,state:{serverBaseUrl:"https://old.example"},
+        })));
+        return null;
+      }
+      return original(cmd,args);
+    };
+  },damage);
+  await page.goto("/library");
+  await expect(page.getByRole("alert")).toContainText(damage==="unknown settings version"?"version that saved them":"no library address");
+  await expect(page.locator(".yomi-app-shell")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Reload page"})).toBeEnabled();
+  expect(await page.evaluate(()=>(window as any).checkVersion())).toEqual({unchanged:true,calls:[]});
+  expect(network).toEqual([]);
+});
