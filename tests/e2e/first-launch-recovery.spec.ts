@@ -93,3 +93,53 @@ for (const reduced of [false, true]) {
     await expect(step).toHaveCSS("opacity","1");
   });
 }
+
+
+for(const [language,skip,custom,portable,choose] of [
+  ["en", "Skip to library setup", "Custom folder", "Portable mode", "Choose a folder"],
+  ["de", "Direkt zur Einrichtung", "Eigener Ordner", "Portabler Modus", "Ordner auswählen"],
+  ["es", "Ir a la configuración", "Carpeta personalizada", "Modo portátil", "Elegir carpeta"],
+  ["fr", "Configurer directement", "Dossier personnalisé", "Mode portable", "Choisir un dossier"],
+  ["it", "Vai alla configurazione", "Cartella personalizzata", "Modalità portatile", "Scegli cartella"],
+  ["ja", "設定に進む", "指定フォルダー", "ポータブルモード", "フォルダーを選択"],
+  ["ko", "서재 설정으로 건너뛰기", "사용자 지정 폴더", "휴대용 모드", "폴더 선택"],
+  ["pt", "Ir para configuração", "Pasta personalizada", "Modo portátil", "Escolher pasta"],
+  ["ru", "К настройке библиотеки", "Своя папка", "Портативный режим", "Выбрать папку"],
+  ["zh", "跳至书库设置", "自定义文件夹", "便携模式", "选择文件夹"],
+]) test("folder review returns focus after a cancelled custom choice · "+language,async({page},info)=>{
+  await desktopPreview(page,1024,768,"light",language,true);
+  await page.goto("/library");
+  await page.getByRole("button",{name:skip,exact:true}).click();
+  const options=page.locator(".room-folder-options");
+  const opener=page.locator(".room-folder button[aria-expanded]");
+  await opener.press("Enter");
+  if(language!=="en")await expect(options).not.toContainText(/Choose an empty folder|Choose a folder|Portable mode|setup_/);
+  await options.getByRole("button",{name:portable,exact:true}).press("Enter");
+  await expect(opener).toBeFocused();
+  await expect(opener).toContainText(portable);
+  await page.evaluate(()=>{
+    const ipc=(window as any).__TAURI_INTERNALS__;
+    const invoke=ipc.invoke;
+    let calls=0;
+    ipc.invoke=async(cmd:string,args:unknown)=>{
+      if(cmd!=="choose_library_location")return invoke(cmd,args);
+      if(++calls===1)return new Promise(resolve=>{(window as any).cancelPicker=()=>resolve(null)});
+      return {path:"D:/Books/مكتبة",availableBytes:1610612736};
+    };
+  });
+  await opener.press("Enter");
+  const pick=options.getByRole("button",{name:choose,exact:true});
+  await pick.press("Enter");
+  await expect(pick).toBeDisabled();
+  await page.evaluate(()=>(window as any).cancelPicker());
+  await expect(pick).toBeFocused();
+  await expect(opener).toContainText(portable);
+  await pick.press("Enter");
+  await expect(opener).toContainText(custom);
+  await expect(opener).toContainText("D:/Books/مكتبة");
+  await expect(opener).toContainText((1.5).toLocaleString(language)+" GiB");
+  await expect(opener).toBeFocused();
+  await expect(options).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).setupAttempts)).toBeUndefined();
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("folder-"+language+".png")});
+});

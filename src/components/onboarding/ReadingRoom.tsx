@@ -1,6 +1,6 @@
 import { useTranslation } from "../../hooks/useTranslation";
-import { spaceLabel, useStorageLocations, type DiskLocation } from "../../hooks/useStorageLocations";
-import { useState } from "react";
+import { storageSize, useStorageLocations, type DiskLocation } from "../../hooks/useStorageLocations";
+import { useLayoutEffect, useRef, useState } from "react";
 import { LibraryBig, Palette, Bookmark, Check, ChevronDown, CircleCheck, Eclipse, Folder, FolderOpen, HardDrive, Monitor, Moon, Sun } from "lucide-react";
 import { paletteFor, PALETTES, type PaletteId } from "../../theme/palettes";
 import { PaletteLandscape } from "../PaletteLandscape";
@@ -9,8 +9,8 @@ import "./readingRoom.css";
 export { detectHostedLibrary } from "./detectHostedLibrary";
 
 const lighting = [
-  ["system", "System", Monitor], ["light", "Warm Paper", Sun],
-  ["dark", "Evening Ink", Moon], ["black", "OLED Black", Eclipse],
+  ["system", "mode_system", Monitor], ["light", "welcome_warm", Sun],
+  ["dark", "welcome_ink", Moon], ["black", "welcome_black", Eclipse],
 ] as const;
 type Light = typeof lighting[number][0];
 
@@ -26,13 +26,12 @@ export function RoomChoices({ appearance, palette, onLight, onPalette }: {
   appearance: Light; palette: PaletteId; onLight: (mode: Light) => void; onPalette: (id: PaletteId) => void;
 }) {
   const {t}=useTranslation();
-  const lights={system:"mode_system",light:"welcome_warm",dark:"welcome_ink",black:"welcome_black"} as const;
   return <>
     <fieldset><legend>{t("welcome_light")}</legend>
       <div className="room-lights">
-        {lighting.map(([mode, , Icon]) => (
+        {lighting.map(([mode, key, Icon]) => (
           <button key={mode} type="button" aria-pressed={appearance === mode} onClick={() => onLight(mode)}>
-            <Icon aria-hidden="true" />{t(lights[mode])}
+            <Icon aria-hidden="true" />{t(key)}
           </button>
         ))}
       </div>
@@ -78,15 +77,25 @@ export function DesktopChoices({ remote, busy, onRemote, folder, onFolder }: {
   remote: boolean; busy: boolean; onRemote: (remote: boolean) => void;
   folder: FolderChoice; onFolder: (kind: FolderChoice["kind"]) => Promise<boolean>;
 }) {
-  const {t}=useTranslation();
+  const {t,language}=useTranslation();
   const { data } = useStorageLocations();
   const selected = folder.kind === "custom" ? folder : folder.kind === "portable" ? data?.portable : data?.defaultLibrary;
   const deviceDrive = data?.profile?.path.match(/^[a-z]:/i)?.[0];
-  const label = folder.kind === "custom" ? "Custom folder" : folder.kind === "portable" ? "Portable mode" : t("welcome_default");
+  const label = t(folder.kind === "custom" ? "setup_custom" : folder.kind === "portable" ? "setup_portable" : "welcome_default");
+  const toggle = useRef<HTMLButtonElement>(null);
+  const pick = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const choose = async (kind: FolderChoice["kind"]) => {
-    if (await onFolder(kind)) setExpanded(false);
+    const accepted = await onFolder(kind);
+    restore.current = true;
+    if (accepted) setExpanded(false);
   };
+  useLayoutEffect(() => {
+    if (!restore.current || busy) return;
+    restore.current = false;
+    if (document.activeElement === document.body) (expanded ? pick : toggle).current?.focus();
+  }, [busy,expanded]);
   return <div className="room-options">
     {[false, true].map((server) => (
       <div key={String(server)} className="room-choice" data-selected={server === remote}>
@@ -99,17 +108,17 @@ export function DesktopChoices({ remote, busy, onRemote, folder, onFolder }: {
           <i aria-hidden="true" />
         </button>
         {!server && !remote && <div className="room-folder">
-          <button type="button" disabled={busy} aria-label={label + " · "+t("welcome_change")} aria-describedby="library-path device-storage" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <button type="button" ref={toggle} disabled={busy} aria-label={label + " · "+t("welcome_change")} aria-describedby="library-path device-storage" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             <FolderOpen aria-hidden="true" />
-            <span className="room-path" id="library-path">{label}{selected && <> · {spaceLabel(selected)}<bdi>{selected.path}</bdi></>}</span>
+            <span className="room-path" id="library-path">{label}{selected && <> · {selected.availableBytes==null ? t("dq_no_free") : t("dq_free",{size:storageSize(selected.availableBytes,language)})}<bdi>{selected.path}</bdi></>}</span>
             <strong>{t("welcome_change")} <ChevronDown aria-hidden="true" /></strong>
           </button>
           <p className="room-storage-note" id="device-storage">{t("welcome_local_note")}{deviceDrive && <bdi> {deviceDrive}</bdi>}</p>
           {expanded && <div className="room-folder-options">
-            <p>Choose an empty folder or an existing Yomikura library. Portable mode keeps the library beside the app.</p>
+            <p>{t("setup_hint")}</p>
             <button type="button" disabled={busy} onClick={() => void choose("default")}><Folder aria-hidden="true" />{t("welcome_default")}</button>
-            <button type="button" disabled={busy} onClick={() => void choose("custom")}><FolderOpen aria-hidden="true" />Choose a folder</button>
-            <button type="button" disabled={busy} onClick={() => void choose("portable")}><HardDrive aria-hidden="true" />Portable mode</button>
+            <button type="button" ref={pick} disabled={busy} onClick={() => void choose("custom")}><FolderOpen aria-hidden="true" />{t("setup_choose")}</button>
+            <button type="button" disabled={busy} onClick={() => void choose("portable")}><HardDrive aria-hidden="true" />{t("setup_portable")}</button>
           </div>}
         </div>}
       </div>
@@ -129,7 +138,7 @@ export function SetupSteps({ java, server }: {
   return <ol className="room-steps" aria-label={t("welcome_setup")}>
     {labels.map((label, i) => <li key={i} aria-current={index === i ? "step" : undefined} data-done={i < index}>
       <span>{i < index && <Check aria-hidden="true" />}</span>
-      {i < index && <span className="sr-only">Completed: </span>}{label}
+      {i < index && <span className="sr-only">{t("setup_complete")} · </span>}{label}
     </li>)}
   </ol>;
 }
@@ -137,10 +146,10 @@ export function SetupSteps({ java, server }: {
 export function RoomSummary({ palette, appearance, remote, portable }: {
   palette: PaletteId; appearance: Light; remote: boolean; portable: boolean;
 }) {
-  const light = lighting.find(([mode]) => mode === appearance)?.[1];
+  const {t}=useTranslation();
+  const light = t(lighting.find(([mode]) => mode === appearance)![1]);
   return <dl className="room-summary">
-    <div><dt><Palette aria-hidden="true" />Appearance</dt><dd>{paletteFor(palette).name} · {light}</dd></div>
-    <div><dt><LibraryBig aria-hidden="true" />Library</dt><dd>{remote ? "Existing Suwayomi library" :
-      portable ? "Portable library" : "On this computer"}</dd></div>
+    <div><dt><Palette aria-hidden="true" />{t("appearance")}</dt><dd>{paletteFor(palette).name} · {light}</dd></div>
+    <div><dt><LibraryBig aria-hidden="true" />{t("library")}</dt><dd>{t(remote ? "setup_remote" : portable ? "setup_carry" : "setup_here")}</dd></div>
   </dl>;
 }
