@@ -971,7 +971,10 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     if (!half && !readerPreferences.swipeAcrossChapters && (direction < 0 ? idxA === 0 : (idxB ?? idxA) >= pages.length - 1)) return false;
     return navigatePage(direction);
   };
-  useVerticalPager(readingSurface, readerMode === "VERTICAL" && !!pages.length && !showShortcuts, turnByGesture, canTapReadingSurface, zoom.scale > 1);
+  // Page metadata can arrive while the loading view still owns the screen.
+  // Bind gestures only once the active chapter renders its reading surface.
+  const verticalPagerReady = readerMode === "VERTICAL" && !!activeChapter && !!pages.length && !showShortcuts;
+  useVerticalPager(readingSurface, verticalPagerReady, turnByGesture, canTapReadingSurface, zoom.scale > 1);
   const swipeStart = useRef<{x:number; y:number; id:number; time:number}>();
 
   const { invertTapZones, webtoonTapNavigation } = readerPreferences;

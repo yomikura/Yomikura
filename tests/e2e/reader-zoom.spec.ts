@@ -68,3 +68,30 @@ test("touch pinch changes every page and a double tap resets the strip", async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { await context.close(); }
 });
+
+test.describe("saved vertical pages", () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 768 }, serviceWorkers: "block" });
+  for (const desktop of [false, true]) {
+    test("wheel and swipe work on direct entry and reload · " + (desktop ? "Desktop preview" : "Web"), async ({ page }) => {
+      if (desktop) {
+        const { desktopPreview } = await import("./fixtures/desktopPreview");
+        await desktopPreview(page, 1024, 768, "dark");
+      }
+      const chapter = await prepare(page, "VERTICAL");
+      const visible = (n: number) => pages(page).getByRole("img", { name: "Page " + n, exact: true });
+      await page.mouse.move(512, 384);
+      await page.mouse.wheel(0, 70);
+      await expect(visible(2)).toHaveCSS("opacity", "1");
+      await expect.poll(() => chapter.lastPageRead).toBe(1);
+      await page.reload();
+      await expect(visible(2)).toHaveCSS("opacity", "1");
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 512, y: 460 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 512, y: 310 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(visible(3)).toHaveCSS("opacity", "1");
+      await expect.poll(() => chapter.lastPageRead).toBe(2);
+      expect(chapter.isRead).toBe(false);
+    });
+  }
+});
