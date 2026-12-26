@@ -1,8 +1,8 @@
 import { validateServerBaseUrl } from "../../config/server";
-import { readLibraryIdentity, replaceLibraryIdentity, type LibraryIdentity, validLibraryMarker } from "./libraryIdentity";
+import { readLibraryIdentity, type LibraryIdentity, validLibraryMarker } from "./libraryIdentity";
 import { pendingLibraryRestore } from "./restoreIdentity";
 import { assertManagedEngineSession, movingManagedLibrary, retiredManagedLibrary } from "./managedLibraryLocations";
-import { assertRemoteDeviceDataAddress, pendingRemoteLibraryMove } from "./remoteLibraryLocations";
+import { assertRemoteDeviceDataAddress } from "./remoteLibraryLocations";
 
 const KEY = "yomikura-library-sessions-v1";
 export const LIBRARY_SESSION_EVENT = "yomikura-library-session-changed";
@@ -43,11 +43,4 @@ export async function assertLibrarySession(server: string, expected = remembered
   const remote = await readLibraryIdentity(server);
   assertRemoteDeviceDataAddress(key, expected);
   if (remote?.marker !== expected) throw new Error("This address now points to a different library. Pending updates are kept on this device. Reconnect and review them before syncing.");
-}
-export async function separateLibrarySession(server: string) {
-  if (pendingRemoteLibraryMove(address(server))) throw new Error("Finish the address change in Connection settings before separating this library.");
-  const expected = rememberedLibrary(server);
-  if (!expected) throw new Error("Reconnect before separating this library's saved data.");
-  const identity = await replaceLibraryIdentity(server, expected);
-  rememberLibrary(server, identity);
 }

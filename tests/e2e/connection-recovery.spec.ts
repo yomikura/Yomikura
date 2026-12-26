@@ -381,3 +381,62 @@ for (const language of ["en","de","es","fr","it","pt","ru","ja","ko","zh"]) {
     if(["de","ru","ja"].includes(language))await page.screenshot({path:info.outputPath("protected-"+language+".png")});
   });
 }
+
+for(const when of ["review","verification","restore","readback","unchanged"]) test("separate only the reviewed library · "+when,async({page,baseURL})=>{
+  const server=baseURL+"/primary";
+  await setup(page,baseURL!,"/primary");
+  await signIn(page);
+  await expect(button(page,"Sign out of Suwayomi")).toBeVisible();
+  const original="11111111-1111-4111-8111-111111111111";
+  const changed="22222222-2222-4222-8222-222222222222";
+  const writes:string[]=[];
+  let marker=original,held=false;
+  let unblock!:()=>void;
+  const gate=new Promise<void>(resolve=>{unblock=resolve});
+  const saved=()=>page.evaluate(server=>JSON.parse(localStorage.getItem("yomikura-library-sessions-v1")!)[server]?.marker,server);
+  await expect.poll(saved).toBe(original);
+  await page.route("**/primary/api/graphql",async route=>{
+    const {operationName,variables}=route.request().postDataJSON();
+    if(operationName==="YomikuraCreateLibraryIdentity"){
+      writes.push(variables.value);
+      marker=variables.value;
+      return route.fulfill({json:{data:{}}});
+    }
+    if(operationName==="YomikuraLibraryIdentity"){
+      if(when==="verification" || (when==="readback" && writes.length)){held=true;await gate}
+      return route.fulfill({json:{data:{metas:{nodes:[{key:"yomikura.library.identity.v1",value:marker}]}}}});
+    }
+    return route.fallback();
+  });
+  const action=button(page,"Separate this library’s saved data");
+  const setOther=()=>page.evaluate(({server,changed})=>{
+    const key="yomikura-library-sessions-v1";
+    const all=JSON.parse(localStorage.getItem(key)!);
+    all[server]={marker:changed};
+    localStorage.setItem(key,JSON.stringify(all));
+  },{server,changed});
+  await action.press("Enter");
+  const dialog=page.getByRole("alertdialog",{name:"Keep this library separate?"});
+  await expect(dialog).toBeVisible();
+  if(when==="review"){marker=changed;await setOther()}
+  if(when==="restore")await page.evaluate(({server,original})=>{
+    localStorage.setItem("yomikura-library-restores-v1",JSON.stringify({[server]:{
+      token:"44444444-4444-4444-8444-444444444444",originalMarker:original,profile:"one",
+    }}));
+  },{server,original});
+  try{
+    await dialog.getByRole("button",{name:"Separate saved data",exact:true}).click();
+    if(when==="verification" || when==="readback"){await expect.poll(()=>held).toBe(true);await setOther()}
+  }finally{unblock()}
+  await expect(dialog).toHaveCount(0);
+  await expect(action).toBeEnabled();
+  if(when==="unchanged"){
+    await expect.poll(()=>writes.length).toBe(1);
+    await expect.poll(saved).toBe(writes[0]);
+    expect(writes[0]).not.toBe(original);
+    return;
+  }
+  await expect(action.locator("..").getByRole("alert")).toBeVisible();
+  expect(writes).toHaveLength(when==="readback"?1:0);
+  expect(await saved()).toBe(when==="restore"?original:changed);
+});

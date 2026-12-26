@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { useSettingsStore } from "../../stores/useSettingsStore";
-import { rememberedLibrary, separateLibrarySession } from "../../api/suwayomi/librarySession";
+import { reviewLibrarySeparation } from "../../api/suwayomi/separateLibrarySession";
+import { rememberedLibrary } from "../../api/suwayomi/librarySession";
 import { progressBackend } from "../../api/suwayomi/backendIdentity";
 import { prepareLocalProgress } from "../../api/suwayomi/prepareLocalProgress";
 import { useFeedback } from "../ui/FeedbackProvider";
@@ -33,20 +34,26 @@ export default function LibraryIdentityPanel() {
     } finally { setBusy(false); }
   };
   const separate = async () => {
-    if (!await confirm({
-      title: "Keep this library separate?",
-      detail: "Give the connected library a fresh marker? Its books and server progress stay intact. Earlier device notes, saved pages and pending updates remain available for review. Other Yomikura clients using this server must reconnect. Use this when a restored or copied server should be treated as a different library.",
-      confirmLabel: "Separate saved data",
-    })) return;
-    setBusy(true); setError(""); setSummary("");
-    try { await separateLibrarySession(serverBaseUrl); }
-    catch (problem) { setError(problem instanceof Error ? problem.message : "This library could not be separated. Earlier data is retained."); }
+    if (disabled || move) return;
+    setError(""); setSummary("");
+    try {
+      const commit = reviewLibrarySeparation(address);
+      if (!await confirm({
+        title: "Keep this library separate?",
+        detail: "Give the connected library a fresh marker? Its books and server progress stay intact. Earlier device notes, saved pages and pending updates remain available for review. Other Yomikura clients using this server must reconnect. Use this when a restored or copied server should be treated as a different library.",
+        confirmLabel: "Separate saved data",
+      })) return;
+      setBusy(true);
+      await commit();
+    } catch {
+      setError("Library change unconfirmed. Check the active library and any pending restore before trying again.");
+    }
     finally { setBusy(false); }
   };
   return <section className="yomi-content-surface p-5">
     <h3 className="font-semibold">Keep saved reading data together</h3>
     <p className="my-3 text-sm text-slate-400">Yomikura checks a library marker before syncing. Restoring or copying a server can copy that marker too. If this is a different library using an old address, give it a fresh marker. Earlier device copies remain in Storage → Earlier saved libraries.</p>
-    <button type="button" disabled={disabled || !!move} className="yomi-button yomi-button-secondary" onClick={() => void separate()}>Separate this library’s saved data</button>
+    <button type="button" disabled={connectionStatus !== "connected" || !!move} aria-disabled={disabled || !!move} className="yomi-button yomi-button-secondary" onClick={() => void separate()}>Separate this library’s saved data</button>
     {(connectionStatus === "connected" || move) && <Suspense fallback={null}>
       <RemoteLibraryRelink address={address} disabled={disabled} move={move} retired={retired} setBusy={setBusy} />
     </Suspense>}
