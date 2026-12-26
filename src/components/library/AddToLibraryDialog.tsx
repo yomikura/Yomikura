@@ -12,7 +12,6 @@ import { ArrowRightLeft, BookOpen, Copy, Heart, Loader2, Plus, X } from "lucide-
 import { createGraphqlClient } from "../../api/graphql/client";
 import { fetchAllSources } from "../../api/library/fetchAllSources";
 import { useProgressBackend } from "../../hooks/useProgressSynchronization";
-import { getErrorMessage } from "../../api/suwayomi/errors";
 import { resolveBackendUrl } from "../../api/suwayomi/pageUrls";
 import { useModalFocus } from "../../hooks/useModalFocus";
 import { useSettingsStore } from "../../stores/useSettingsStore";
@@ -92,7 +91,12 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
     void client.invalidateQueries({ queryKey: ["library-entry-review"] });
     onSaved?.(mangaId);
     notify(copy.added, "success"); onClose();
-  }, onError: (value) => setError(value instanceof Error ? value.message : getErrorMessage(value)) });
+  }, onError: (value) => {
+    // Only show messages authored by this dialog. A server exception can
+    // contain private details, and an earlier membership write may have succeeded.
+    const message = value instanceof Error ? value.message : "";
+    setError(message === copy.stale || message === copy.similar ? message : copy.editFailed);
+  } });
   const close = () => { if (!saving.isPending) onClose(); };
   const modal = useModalFocus(!migration && !editing, close);
   const focusChoice = useRef(false);
@@ -138,6 +142,6 @@ export function AddToLibraryDialog({ mangaId, mangaTitle, onClose, onSaved }: {
       {connected && query.data && !showDuplicates && <button type="button"
         disabled={saving.isPending || !choices.isSuccess} className="yomi-text-link me-auto"
         onClick={() => { setDraft(selected); setEditing(true); }}>{copy.manage}</button>}
-      <button type="button" onClick={close} disabled={saving.isPending} className="yomi-button yomi-button-secondary">{t("cancel")}</button>{connected && choices.isSuccess && !choices.isFetching && query.data && !query.isError && (showDuplicates ? <button type="button" onClick={() => { focusChoice.current = true; setApprovedDuplicates(duplicateFingerprint(duplicates)); setError(""); }} className="yomi-button yomi-button-primary"><Plus />{copy.anyway}</button> : <button type="button" onClick={() => saving.mutate()} disabled={saving.isPending} className="yomi-button yomi-button-primary">{saving.isPending ? <Loader2 className="animate-spin" /> : <Heart />}{copy.save}</button>)}</footer>
+      <button type="button" onClick={close} disabled={saving.isPending} className="yomi-button yomi-button-secondary">{t("cancel")}</button>{connected && choices.isSuccess && (!choices.isFetching || saving.isPending) && query.data && !query.isError && (showDuplicates ? <button type="button" onClick={() => { focusChoice.current = true; setApprovedDuplicates(duplicateFingerprint(duplicates)); setError(""); }} className="yomi-button yomi-button-primary"><Plus />{copy.anyway}</button> : <button type="button" onClick={() => { if (!saving.isPending) saving.mutate(); }} aria-disabled={saving.isPending} aria-busy={saving.isPending} className="yomi-button yomi-button-primary">{saving.isPending ? <Loader2 className="animate-spin" /> : <Heart />}{copy.save}</button>)}</footer>
   </div></div>;
 }

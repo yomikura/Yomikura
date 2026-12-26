@@ -447,6 +447,8 @@ test("an append failure remains retryable without collapsing the current chapter
   const data = await fixture(page, { single: true, failNext: true });
   await expect(page.getByRole("button", { name: "Retry next chapter", exact: true })).toBeVisible();
   expect(data.metadataFetches.filter((id) => id === 13)).toHaveLength(1);
+  await expect(page.getByRole("alert").filter({ hasText: "Check your library connection" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Fixture next chapter");
   data.allowNext();
   await page.getByRole("button", { name: "Retry next chapter", exact: true }).click();
   await expect(page.locator('[data-reader-chapter="13"]')).toHaveCount(2);

@@ -65,3 +65,18 @@ it.each(["UnknownHostException","PKIX error","KCEF","Cloudflare","Failed to fetc
   expect(getErrorMessage(message)).not.toMatch(/source|extension|chapter|saved|website/i);
   expect(classifySourceProblem(message).detail).not.toMatch(/your machine|still on|sandbox|Windows|DNS to|certificate settings/i);
 });
+
+it.each([
+  [new GraphqlError({status:403}),"recovery_library_access"],
+  [new Error("Failed to fetch"),"request_connection"],
+  [new Error("HTTP 429"),"request_limit"],
+  [new Error("timed out"),"request_timeout"],
+  [new Error("internal path and private details"),"request_unknown"],
+] as const)("selects safe localized recovery without exposing diagnostic data · %s",(error,expected)=>{
+  expect(getErrorMessage(error, key => "Translated " + key)).toBe("Translated " + expected);
+  const fallback = getErrorMessage(error);
+  expect(fallback).not.toContain("internal path");
+  expect(fallback).not.toBe(expected);
+  expect(getErrorMessage(error, key => key)).toBe(fallback);
+  expect(getErrorMessage(error, () => "")).toBe(fallback);
+});

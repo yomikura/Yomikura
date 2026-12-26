@@ -284,3 +284,36 @@ for(const [language,label] of Object.entries({en:"Edit categories",de:"Kategorie
   expect(state.mutations).toEqual([]);
   expect(state.titles.get(1)?.categories).toEqual([5]);
 });
+
+
+for (const language of Object.keys(translations)) test("a lost collection reply keeps choices and never prints server details · "+language,async({page},info)=>{
+  const copy: typeof english = (await import("../../src/locales/collections/collections-"+language)).default;
+  const data=await fixture(page,false,{language});
+  let failed=true,attempts=0;
+  await page.route("**/api/graphql",async route=>{
+    if(route.request().postDataJSON().operationName==="UpdateMangaCategories"){
+      attempts++;
+      if(failed)return route.fulfill({json:{errors:[{message:"Internal failure · private-fixture-path · reader@example.invalid"}]}});
+    }
+    await route.fallback();
+  });
+  await page.goto("/manga/2");
+  await page.getByRole("button",{name:language==="en"?"Add to Library":copy.title,exact:true}).click();
+  const panel=page.getByRole("dialog",{name:copy.title,exact:true});
+  const choice=panel.getByRole("checkbox",{name:"Weekend reading",exact:true});
+  await choice.check();
+  const save=panel.getByRole("button",{name:copy.save,exact:true});
+  await save.press("Enter");
+  await expect(panel.getByRole("alert")).toHaveText(copy.editFailed);
+  await expect(panel).not.toContainText(/private-fixture-path|reader@example/);
+  await expect(choice).toBeChecked();
+  await expect(save).toBeFocused();
+  expect(data.mutations).toEqual(["library:2:true"]);
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("membership-"+language+".png")});
+  failed=false;
+  await save.press("Enter");
+  await expect(panel).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(data.mutations).toEqual(["library:2:true","categories:2"]);
+  expect(data.titles.get(2)?.categories).toEqual([5]);
+});

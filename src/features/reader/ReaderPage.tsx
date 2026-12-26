@@ -20,7 +20,7 @@ import { movedChapters, createProgressSnapshot, type ProgressSnapshot } from "./
 import { progressBackend, type ProgressBackend } from "../../api/suwayomi/backendIdentity";
 import { useActiveReadingTime } from "./useActiveReadingTime";
 import { holdChapterSync, saveProgressIntent } from "../../api/suwayomi/progressSync";
-import { loadReaderChapter, loadReaderChapterDetails, loadReaderChapterPages, type ReaderChapter } from "./readerChapter";
+import { loadReaderChapter, loadReaderChapterDetails, loadReaderChapterPages, ReaderLoadError, type ReaderChapter } from "./readerChapter";
 import { WebtoonPage } from "./WebtoonPage";
 import { useWebtoonNavigation, type ReaderCursor } from "./useWebtoonNavigation";
 import { isCurrentProgressBackend } from "../../api/suwayomi/progressSync";
@@ -237,7 +237,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
   }, [sessionToken]);
   const lastWrittenCursor = useRef("");
   const transitionTimer = useRef<ReturnType<typeof setTimeout>>();
-  const [appendError, setAppendError] = useState("");
+  const [appendError, setAppendError] = useState<string | ReaderLoadError>();
   const [appending, setAppending] = useState(false);
   const [showPagedStart, setShowPagedStart] = useState(false);
   const [reachedEnds, setReachedEnds] = useState<ReadonlySet<number>>(new Set());
@@ -619,24 +619,30 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     if (stale()) return;
     bingeLoadingRef.current = true;
     setAppending(true);
-    setAppendError("");
+    setAppendError(undefined);
     try {
       const next = await loadReaderChapter(progressTarget, nextId, signal,incognitoAtEntry);
       if (stale()) return;
       const root = streamRef.current[0];
-      if (root && (next.mangaId !== root.mangaId || next.mangaTitle !== root.mangaTitle)) throw new Error("The title changed while loading the next chapter. Reopen the reader to continue.");
+      if (root && (next.mangaId !== root.mangaId || next.mangaTitle !== root.mangaTitle)) throw new ReaderLoadError("next_changed", "The title changed while loading the next chapter. Reopen the reader to continue.");
       if(next.syncedPosition)syncResumePages.current.set(next.id,next.lastPageRead);
       setStreamChapters((prev) => prev.some((item) => item.id === nextId) ? prev : [...prev, next]);
     } catch (err) {
       if (stale()) return;
       setIsAutoScrolling(false);
-      console.error("Failed to append binge chapter:", err);
-      setAppendError(err instanceof Error && !(err as Error & { response?: unknown }).response ? err.message : getErrorMessage(err));
+      setAppendError(err instanceof ReaderLoadError ? err : getErrorMessage(err, t));
     } finally {
       bingeLoadingRef.current = false;
       setAppending(false);
     }
   }, [canJoin,profile,streamChapters, getNextSiblingId, getGap, progressTarget]);
+
+  const nextFailure = () => {
+    const cause = appendError;
+    if (!(cause instanceof ReaderLoadError)) return cause;
+    const guidance = t(cause.key);
+    return guidance === cause.key ? cause.message : guidance;
+  };
 
   const chapterEndAvailability = useCallback((streamChapter: StreamChapter) => {
     const lastKey = pageIdentity(streamChapter.id, streamChapter.pages.length - 1);
@@ -1740,7 +1746,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
             <div ref={tailAnchor} aria-hidden="true" className="h-px" />
             {appending && <div className="flex justify-center p-5"><Waiting message="wait_next" /></div>}
             {canJoin && appendError && <div role="alert" className="space-y-3 border-t border-white/10 bg-ink-950 p-5 text-center text-sm text-slate-300">
-              <p>{language === "en" ? appendError : t("reader_next_unavailable")}</p><button type="button" className="yomi-button yomi-button-secondary" onClick={(event) => { event.stopPropagation(); void appendNextBingeChapter(); }}>{t("reader_retry_next")}</button>
+              <p>{nextFailure()}</p><button type="button" className="yomi-button yomi-button-secondary" onClick={(event) => { event.stopPropagation(); void appendNextBingeChapter(); }}>{t("reader_retry_next")}</button>
             </div>}
 
             {!appending && (!appendError || !canJoin) && (endState !== "next" || !!endingGap || endingNextId!=null && movedChapters.has(endingNextId) || !infiniteChapterReading || readerPreferences.pauseBetweenChapters) && ending}
@@ -1788,7 +1794,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
             saveProgress(activeChapter,currentPage,true);
             setReachedEnds(prev=>new Set(prev).add(activeChapter.id));
           }}>{t("mark_read")}</button></div>}
-      {horizontal && canJoin && appendError && <button className="yomi-button yomi-button-secondary" onClick={()=>void appendNextBingeChapter()}>{t("reader_retry_next")}</button>}
+      {horizontal && canJoin && appendError && <div role="alert"><p>{nextFailure()}</p><button className="yomi-button yomi-button-secondary" onClick={()=>void appendNextBingeChapter()}>{t("reader_retry_next")}</button></div>}
       {readerMode !== "WEBTOON" && pageIndices.includes(endingIndex) && ending}
     </div></ReaderZoomContext.Provider>
   );

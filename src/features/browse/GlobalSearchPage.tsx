@@ -531,7 +531,7 @@ function GlobalSearchPageContent() {
 
         {activeQuery && canSearch && sourceList.isError && !sources && (
           <div role="alert" className="yomi-route-empty"><div>
-            <p>{t("sources_unavailable")} {getErrorMessage(sourceList.error)}</p>
+            <p>{t("sources_unavailable")} {getErrorMessage(sourceList.error, t)}</p>
             <button type="button" className="yomi-button yomi-button-secondary" onClick={() => void sourceList.refetch()}>{t("retry")}</button>
           </div></div>
         )}

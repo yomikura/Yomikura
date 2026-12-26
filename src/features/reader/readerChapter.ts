@@ -6,6 +6,13 @@ import { getCachedChapter, type CachedChapter } from "../../api/suwayomi/offline
 import { cachedIdentity, progressChapterIdentity, projectChapterProgress } from "../../api/suwayomi/progressSync";
 import { getProgressHead, progressHeadVersion } from "../../api/suwayomi/progressStorage";
 
+// Only locally authored guidance may pass through to the chapter boundary.
+export class ReaderLoadError extends Error {
+  constructor(readonly key: "next_changed" | "next_private" | "next_pending", message: string) {
+    super(message);
+  }
+}
+
 type LiveChapterDetails = Awaited<ReturnType<SuwayomiSdk["GetChapter"]>>["chapter"];
 type ChapterDetails = Omit<LiveChapterDetails, "url" | "realUrl" | "manga"> & {
   url?: string; realUrl?: string | null; localPath?: string; manga: { title: string; sourceId?: unknown; genre?: readonly string[] | null };
@@ -74,7 +81,7 @@ export async function loadReaderChapterPages(backend: ProgressBackend, id: numbe
         serverBaseUrl:backend.serverBaseUrl,mangaId:details.mangaId,chapterSourceOrder:details.sourceOrder,pageIndex,
       })));
     }
-    throw Error(!incognito ? "Resolve pending reading progress before opening this chapter." : "Save this chapter first to open it privately without a KOReader sync.");
+    throw new ReaderLoadError(incognito ? "next_private" : "next_pending", !incognito ? "Resolve pending reading progress before opening this chapter." : "Save this chapter first to open it privately without a KOReader sync.");
   }
   let failure: unknown;
   try {
@@ -85,7 +92,7 @@ export async function loadReaderChapterPages(backend: ProgressBackend, id: numbe
       const server = result.chapter;
       if (!server || backend.isDemo) return readerChapter(details, result.pages);
       if (server.id !== id || server.mangaId !== details.mangaId || server.sourceOrder !== details.sourceOrder) {
-        throw new Error("The chapter changed while loading its pages. Reopen the reader.");
+        throw new ReaderLoadError("next_changed", "The chapter changed while loading its pages. Reopen the reader.");
       }
       // Suwayomi can pull KOReader progress while resolving the images. Use
       // that observation, while still honoring newer or pending local writes.

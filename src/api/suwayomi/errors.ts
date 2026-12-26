@@ -163,15 +163,21 @@ export function classifySourceProblem(error: unknown): SourceProblem {
 
 // UI code must never print upstream GraphQL, Java, or network stack traces.
 // Keep the diagnostic extractor private and expose only recovery-oriented copy.
-export function getErrorMessage(error: unknown): string {
+type RecoveryKey = "recovery_library_access" | "request_connection" | "request_limit" | "request_timeout" | "request_unknown";
+
+export function getErrorMessage(error: unknown, t?: (key: RecoveryKey) => string): string {
   const problem = classifySourceProblem(error);
   // This helper also serves collection edits, notes and other writes.
   // A failed response alone cannot establish the outcome of a write.
+  const message = (key: RecoveryKey, fallback: string) => {
+    const text = t?.(key);
+    return text && text !== key ? text : fallback;
+  };
   switch (problem.kind) {
-    case "library-access": return problem.detail;
-    case "app-network": return "Check your library connection and review the current state before trying again.";
-    case "rate-limit": return "Too many requests. Wait a moment before trying again.";
-    case "timeout": return "The request timed out. Check the result before trying again.";
-    default: return "The request couldn’t be confirmed. Check the result before trying again.";
+    case "library-access": return message("recovery_library_access", problem.detail);
+    case "app-network": return message("request_connection", "Check the connection and the result before retrying.");
+    case "rate-limit": return message("request_limit", "Too many requests. Try again later.");
+    case "timeout": return message("request_timeout", "Request timed out. Check the result before retrying.");
+    default: return message("request_unknown", "The request couldn’t be confirmed. Check before retrying.");
   }
 }

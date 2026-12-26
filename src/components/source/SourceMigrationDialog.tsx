@@ -83,7 +83,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
       setReplace(initialMode === "replace" && canReplaceMigration(next, matched));
       setPhase("review");
     } catch (error) {
-      if (request === generation.current) { setFailure(previous => ({ message: error instanceof MigrationError ? error.message : getErrorMessage(error), original: previous.original === "unknown" ? "unknown" : "unchecked" })); setPhase("error"); }
+      if (request === generation.current) { setFailure(previous => ({ message: error instanceof MigrationError ? error.message : getErrorMessage(error, t), original: previous.original === "unknown" ? "unknown" : "unchecked" })); setPhase("error"); }
     }
   }, [backend, mangaId, mangaTitle, initialMode,profile,auth,originSource]);
   useEffect(() => {
@@ -135,7 +135,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
         setResults(rankCandidates(found,mangaTitle)); setPhase("results");
       }
     } catch (error) {
-      if (request === generation.current) { setFailure(previous => ({ message: getErrorMessage(error), original: previous.original === "unknown" ? "unknown" : "unchecked" })); setPhase("error"); }
+      if (request === generation.current) { setFailure(previous => ({ message: getErrorMessage(error, t), original: previous.original === "unknown" ? "unknown" : "unchecked" })); setPhase("error"); }
     } finally { if (request === generation.current) setSearching(false); }
   };
   const execute = async () => {
@@ -151,7 +151,7 @@ export default function SourceMigrationDialog({ isOpen, onClose, onEditions, man
       const completed = await executeMangaMigration(review, selected, mode, data);
       setResult(completed); setPhase("done");
     } catch (error) {
-      setFailure({ message: error instanceof MigrationError ? error.message : getErrorMessage(error), original: error instanceof MigrationError ? error.original : "unchanged" }); setPhase("error");
+      setFailure({ message: error instanceof MigrationError ? error.message : getErrorMessage(error, t), original: error instanceof MigrationError ? error.original : "unchanged" }); setPhase("error");
     } finally {
       void invalidateChapterState(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["library-duplicates"] });

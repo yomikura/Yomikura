@@ -269,7 +269,7 @@ export default function DownloadsPage() {
         {managing && <Suspense fallback={<Waiting message="wait_panel"/>}><ManageCopies key={JSON.stringify([target,activeProfileId,tab])} backend={target} server={tab===1}/></Suspense>}
       </div>}
       {tab===0&&<>{saved}<button className="dq-status" onClick={()=>{manage(false);select(1);}}>{status}</button></>}
-      {isError&&<div role="alert"><h2>{t("queue_unavailable")}</h2>{getErrorMessage(error)}<button className="yomi-button" onClick={()=>refetch()}><RefreshCw/> {t("retry")}</button></div>}
+      {isError&&<div role="alert"><h2>{t("queue_unavailable")}</h2>{getErrorMessage(error, t)}<button className="yomi-button" onClick={()=>refetch()}><RefreshCw/> {t("retry")}</button></div>}
       {tab===1&&<>
         {unavailable||isLoading?<p>{t("dq_access",{tab:t(desktop?"downloaded":"dq_device")})}</p>:<>
         <div className="dq-bar"><h2>{t("dq_by")}</h2><small>{status}</small>

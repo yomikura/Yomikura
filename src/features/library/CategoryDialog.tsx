@@ -43,7 +43,7 @@ function CategoryManager({ isOpen, onClose, categories, backend }: CategoryDialo
   }, [backend]);
   const failure = (err: unknown, fallback: string) => {
     if (err instanceof Error && (err.message === copy.libraryChanged || err.message === fallback)) return err.message;
-    return fallback + " " + getErrorMessage(err);
+    return fallback + " " + getErrorMessage(err, t);
   };
   const assertSelected = () => { if (!isSelectedLibrary(backend)) throw new Error(copy.libraryChanged); };
   const { mutate: moveCategory, isPending: moving } = useMutation({ mutationFn: async ({ id, position }: { id: number; position: number }) => {

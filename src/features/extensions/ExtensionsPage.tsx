@@ -133,7 +133,7 @@ export default function ExtensionsPage() {
       setStatusMessage({
         kind: "error",
         title: copy.refreshError,
-        detail: getErrorMessage(error),
+        detail: getErrorMessage(error, t),
       });
     },
   });
@@ -177,7 +177,7 @@ export default function ExtensionsPage() {
               ? copy.addFail
               : copy.removeFail,
         subject: variables,
-        detail: error instanceof ExtensionVerificationError ? error.message : getErrorMessage(error),
+        detail: error instanceof ExtensionVerificationError ? error.message : getErrorMessage(error, t),
       });
       invalidateExtensionData();
     },
@@ -242,7 +242,7 @@ export default function ExtensionsPage() {
       setStatusMessage({
         kind: "error",
         title: copy.batchFailed,
-        detail: getErrorMessage(error),
+        detail: getErrorMessage(error, t),
       });
     },
     onSettled: (_result, _error, extensionsToUpdate) => {

@@ -218,7 +218,7 @@ export default function HistoryPage() {
       if (!next) { notify(resume ? copy.caughtUp : copy.noNext, "info"); return; }
       navigate(`/reader/${next.id}`);
     } catch (error) {
-      if (isCurrentProgressBackend(backend)) notify(error instanceof Error && !("response" in error) ? error.message : getErrorMessage(error), "error");
+      if (isCurrentProgressBackend(backend)) notify(getErrorMessage(error, t), "error");
     } finally {
       setOpeningNextId(null);
     }
@@ -230,7 +230,7 @@ export default function HistoryPage() {
   if (backend && !visible) return <HistorySkeleton />;
   if (!query && (serverHistory.isLoading || connectionStatus === "testing") && entries.length === 0) return <HistorySkeleton />;
   if (!query && entries.length === 0 && historyError) {
-    return <EmptyHistory title={copy.unavailable} detail={t("library_check_connection")} technical={getErrorMessage(historyError)} action={<button className="yomi-button yomi-button-primary" onClick={retryHistory}>{t("welcome_retry")}</button>} />;
+    return <EmptyHistory title={copy.unavailable} detail={t("library_check_connection")} technical={getErrorMessage(historyError, t)} action={<button className="yomi-button yomi-button-primary" onClick={retryHistory}>{t("welcome_retry")}</button>} />;
   }
   const refresh = <PullRefresh label={copy.refresh} button scope={query}
     blocked={query ? copy.clear : undefined}

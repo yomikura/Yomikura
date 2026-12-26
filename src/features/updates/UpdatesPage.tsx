@@ -294,11 +294,11 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
             if (!(await writeChapterProgress(backend, chapter.id, patch)).acknowledged) awaitingSync++;
           }
           applied.push(chapter.id);
-        } catch (error) { failure ||= getErrorMessage(error); }
+        } catch (error) { failure ||= getErrorMessage(error, t); }
         report(current=>current && {...current,done:current.done+1});
       }
     } catch (error) {
-      failure ||= getErrorMessage(error);
+      failure ||= getErrorMessage(error, t);
     } finally {
       selection.remove(applied);
       if (action === "server") await queryClient.invalidateQueries({ queryKey: ["downloads"] });
@@ -338,7 +338,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
         ]);
       }
     } catch (error) {
-      notify(getErrorMessage(error), "error");
+      notify(getErrorMessage(error, t), "error");
     } finally {
       downloadRequests.current.delete(chapter.id);
       setRequesting(new Set(downloadRequests.current));
@@ -537,7 +537,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     </div>}
     {feed.isLoading && <Waiting message="loading_updates" shape="rows"/>}
     {feed.isError && <div role="alert" className="yomi-surface mb-4 p-4 text-sm text-amber-200">
-      <p>{getErrorMessage(feed.error)}</p>
+      <p>{getErrorMessage(feed.error, t)}</p>
       <button type="button" className="yomi-button yomi-button-secondary mt-3" onClick={() => void (feed.isFetchNextPageError ? feed.fetchNextPage() : feed.refetch())}>{t("retry_updates")}</button>
     </div>}
     <SpiritVisit entry={mode}>{!feed.isLoading && !feed.isError && !visible.length && <div className="yomi-surface p-6 text-center">
