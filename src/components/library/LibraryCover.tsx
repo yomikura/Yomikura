@@ -7,6 +7,23 @@ import { useVisibleImage } from "../../hooks/useVisibleImage";
 import { useCustomCover } from "../../hooks/useCustomCover";
 import { DEFAULT_BOOK_COVER, missingCoverFor } from "../../theme/palettes";
 
+// Group only finished images awaiting verification. Drop the batch before
+// starting the request. Later responses must always get a fresh check.
+const batches = new Map<string, Promise<void>>();
+export function verifyCoverBatch(scope: string, revision: number) {
+  const key = JSON.stringify([scope, revision]);
+  let pending = batches.get(key);
+  if (!pending) {
+    pending = new Promise<void>(resolve => setTimeout(resolve, 16)).then(() => {
+      batches.delete(key);
+      const [server, marker] = JSON.parse(scope);
+      return assertLibrarySession(server, marker);
+    });
+    batches.set(key, pending);
+  }
+  return pending;
+}
+
 /** Cache only covers actually viewed; page availability is managed separately. */
 export function LibraryCover({ src: requestedSource, onError, loading, cache = true, bookId, onCoverBlob, ...props }: ImgHTMLAttributes<HTMLImageElement> & {
   cache?: boolean;
@@ -54,8 +71,8 @@ export function LibraryCover({ src: requestedSource, onError, loading, cache = t
           if (response.ok && response.headers.get("content-type")?.startsWith("image/")) blob = await response.blob();
         }
         if (!blob || !scope || abort.signal.aborted) return;
-        await assertLibrarySession(serverBaseUrl, JSON.parse(scope)[1]);
-        if (abort.signal.aborted) return;
+        await verifyCoverBatch(scope, revision);
+        if (abort.signal.aborted || metadataScope(serverBaseUrl) !== scope) return;
         if (!protectedSource) reportCover.current?.(blob, abort.signal);
         await saveCover(scope, src, blob);
       } catch {
