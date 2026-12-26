@@ -311,12 +311,12 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       return backup;
     },
     onMutate: () => {
-      setBackupMessage({ kind: "info", text: "Saving and verifying the backup on this device…" });
+      setBackupMessage({ kind: "info", text: t("b_saving") });
     },
     onSuccess: (backup,{owner}) => {
       if (backupOwner()!==owner) return;
       if (normalizeCacheServerUrl(useSettingsStore.getState().serverBaseUrl) !== backup.serverBaseUrl) return;
-      setBackupMessage({ kind: "success", text: "Backup saved and verified on this device. Export started; the retained copy is available in Saved backups." });
+      setBackupMessage({ kind: "success", text: t("b_saved") });
     },
     onError: (err,{owner}) => {
       if (backupOwner()!==owner) return;
@@ -361,7 +361,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       })) return null;
       checkSelectedLibrary();
       await verifyLibraryIdentity(server, { marker });
-      setBackupMessage({ kind: "info", text: "Saving and verifying a safety backup before restore…" });
+      setBackupMessage({ kind: "info", text: t("b_preparing") });
       return restoreWithSafetyBackup(
         () => createLibraryBackup(client, server, "safety", {expectedMarker:marker,check:checkSelectedLibrary}),
         async (safetyBackup) => withRestoreLock(async () => {
@@ -370,7 +370,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
           await verifyLibraryIdentity(server, { marker });
           checkSelectedLibrary();
           if (normalizeCacheServerUrl(useSettingsStore.getState().serverBaseUrl) === normalizeCacheServerUrl(server)) {
-            setBackupMessage({ kind: "info", text: "Safety backup saved and verified. Restoring the selected file…" });
+            setBackupMessage({ kind: "info", text: t("b_uploading") });
           }
           const retainedMarker = flags.includeManga || flags.includeClientData ? undefined : marker;
           const token = beginLibraryRestore(server, retainedMarker, {profile,originalMarker:marker});
@@ -384,23 +384,22 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       );
     },
     onMutate: () => {
-      setBackupMessage({ kind: "info", text: "Checking the backup with Suwayomi…" });
+      setBackupMessage({ kind: "info", text: t("b_checking") });
     },
     onSuccess: (restored, draft) => {
       if (draft.owner !== backupOwner()) return;
       if (!restored) { setBackupMessage(null); return; }
       const { result, safetyBackup } = restored;
       if (normalizeCacheServerUrl(useSettingsStore.getState().serverBaseUrl) !== safetyBackup.serverBaseUrl) return;
-      setBackupMessage({
-        kind: result.completed ? "success" : "info",
-        text: result.completed
-          ? `Backup restored by Suwayomi${result.status?.totalManga ? ` (${result.status.mangaProgress}/${result.status.totalManga} titles processed)` : ""}. Check titles and progress for any skipped records. The safety backup is retained in Saved backups.`
-          : result.status
-            ? "Restore is still running in Suwayomi. Keep the server running. The safety backup is retained in Saved backups."
-            : "Suwayomi no longer has a restore result. Review the current library in Restore recovery. The safety backup is retained in Saved backups.",
-      });
-      if (result.completed) void queryClient.invalidateQueries();
-      if (result.completed) notify("Backup restored by Suwayomi. Check your books and progress for skipped records. Your safety copy is in Saved backups.", "success");
+      const {mangaProgress: count, totalManga: total} = result.status ?? {};
+      const summary = t(result.completed ? "b_done" : result.status ? "b_running" : "b_expired");
+      const progress = typeof count === "number" && typeof total === "number" && total > 0 && count >= 0 && count <= total
+        ? " " + t("b_count", { count, total }) : "";
+      setBackupMessage({ kind: result.completed ? "success" : "info", text: summary + progress });
+      if (result.completed) {
+        void queryClient.invalidateQueries();
+        if (!document.getElementById("backup-schedule")) notify(summary, "success");
+      }
     },
     onError: (err, draft) => {
       if (draft.owner !== backupOwner()) return;
@@ -825,7 +824,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
           {activeTab === "reader" && <ReaderSettingsPanel />}
           {activeTab === "library" && <Suspense fallback={<p role="status">{t("wait_settings")}</p>}><LibrarySettingsPanel /></Suspense>}
           {activeTab === "statistics" && (
-            <Suspense fallback={<p role="status">Opening statistics…</p>}>
+            <Suspense fallback={<p role="status">{t("statistics")}…</p>}>
               <ReadingInsights embedded />
             </Suspense>
           )}
@@ -853,7 +852,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
               pendingJobs={Object.keys(activeDownloads).length}
               storageUsage={storageUsage}
               storageQuota={storageQuota}
-              clearAll={async () => { if (!storageOwner || !isCurrentProgressBackend(storageOwner) || useSettingsStore.getState().activeProfileId!==activeProfileId) { notify("Library changed. Review storage again.", "error"); return; } await clearAll(storageOwner).catch((error) => { notify(error instanceof Error ? error.message : "Saved chapters could not be cleared.", "error"); }); }}
+              clearAll={async () => { if (!storageOwner || !isCurrentProgressBackend(storageOwner) || useSettingsStore.getState().activeProfileId!==activeProfileId) { notify(t("b_changed"), "error"); return; } await clearAll(storageOwner).catch((error) => { notify(error instanceof Error ? error.message : "Saved chapters could not be cleared.", "error"); }); }}
               deleteChapter={async chapter=>{
                 if (!storageOwner) return;
                 try {
@@ -861,7 +860,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                   await deleteCachedChapter(storageOwner.serverBaseUrl,chapter.id,storageOwner.isDemo,storageOwner.libraryId??"",{
                     expected:chapter, check:()=>{
                       if (!isCurrentProgressBackend(storageOwner) || useSettingsStore.getState().activeProfileId!==activeProfileId)
-                        throw Error("Library changed. Review storage again.");
+                        throw Error(t("b_changed"));
                     },
                   });
                   await useDownloadStore.getState().loadCachedChapters();

@@ -11,9 +11,7 @@ export type TranslationKey =
   | "completed"
   | "downloaded"
   | "auto_delete_read"
-  | "infinite_reading"
   | "portable_mode"
-  | "opds_feed"
   | "tracker_settings"
   | "extension_health"
   | "high_contrast"
@@ -32,9 +30,7 @@ const partialTranslations: Record<string, Partial<Record<TranslationKey, string>
     completed: "Completed",
     downloaded: "Downloaded",
     auto_delete_read: "Auto-delete read chapters",
-    infinite_reading: "Infinite chapter reading (webtoon)",
     portable_mode: "Portable mode (data next to app)",
-    opds_feed: "OPDS feed",
     tracker_settings: "Tracker accounts",
     extension_health: "Extension health",
     high_contrast: "High contrast mode",

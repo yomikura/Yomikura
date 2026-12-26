@@ -116,9 +116,9 @@ function App() {
       <Suspense fallback={null}><AmbientUnreadUpdates /></Suspense>
       <Suspense fallback={null}><NotificationMonitor /></Suspense>
       <Suspense fallback={null}>{isTauri() ? <DesktopLaunch /> : <BrowserExternalOpen />}</Suspense>
-      {storageWaiting && <aside className="yomi-content-surface fixed inset-x-4 bottom-24 z-50 mx-auto max-w-lg p-4 text-sm" role="status" aria-label="Saved data update">
-        <strong>Saved data update is waiting</strong>
-        <p>Close your other Yomikura tabs or windows. The update will continue here.</p>
+      {storageWaiting && <aside className="yomi-content-surface fixed inset-x-4 bottom-24 z-50 mx-auto max-w-lg p-4 text-sm" role="status" aria-label={t("b_waiting")}>
+        <strong>{t("b_waiting")}</strong>
+        <p>{t("b_tabs")}</p>
       </aside>}
       <div ref={bindWorkspace} className="contents" aria-hidden={windowed || undefined}>
       <Suspense fallback={launchScreen()}>

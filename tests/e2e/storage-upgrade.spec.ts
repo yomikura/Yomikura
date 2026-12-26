@@ -88,7 +88,7 @@ test("closing old tabs unblocks the storage upgrade and resumes saved reading", 
   // The browser reports real version changes on both earlier connections.
   await expect(oldProgress.locator("body")).toHaveAttribute("data-upgrade", "2");
   await expect(oldOffline.locator("body")).toHaveAttribute("data-upgrade", "4");
-  const notice = page.getByRole("status", { name: "Saved data update" });
+  const notice = page.getByRole("status", { name: "Saved data update is waiting", exact: true });
   await expect(notice).toContainText("Close your other Yomikura tabs or windows");
   await oldProgress.close();
   // The first upgrade finishing must not hide the second block.

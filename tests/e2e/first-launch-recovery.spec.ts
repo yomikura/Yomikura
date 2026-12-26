@@ -158,7 +158,13 @@ for(const [language,use,question,latest,timeout,unreadable] of [
   ["zh", "使用便携文件夹", "使用此便携文件夹？", "最近一次尝试", "Suwayomi 未在 75 秒内打开端口", "无法读取启动诊断。"],
 ]) test("desktop diagnostics and portable folder review stay local · "+language,async({page},info)=>{
   await desktopPreview(page,1024,768,"dark",language);
+  const requests:string[]=[];
+  page.on("request",request=>{
+    if(request.resourceType()==="script" && /\/(device|identity)-[a-z]{2}-/.test(request.url())) requests.push(request.url());
+  });
   await page.goto("/library");
+  await expect(page.locator("#main-content")).toBeVisible();
+  expect(requests).toEqual([]);
   await page.addInitScript(({language})=>{
     const serverBaseUrl="http://127.0.0.1:4567";
     localStorage.setItem("yomikura-settings",JSON.stringify({version:0,state:{
@@ -206,6 +212,8 @@ for(const [language,use,question,latest,timeout,unreadable] of [
   await diagnostics.locator("summary").press("Enter");
   await expect(diagnostics).toContainText(unreadable);
   await expect(diagnostics).not.toContainText(timeout);
+  expect(requests).toHaveLength(language==="en"?0:1);
+  if(language!=="en")expect(requests[0]).toContain("/device-"+language+"-");
   expect(await page.evaluate(()=>(window as any).deviceChecks.filter((cmd:string)=>["stop_backend","validate_library_folder"].includes(cmd)))).toEqual(["validate_library_folder"]);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.serverDataPath)).toBe("C:/Example/Original");
 });

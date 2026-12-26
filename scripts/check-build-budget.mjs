@@ -97,8 +97,8 @@ const limits = {
   restoreToolsBytes: 8 * 1024,
   pageArchiveBytes: 5 * 1024,
   coverActionsBytes: 9 * 1024,
-  libraryIdentityBytes: 5 * 1024,
-  remoteRelinkBytes: 7 * 1024,
+  libraryIdentityBytes: 7.5 * 1024, // Includes the English identity and address review fallback.
+  remoteRelinkBytes: 6 * 1024,
   supportReportBytes: 5 * 1024,
   notesToolsBytes: 10.5 * 1024, // Localized draft, conflict and unconfirmed sync states.
   // Includes review, duplicate evidence, verified progress and recovery chunks.
@@ -123,7 +123,7 @@ const limits = {
   trackerLoginBytes: 12 * 1024,
   // Release, Activity, transfers, offline availability, reading year, wait states, smart shelves, reader controls, check reports, Reading desk and keyboard help use 183 additional
   // messages. Only the selected language is loaded.
-  readingTranslationPerLanguageBytes: 107.5 * 1024, // selected language including maintenance and shortcut recovery
+  readingTranslationPerLanguageBytes: 109 * 1024, // selected language including backup and storage feedback
   setupGuideTranslationBytes: 15 * 1024,
   externalOpenAndBadgingBytes: 16 * 1024,
   // Cross-window history visibility invalidation (including storage fallback).
@@ -246,6 +246,9 @@ try {
   const largestRecovery = Math.max(...recoveryPacks.map(item => item.bytes));
   if (recoveryPacks.length !== 9 || largestRecovery > 5 * 1024) failures.push("Expected nine lazy recovery translations within 5 KiB each.");
   console.log("Largest recovery translation:", largestRecovery, "bytes");
+  const identityLanguages = javascript.filter(({file}) => /^identity-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
+  if (identityLanguages.length !== 9 || identityLanguages.some(item => item.bytes > 4.5 * 1024)) failures.push("Expected nine optional library identity language files within 4.5 KiB each.");
+  console.log("Largest library identity language:", Math.max(...identityLanguages.map(item => item.bytes)));
   const deviceLanguages = javascript.filter(({file}) => /^device-[a-z]{2}-[\w-]+\.js$/.test(path.basename(file)));
   const deviceLoader = javascript.filter(({file}) => /^useDeviceCopy-[\w-]+\.js$/.test(path.basename(file)));
   if (deviceLanguages.length !== 9 || deviceLanguages.some(item => item.bytes > 4 * 1024)) failures.push("Expected nine optional desktop language files within 4 KiB each.");
@@ -314,7 +317,7 @@ try {
   // Reviewed copy removal and book suggestions are loaded independently of the shell.
   const chapterTools = javascript.filter(({file}) => /^(BookExtras|ManageCopies|RemoveCopies|manualRemoval)-[\w-]+\.js$/.test(path.basename(file)));
   const chapterBytes = chapterTools.reduce((sum, item) => sum + item.bytes, 0);
-  const lazyToolsBytes = [...deviceLoader, ...deviceLanguages, ...importLocales, ...trackerLocales, ...syncCopy, ...syncLocales, ...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...notesPacks, ...archivePacks, ...aboutPacks, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + earlierBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
+  const lazyToolsBytes = [...identityLanguages, ...deviceLoader, ...deviceLanguages, ...importLocales, ...trackerLocales, ...syncCopy, ...syncLocales, ...preferences, ...insights, ...discover, ...discoverControls, ...privacy, ...extensions, ...migration, ...editionsPacks, ...collections, ...profilesPacks, ...duplicateTools, ...notesPacks, ...archivePacks, ...aboutPacks, ...storesPacks, ...journalPacks, ...policyPacks, ...policyPanel, ...recoveryPacks, ...backupPacks, ...backupViews].reduce((n,file)=>n+file.bytes,0) + chapterBytes + searchBytes + commandBytes + deviceRecoveryBytes + restoreToolsBytes + pageArchiveBytes + coverActionsBytes + libraryIdentityBytes + remoteRelinkBytes + supportReportBytes + notesToolsBytes + migrationToolsBytes + extensionRoutesBytes + readerChapterActionsBytes + readerImagePreviewBytes + readerImageFiltersBytes + insightsPageBytes + readerPageBytes + readerPickerBytes + settingsPageBytes + earlierBytes + historyAndDownloadsBytes + startupAttemptsBytes + portableStorageBytes + conditionalProgressBytes + libraryRoutesBytes + localImportBytes + chapterNoticeBytes + readerWakeBytes + readingTranslationsBytes + desktopLaunchBytes + browserSetupPageBytes + roomBytes + shelfBytes + bookShortcutBytes;
   // The tooltip renderer loads on the first eligible hover or keyboard focus.
   const tooltipBytes = javascript.filter(({ file }) => /^Tooltip-[\w-]+\.js$/.test(path.basename(file))).reduce((sum, item) => sum + item.bytes, 0);
   const largestJavaScript = javascript.sort((a, b) => b.bytes - a.bytes)[0];
@@ -454,7 +457,7 @@ try {
     failures.push(`Restore tools must stay lazy and fit 8 KiB including styles (${restoreToolsBytes} JS + ${restoreStyles} CSS)`);
   if (pageArchiveBytes > limits.pageArchiveBytes) failures.push(`CBZ export is ${pageArchiveBytes} bytes`);
   if (coverActionsBytes > limits.coverActionsBytes) failures.push(`Cover actions are ${coverActionsBytes} bytes`);
-  if (libraryIdentityBytes > limits.libraryIdentityBytes) failures.push(`Library identity tools are ${libraryIdentityBytes} bytes`);
+  if (!libraryIdentityBytes || libraryIdentityBytes > limits.libraryIdentityBytes) failures.push(`Library identity tools are ${libraryIdentityBytes} bytes`);
   if (remoteRelinkBytes > limits.remoteRelinkBytes) failures.push(`Remote library address tools are ${remoteRelinkBytes} bytes`);
   if (supportReportBytes > limits.supportReportBytes) failures.push(`Support report tools are ${supportReportBytes} bytes`);
   if (notesToolsBytes > limits.notesToolsBytes) failures.push(`Book note tools are ${notesToolsBytes} bytes`);

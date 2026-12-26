@@ -1,5 +1,7 @@
 export const englishReadingInterface = {
   quit_blocked: "Finish maintenance or review the restore in Backups before quitting.",
+  b_waiting: "Saved data update is waiting",
+  b_tabs: "Close your other Yomikura tabs or windows to continue.",
   sync_name: "Progress synchronization",
   sync_storage: "Progress storage is unavailable on this device.",
   welcome_background: "Opening your library in the background…",

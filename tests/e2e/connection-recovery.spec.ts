@@ -440,3 +440,65 @@ for(const when of ["review","verification","restore","readback","unchanged"]) te
   expect(writes).toHaveLength(when==="readback"?1:0);
   expect(await saved()).toBe(when==="restore"?original:changed);
 });
+
+
+for (const [language,separate,question,compare,alternate,check,different] of [
+  ["en", "Separate this library’s saved data", "Keep this library separate?", "Compare another address", "Alternate server address", "Compare library markers", "Different library marker. Keep these libraries separate."],
+  ["de", "Lesedaten dieser Bibliothek trennen", "Bibliothek getrennt halten?", "Andere Adresse vergleichen", "Alternative Serveradresse", "Kennungen vergleichen", "Unterschiedliche Kennungen. Halte diese Bibliotheken getrennt."],
+  ["es", "Separar datos de esta biblioteca", "¿Mantener esta biblioteca separada?", "Comparar otra dirección", "Dirección alternativa del servidor", "Comparar identificadores", "Identificadores diferentes. Mantén separadas las bibliotecas."],
+  ["fr", "Séparer les données de cette bibliothèque", "Garder cette bibliothèque séparée ?", "Comparer une autre adresse", "Autre adresse du serveur", "Comparer les identifiants", "Identifiants différents. Gardez ces bibliothèques séparées."],
+  ["it", "Separa i dati della libreria", "Tenere separata la libreria?", "Confronta un altro indirizzo", "Indirizzo alternativo del server", "Confronta identificativi", "Identificativi diversi. Mantieni separate le librerie."],
+  ["ja", "このライブラリのデータを分ける", "ライブラリを分けますか？", "別のアドレスと比較", "別のサーバーアドレス", "識別子を比較", "識別子が異なります。別のライブラリとして扱ってください。"],
+  ["ko", "이 서재 데이터 분리", "서재를 분리할까요?", "다른 주소 비교", "다른 서버 주소", "식별자 비교", "식별자가 다릅니다. 서재를 분리해 두세요."],
+  ["pt", "Separar dados desta biblioteca", "Manter esta biblioteca separada?", "Comparar outro endereço", "Endereço alternativo do servidor", "Comparar identificadores", "Identificadores diferentes. Mantenha as bibliotecas separadas."],
+  ["ru", "Отделить данные библиотеки", "Отделить эту библиотеку?", "Сравнить другой адрес", "Другой адрес сервера", "Сравнить идентификаторы", "Идентификаторы разные. Не объединяйте библиотеки."],
+  ["zh", "分开保存此书库的数据", "将此书库分开保存？", "比较其他地址", "其他服务器地址", "比较书库标识", "书库标识不同。请保持两个书库独立。"],
+]) test("localized identity review cancels and comparison checks only the entered address · "+language,async({page,baseURL},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const loads:string[]=[];
+  page.on("request",request=>{
+    if(request.resourceType()==="script" && /\/(identity|device)-[a-z]{2}-/.test(request.url()))loads.push(request.url());
+  });
+  const copy=(await import("../../src/locales/profiles/profiles-"+language)).default;
+  const state=await setup(page,baseURL!,"/primary",false,language);
+  const login=page.locator("details:has(> #library-login-summary)");
+  await login.getByLabel(copy.loginUser,{exact:true}).fill("test-reader");
+  await login.getByLabel(copy.loginPassword,{exact:true}).fill("fixture-password");
+  await button(page,copy.loginSubmit).press("Enter");
+  const writes:string[]=[];
+  await page.route("**/primary/api/graphql",async route=>{
+    const op=route.request().postDataJSON();
+    if(op.operationName==="YomikuraCreateLibraryIdentity")writes.push(op.operationName);
+    await route.fallback();
+  });
+  const action=button(page,separate);
+  await expect(action).toBeEnabled();
+  await action.press("Enter");
+  const review=page.getByRole("alertdialog",{name:question,exact:true});
+  await expect(review).toContainText(baseURL+"/primary");
+  await expect(review.getByRole("button").first()).toBeFocused();
+  if(language!=="en")await expect(review).not.toContainText("Give this library");
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("identity-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(action).toBeFocused();
+  const seen:string[]=[];
+  await page.context().addCookies([{name:"fixture",value:"test",url:baseURL!}]);
+  await page.route("**/alternate/api/graphql",async route=>{
+    const request=route.request();
+    expect(await request.headerValue("authorization")).toBeNull();
+    expect(await request.headerValue("cookie")).toBeNull();
+    seen.push(request.postDataJSON().operationName);
+    await route.fulfill({json:{data:{metas:{nodes:[{key:"yomikura.library.identity.v1",value:"22222222-2222-4222-8222-222222222222"}]}}}});
+  });
+  await page.getByText(compare,{exact:true}).press("Enter");
+  const input=page.getByLabel(alternate,{exact:true});
+  await input.fill(baseURL+"/alternate/");
+  await button(page,check).press("Enter");
+  await expect(page.getByText(different,{exact:true})).toBeVisible();
+  expect(loads).toHaveLength(language==="en"?0:1);
+  if(language!=="en")expect(loads[0]).toContain("/identity-"+language+"-");
+  expect(seen).toEqual(["YomikuraLibraryIdentity"]);
+  expect(writes).toEqual([]);
+  expect(state.wrong).toBe(0);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("yomikura-settings")!).state.serverBaseUrl)).toBe(baseURL+"/primary");
+});

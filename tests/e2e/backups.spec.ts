@@ -180,6 +180,7 @@ for (const restoreFails of [false, true]) {
     await page.getByRole("button", { name: "Back up and restore", exact: true }).click();
     await expect(page.getByText(restoreFails ? /Restore could not be confirmed\. The safety backup/ : /^Backup restored[ .]/).first()).toBeVisible();
     expect(state.restores).toBe(1);
+    if (!restoreFails) await expect(page.getByText(/^Backup restored[ .]/)).toHaveCount(1);
     expect(state.safetyVerifiedBeforeRestore).toBe(true);
     await expect(page.getByRole("region", { name: "Saved backups" }).getByText(/Safety copy/)).toBeVisible();
   });
@@ -719,4 +720,27 @@ test("restore decisions stay usable when the selected and fallback language file
   await expect(page.locator(".yomi-toast")).toContainText("review the restore in Backups");
   expect(state.restores).toBe(0);
   expect(state.exports).toBe(0);
+});
+
+
+for(const [language,success,create] of [
+  ["en", "Backup saved and verified on this device. Export started. Find the copy in Saved backups.", "Create & Download Backup"],
+  ["de", "Sicherung lokal gespeichert und geprüft. Export gestartet. Die Kopie liegt unter Gespeicherte Sicherungen.", "Sicherung erstellen"],
+  ["es", "Copia local guardada y verificada. Exportación iniciada. Consulta Copias guardadas.", "Crear copia"],
+  ["fr", "Sauvegarde locale vérifiée. Export lancé. Retrouvez la copie dans les sauvegardes enregistrées.", "Créer une sauvegarde"],
+  ["it", "Backup locale salvato e verificato. Esportazione avviata. La copia è nei backup salvati.", "Crea backup"],
+  ["ja", "端末に保存して確認しました。エクスポートを開始しました。保存済みバックアップで確認できます。", "バックアップを作成"],
+  ["ko", "기기에 저장하고 확인했습니다. 내보내기를 시작했습니다. 저장된 백업에서 확인하세요.", "백업 생성"],
+  ["pt", "Backup local salvo e verificado. Exportação iniciada. Veja a cópia em Backups salvos.", "Criar backup"],
+  ["ru", "Копия сохранена и проверена. Экспорт начат. См. сохранённые копии.", "Создать копию"],
+  ["zh", "已保存并验证本地备份。已开始导出。请查看已保存的备份。", "创建备份"],
+]) test("backup verification reports one local result · "+language,async({context,page})=>{
+  const state=await connectFixture(context,{language});
+  await page.goto("/settings/backup");
+  const panel=page.locator("#backup-schedule");
+  await expect(panel).toBeVisible();
+  await page.getByRole("button",{name:create,exact:true}).click();
+  await expect(page.getByText(success,{exact:true})).toHaveCount(1);
+  expect(state.exports).toBe(1);
+  expect(state.restores).toBe(0);
 });
