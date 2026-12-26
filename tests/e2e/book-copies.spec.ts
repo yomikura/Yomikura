@@ -553,3 +553,61 @@ test("Local never falls back to a server request without browser storage",async(
   expect(calls.queued).toEqual([]);
   expect(calls.deleted).toEqual([]);
 });
+
+for(const [language,filter,review,remove,stop,stopped] of [
+  ["en","Filter saved chapters","Review removal (3)","Remove from server (3)","Stop after current chapter","Stopped. Remaining chapters were not processed."],
+  ["de","Gespeicherte Kapitel filtern","Entfernen prüfen (3)","Vom Server entfernen (3)","Nach diesem Kapitel stoppen","Gestoppt. Die übrigen Kapitel wurden nicht bearbeitet."],
+  ["es","Filtrar capítulos guardados","Revisar eliminación (3)","Eliminar del servidor (3)","Parar tras este capítulo","Proceso detenido. No se procesaron los demás capítulos."],
+  ["fr","Filtrer les chapitres enregistrés","Vérifier la suppression (3)","Supprimer du serveur (3)","Arrêter après ce chapitre","Arrêt effectué. Les chapitres restants n’ont pas été traités."],
+  ["it","Filtra capitoli salvati","Controlla rimozione (3)","Rimuovi dal server (3)","Ferma dopo questo capitolo","Operazione interrotta. I capitoli rimanenti non sono stati elaborati."],
+  ["ja","保存した話を絞り込む","削除内容の確認（3）","サーバーから削除（3）","この話の後で停止","停止しました。残りの話は処理していません。"],
+  ["ko","저장한 회차 필터","삭제 검토 (3)","서버에서 삭제 (3)","현재 회차 후 중지","중지했습니다. 남은 회차는 처리하지 않았습니다."],
+  ["pt","Filtrar capítulos salvos","Revisar remoção (3)","Remover do servidor (3)","Parar após este capítulo","Operação interrompida. Os capítulos restantes não foram processados."],
+  ["ru","Фильтр сохранённых глав","Проверить удаление (3)","Удалить с сервера (3)","Остановить после этой главы","Остановлено. Остальные главы не обрабатывались."],
+  ["zh","筛选已保存的章节","检查删除内容（3）","从服务器删除（3）","处理完本章后停止","已停止。剩余章节未处理。"],
+])test("copy review keeps selection on Escape and stops before the next chapter · "+language,async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const {calls,chapters}=await setup(page,{language});
+  await page.goto("/downloads");
+  const tab=page.locator(".dq-tabs button").nth(1);
+  await tab.click();
+  const manage=page.locator(".dq button[aria-expanded=false]").first();
+  await manage.click();
+  const input=page.getByRole("searchbox",{name:filter,exact:true});
+  await input.fill("Part");
+  const list=page.locator("section").filter({has:input});
+  await expect(list.getByRole("checkbox")).toHaveCount(3);
+  for(const checkbox of await list.getByRole("checkbox").all())await checkbox.press("Space");
+  const open=button(page,review);
+  await open.press("Enter");
+  const dialog=page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  expect(calls.deleted).toEqual([]);
+  await open.press("Enter");
+  await expect(dialog).toHaveAccessibleDescription(/.+/);
+  if(language!=="en")await expect(dialog).not.toContainText(/Your books|Removing a server copy|copies_/);
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("review-"+language+".png")});
+  calls.hold=true;
+  try{
+    await button(page,remove).press("Enter");
+    await expect.poll(()=>calls.deleted).toEqual([10]);
+    await expect(dialog.locator("[tabindex='-1']").filter({has:page.getByRole("status")})).toBeFocused();
+    await page.keyboard.press("Tab");
+    const halt=button(page,stop);
+    await expect(halt).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(halt).toHaveAttribute("aria-disabled","true");
+    await expect(halt).toBeFocused();
+  }finally{calls.release()}
+  await expect(dialog.getByRole("alert")).toContainText(stopped);
+  await expect(dialog.getByRole("button")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(list.getByRole("checkbox",{checked:true})).toHaveCount(2);
+  expect(calls.deleted).toEqual([10]);
+  expect(calls.writes).toEqual([]);
+  expect(chapters[1].isDownloaded).toBe(true);
+});

@@ -30,13 +30,13 @@ export async function removeCopies({ backend, profile, targets }: Removal, choic
   const sdk = createGraphqlClient(backend.serverBaseUrl + "/api/graphql", {libraryId: backend.libraryId ?? null, signal}, backend.isDemo ? "demo" : "live");
   const deadline = () => AbortSignal.timeout(15000);
   const removed: number[] = [];
-  const failures: string[] = [];
+  const failures: { name?: string; reason: "copies_stopped" | "copies_partial" | "copies_serverError" | "copies_deviceError" }[] = [];
   let serverCount = 0, deviceCount = 0;
   for (const item of targets) {
     const server = choice !== "device" && item.server;
     const device = choice !== "server" && item.device;
     if (!server && !device) continue;
-    if (!proceed(item.name)) { failures.push("Stopped. Remaining chapters were not processed."); break; }
+    if (!proceed(item.name)) { failures.push({ reason: "copies_stopped" }); break; }
     const safe = () => {
       check();
       const active = useDownloadStore.getState().activeDownloads[item.id];
@@ -78,8 +78,8 @@ export async function removeCopies({ backend, profile, targets }: Removal, choic
       }
       removed.push(item.id);
     } catch {
-      failures.push(item.name + (remoteDone ? " · Server removed, device removal unconfirmed" :
-        server ? " · Server removal unconfirmed. No device copy removed." : " · Device removal unconfirmed"));
+      failures.push({ name: item.name, reason: remoteDone ? "copies_partial" :
+        server ? "copies_serverError" : "copies_deviceError" });
       if (signal.aborted || !isSelectedLibrary(backend) || useSettingsStore.getState().activeProfileId !== profile) break;
     }
   }

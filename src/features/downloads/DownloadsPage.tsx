@@ -222,8 +222,8 @@ export default function DownloadsPage() {
     onPin={async chapter=>{
       try {
         await setDevicePin(chapter,()=>isCurrentProgressBackend(target) && useSettingsStore.getState().activeProfileId===activeProfileId);
-        notify(chapter.pinned?"Automatic cleanup allowed again.":"Pinned on this device. Manual removal and browser storage limits still apply.","info");
-      } catch { notify("Could not update pin. Check the selected library.","error"); }
+        notify(t(chapter.pinned?"copies_unpin":"copies_pin"),"info");
+      } catch { notify(t("copies_pinError"),"error"); }
       await loadCachedChapters();
     }}
     onHold={async (id,resume)=>{
@@ -242,8 +242,8 @@ export default function DownloadsPage() {
         const {removeCopies} = await import("./manualRemoval");
         const result = await removeCopies({backend:target,profile:activeProfileId,targets:[{...chapter,server:false,device:chapter}]}, "device", new AbortController().signal);
         await loadCachedChapters();
-        if (result.failures.length) notify(result.failures[0],"error");
-      } catch (error) { notify(error instanceof Error ? error.message : "Saved chapter could not be removed.", "error"); }
+        if (result.failures.length) notify(t(result.failures[0].reason),"error");
+      } catch { notify(t("copies_unconfirmed"), "error"); }
     }
   }} />
     {recoveryError && <div role="alert" className="rounded-lg border border-amber-200/20 p-3 text-sm text-slate-300">{recoveryError}<button type="button" className="ml-3 text-yomi-jade underline" onClick={() => void restoreDownloadJobs()}>{t("dq_retry")}</button></div>}</SpiritVisit>;

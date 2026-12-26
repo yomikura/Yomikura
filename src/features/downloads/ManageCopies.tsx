@@ -1,3 +1,4 @@
+import { useTranslation } from "../../hooks/useTranslation";
 import { matchesCopy } from "./manualRemoval";
 import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import RemoveCopies from "./RemoveCopies";
 import type { CopyTarget, Removal } from "./manualRemoval";
 
 export default function ManageCopies({backend, server}: {backend: ProgressBackend; server: boolean}) {
+  const {t} = useTranslation();
   const {activeProfileId: profile, connectionStatus} = useSettingsStore();
   const {cachedChapters} = useDownloadStore();
   const [review, setReview] = useState<Removal>();
@@ -43,26 +45,30 @@ export default function ManageCopies({backend, server}: {backend: ProgressBacken
     return [...targets.values()].filter(c => (c.mangaTitle+" "+c.name).toLowerCase().includes(filter.trim().toLowerCase()));
   }, [cachedChapters,remote.data,server,filter]);
   const targets = rows.filter(c => selected.includes(c.id));
-  if (server && !enabled) return <p>Reconnect to manage server downloads.</p>;
-  return <section className="yomi-surface my-4 space-y-3 p-4">
-    <h2 className="font-display text-2xl">{server ? "Server downloads" : "Device copies"}</h2>
-    <input type="search" className="yomi-field w-full" aria-label="Filter saved chapters" placeholder="Find a book or chapter…" value={filter} onChange={e=>{search(e.target.value);select([]);}}/>
-    {server && remote.isPending ? <p role="status">Checking downloads…</p> : server && remote.isError ?
-      <button className="yomi-text-link" onClick={()=>void remote.refetch()}>Couldn’t check server downloads. Retry</button> :
+  return <>
+    {server && !enabled ? <p role="status">{t("copies_net")}</p> : <section className="yomi-surface my-4 space-y-3 p-4">
+    <h2 className="font-display text-2xl">{t(server ? "copies_server" : "copies_device")}</h2>
+    <input type="search" className="yomi-field w-full" dir="auto" aria-label={t("copies_filter")} placeholder={t("copies_find")} value={filter} onChange={e=>{search(e.target.value);select([]);}}/>
+    {server && remote.isPending ? <p role="status">{t("copies_loading")}</p> : server && remote.isError ?
+      <button className="yomi-text-link" onClick={()=>void remote.refetch()}>{t("copies_failed")}</button> :
       <>
         <div className="max-h-72 overflow-auto">
           {rows.map(c => <label key={c.id} className="flex min-h-12 items-center gap-3 border-b border-white/10 text-sm">
             <input type="checkbox" checked={selected.includes(c.id)} onChange={e => select(e.target.checked ? [...selected,c.id] : selected.filter(id=>id!==c.id))}/>
-            <span className="min-w-0 break-words">{c.mangaTitle} · {c.name} {c.scanlator}</span>
+            <span className="min-w-0 break-words"><bdi>{c.mangaTitle}</bdi> · <bdi>{c.name}</bdi> <bdi>{c.scanlator}</bdi></span>
           </label>)}
-          {!rows.length && <p>No matching saved chapters in this list.</p>}
+          {!rows.length && <p role="status">{t("copies_empty")}</p>}
         </div>
         <div className="flex flex-wrap gap-3">
-          {server && remote.hasNextPage && <button className="yomi-text-link" disabled={remote.isFetching} onClick={()=>void remote.fetchNextPage()}>Load more chapters</button>}
-          <button className="yomi-text-link" disabled={!rows.length} onClick={()=>select(targets.length===rows.length?[]:rows.map(c=>c.id))}>{targets.length===rows.length && rows.length ? "Deselect all" : "Select listed"}</button>
-          <button className="yomi-button yomi-button-secondary" disabled={!targets.length} onClick={()=>setReview({backend,profile,targets})}>Review removal ({targets.length})</button>
+          {server && remote.hasNextPage && <button className="yomi-text-link" disabled={remote.isFetching} onClick={()=>void remote.fetchNextPage()}>{t("copies_more")}</button>}
+          <button className="yomi-text-link" disabled={!rows.length} onClick={()=>select(targets.length===rows.length?[]:rows.map(c=>c.id))}>{t(targets.length===rows.length && rows.length ? "copies_clear" : "copies_select")}</button>
+          <button className="yomi-button yomi-button-secondary" disabled={!targets.length} onClick={()=>setReview({backend,profile,targets})}>{t("copies_review",{count:targets.length})}</button>
         </div>
       </>}
-    {review && <RemoveCopies review={review} close={()=>{setReview(undefined);select([]);}}/>}
-  </section>;
+    </section>}
+    {review && <RemoveCopies review={review} close={removed=>{
+      setReview(undefined);
+      if (removed?.length) select(ids=>ids.filter(id=>!removed.includes(id)));
+    }}/>}
+  </>;
 }
