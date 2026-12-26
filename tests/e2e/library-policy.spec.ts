@@ -382,6 +382,7 @@ for (const [language,activity,toggle,stop] of [
   await times.first().fill("23:30");
   await times.last().fill("06:00");
   await expect(region.getByRole("progressbar")).toHaveAttribute("aria-valuenow","1");
+  await expect(page.getByRole("button",{name:stop,exact:true})).toHaveCount(1);
   const button=region.getByRole("button",{name:stop,exact:true});
   try{
     await button.press("Enter");

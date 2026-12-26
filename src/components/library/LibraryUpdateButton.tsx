@@ -11,7 +11,7 @@ export function LibraryUpdateButton({ showLastCheck = false, compact = false, pr
 }) {
   const {t,language} = useTranslation();
   const backend = useProgressBackend();
-  const { isRunning, isStarting, isStopping, finishedJobs, totalJobs, startedAt, startUpdate, canUpdate, stopUpdate, error, statusError, retryStatus, statusLoading } =
+  const { isRunning, isStarting, finishedJobs, totalJobs, startedAt, startUpdate, canUpdate, error, statusError, retryStatus, statusLoading } =
     useLibraryUpdate();
 
   const sdk = useMemo(() => {
@@ -39,7 +39,9 @@ export function LibraryUpdateButton({ showLastCheck = false, compact = false, pr
   const title = t("check_chapters") + (intervalLabel ? " "+t("lib_interval",{time:intervalLabel}) : "");
 
   return (
-    <div className="flex flex-wrap items-center gap-2"><button
+    <div className="flex flex-wrap items-center gap-2">
+    {/* The persistent activity notice owns progress and cancellation across routes. */}
+    {(!isRunning || global) && <button
       type="button"
       onClick={() => startUpdate()}
       disabled={!canUpdate}
@@ -54,8 +56,8 @@ export function LibraryUpdateButton({ showLastCheck = false, compact = false, pr
         <RefreshCw className="h-3.5 w-3.5" />
       )}
       {(!compact || isStarting || isRunning) && <span>{label}</span>}
-    </button>{isRunning && <button type="button" className="yomi-button yomi-button-secondary" disabled={isStopping} onClick={stopUpdate}>{isStopping ? t("lib_stopping") : t("lib_stop")}</button>}
-    {statusError && <button type="button" className="yomi-text-link text-xs" onClick={retryStatus}>{t("lib_status_retry")}</button>}
+    </button>}
+    {!isRunning && statusError && <button type="button" className="yomi-text-link text-xs" onClick={retryStatus}>{t("lib_status_retry")}</button>}
     {error && <span className="text-xs text-red-400" role="alert">{t("lib_refresh_error")}</span>}
     {showLastCheck && startedAt && <p className="!my-0 text-xs text-slate-400" role="status">
       {t("lib_last")}{" "}<time dateTime={new Date(startedAt).toISOString()}>{new Date(startedAt).toLocaleString(language)}</time>
