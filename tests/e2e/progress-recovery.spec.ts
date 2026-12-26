@@ -217,7 +217,9 @@ test("a reset from another tab survives a delayed completion acknowledgement", a
   expect(servers[first].read).toBe(false);
 });
 
-for (const useSaved of [true, false]) test(`competing server progress requires an explicit choice (use saved=${useSaved})`, async ({ context, page }) => {
+for (const failLookup of [false, true]) for (const useSaved of [true, false]) test(
+  `competing server progress requires an explicit choice (use saved=${useSaved})` + (failLookup ? " after a failed review" : ""),
+  async ({ context, page }) => {
   const servers = states();
   const writes = await configure(context, servers);
   await seedCache(page);
@@ -232,8 +234,40 @@ for (const useSaved of [true, false]) test(`competing server progress requires a
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("status", { name: "Progress synchronization" })).toContainText("changed on the server");
   expect(writes).toEqual([]);
-  await page.getByRole("button", { name: useSaved ? "Use saved progress" : "Keep server progress", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: useSaved ? "Use saved progress" : "Keep server progress", exact: true }).click();
+  const name = useSaved ? "Use saved progress" : "Keep server progress";
+  const choose = async () => {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
+  };
+  if (failLookup) {
+    // Inspect transient notifications too. A negative assertion by itself
+    // can pass after a diagnostic has already disappeared.
+    await page.evaluate(() => {
+      new MutationObserver(records => {
+        for (const record of records) for (const node of Array.from(record.addedNodes)) {
+          if (/private-history-path|user@example/.test(node.textContent ?? "")) document.body.dataset.leaked = "yes";
+        }
+        if (/private-history-path|user@example/.test(document.body.innerText)) document.body.dataset.leaked = "yes";
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    let refused = 0;
+    const rejectLookup = async (route: import("@playwright/test").Route) => {
+      if (route.request().postDataJSON().operationName !== "GetChapter") return route.fallback();
+      refused++;
+      await route.fulfill({ json: { errors: [{ message: "private-history-path user@example.invalid" }] } });
+    };
+    await page.route("**/api/graphql", rejectLookup);
+    await choose();
+    await expect(page.getByText("Couldn’t confirm the reading position. Review progress again.", { exact: true })).toBeVisible();
+    expect(await page.locator("body").getAttribute("data-leaked")).toBeNull();
+    expect(refused).toBe(1);
+    expect(writes).toEqual([]);
+    expect(servers[first].page).toBe(2);
+    expect((await storedProgress(page))?.patch.lastPageRead).toBe(1);
+    await expect(fullPage(page, 2)).toHaveCSS("opacity", "1");
+    await page.unroute("**/api/graphql", rejectLookup);
+  }
+  await choose();
   await expect.poll(() => servers[first].page).toBe(useSaved ? 1 : 2);
   await expect(page.getByRole("status", { name: "Progress synchronization" })).toHaveCount(0);
 });

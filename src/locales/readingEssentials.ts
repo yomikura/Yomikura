@@ -24,6 +24,8 @@ export default {
   sync_disk: "Reading progress could not be saved on this device. Check storage and retry before closing the reader.",
   reader_retry_progress: "Retry saving progress",
   reader_reopen_chapter: "Reopen chapter",
+  action_sync: "Couldn’t confirm the reading position. Review progress again.",
+  action_tracker: "Tracker retries changed. Review them again.",
   sync_retry: "Retry sync",
   sync_wait: "Progress saved on this device · {count} pending",
   sync_track: "Tracker sync pending · {count}",

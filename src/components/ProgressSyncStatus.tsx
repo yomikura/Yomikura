@@ -26,7 +26,11 @@ function ConflictActions({ operation }: { operation: ProgressOperation }) {
       await resolveProgressConflict(operation.backend, operation.chapter.chapterId, saved, operation.sequence);
       if (pathname.startsWith("/reader/")) window.location.reload();
     }
-    catch (error) { notify(error instanceof Error ? error.message : t("action_sync"), "error"); }
+    catch {
+      // A failed lookup may include private server details. The pending
+      // choice stays available until the operation is confirmed.
+      notify(t("action_sync"), "error");
+    }
   };
   return <div className="mt-1 flex flex-wrap gap-x-3">
     <button type="button" className="font-semibold text-yomi-jade underline" onClick={() => void resolve(true)}>{t("sync_device")}</button>
@@ -78,7 +82,7 @@ export function ProgressSyncStatus({ chapter, activity }: { chapter?: number; ac
       {!activity && trackerError && <button type="button" className="ml-3 mt-1 font-semibold text-slate-300 underline" onClick={() => void (async () => {
         if (!await confirm({ title: t("sync_stop"), detail: t("sync_stop_detail"), confirmLabel: t("sync_stop") })) return;
         try { await dismissTracking(backend, tracking); await status.refetch(); }
-        catch (error) { notify(error instanceof Error ? error.message : t("action_tracker"), "error"); }
+        catch { notify(t("action_tracker"), "error"); }
       })()}>{t("sync_stop")}</button>}
     </>}
   </div>;

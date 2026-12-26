@@ -76,8 +76,6 @@ export default {
   action_below: "Select from here down",
   action_retry: "Retry this chapter?",
   action_queue: "Save unconfirmed. Refresh Downloads and check storage before retrying.",
-  action_sync: "Couldn’t confirm the reading position. Review progress again.",
-  action_tracker: "Tracker retries changed. Review them again.",
   action_chapter: "Chapter change unconfirmed. Refresh the book before retrying.",
   action_exported: "Books exported · {count}",
   action_exportError: "Export failed. Check the library and try again.",
