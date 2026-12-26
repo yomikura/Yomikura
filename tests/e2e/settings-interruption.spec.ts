@@ -137,3 +137,44 @@ for (const desktop of [false,true]) for(const damage of ["unknown settings versi
   expect(await page.evaluate(()=>(window as any).checkVersion())).toEqual({unchanged:true,calls:[]});
   expect(network).toEqual([]);
 });
+
+
+for(const [language,version,endpoint,reload] of [
+  ["de", "Diese Version kann deine Einstellungen nicht lesen. Öffne die Version, die sie gespeichert hat.", "Die Bibliotheksadresse fehlt. Stelle vor dem Neuladen eine vollständige Einstellungskopie wieder her.", "Seite neu laden"],
+  ["es", "Esta versión no puede leer tus ajustes. Abre la versión que los guardó.", "Falta la dirección de la biblioteca. Restaura una copia completa de los ajustes antes de recargar.", "Recargar página"],
+  ["fr", "Cette version ne peut pas lire vos réglages. Ouvrez la version qui les a enregistrés.", "L’adresse de la bibliothèque manque. Restaurez une copie complète des réglages avant de recharger.", "Recharger la page"],
+  ["it", "Questa versione non può leggere le impostazioni. Apri la versione che le ha salvate.", "Manca l’indirizzo della libreria. Ripristina una copia completa delle impostazioni prima di ricaricare.", "Ricarica la pagina"],
+  ["ja", "このバージョンでは設定を読み込めません。設定を保存したバージョンで開いてください。", "ライブラリのアドレスがありません。設定の完全なコピーを復元してから再読み込みしてください。", "再読み込み"],
+  ["ko", "이 버전은 설정을 읽을 수 없습니다. 설정을 저장한 버전으로 여세요.", "서재 주소가 없습니다. 전체 설정 사본을 복원한 뒤 다시 로드하세요.", "다시 불러오기"],
+  ["pt", "Esta versão não consegue ler as configurações. Abra a versão que as salvou.", "Falta o endereço da biblioteca. Restaure uma cópia completa das configurações antes de recarregar.", "Recarregar página"],
+  ["ru", "Эта версия не может прочитать настройки. Откройте версию, в которой они сохранены.", "Нет адреса библиотеки. Восстановите полную копию настроек и перезагрузите приложение.", "Обновить"],
+  ["zh", "此版本无法读取设置。请使用保存设置时的版本打开。", "缺少书库地址。请先恢复完整的设置副本，再重新加载。", "重新加载"],
+]) test("display language survives a blocked startup without loading the profile · "+language,async({page},info)=>{
+  const calls:string[]=[];
+  await page.route("**/api/graphql",route=>{calls.push(route.request().url());return route.abort()});
+  await page.addInitScript(language=>{
+    const state={language,activeProfileId:"remote",profiles:[{id:"remote",url:"https://example.invalid"}]};
+    const snapshot=JSON.stringify({version:sessionStorage.getItem("missing")?0:1,state});
+    localStorage.setItem("yomikura-settings",snapshot);
+    (window as any).preserved=()=>localStorage.getItem("yomikura-settings")===snapshot;
+  },language);
+  await page.goto("/library");
+  await expect(page.getByRole("alert")).toHaveText(version);
+  await expect(page.getByRole("main")).toHaveAttribute("lang",language);
+  expect(await page.evaluate(()=>(window as any).preserved())).toBe(true);
+  await page.evaluate(()=>sessionStorage.setItem("missing","1"));
+  await page.getByRole("button",{name:reload,exact:true}).press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(endpoint);
+  expect(await page.evaluate(()=>(window as any).preserved())).toBe(true);
+  expect(calls).toEqual([]);
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("recovery-"+language+".png")});
+});
+
+test("display language survives as English fallback when both dictionaries are missing",async({page})=>{
+  await page.route(/\/reading-(de|en)-[^/]+\.js$/,route=>route.abort());
+  await page.addInitScript(()=>localStorage.setItem("yomikura-settings",JSON.stringify({version:1,state:{language:"de"}})));
+  await page.goto("/library");
+  await expect(page.getByRole("alert")).toContainText("version that saved them");
+  await expect(page.getByRole("main")).toHaveAttribute("lang","en");
+  await expect(page.getByRole("button",{name:"Reload page"})).toBeVisible();
+});

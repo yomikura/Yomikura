@@ -89,7 +89,7 @@ function AppTooltips() {
 const mountApp = () => ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter basename={new URL(document.baseURI).pathname}>
-      <App />
+      <App initialLanguage={initialLanguage} />
       <AppTooltips />
     </BrowserRouter>
   </React.StrictMode>,

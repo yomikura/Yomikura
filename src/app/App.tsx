@@ -11,7 +11,7 @@ import { useBlockedStorageUpgrades } from "../api/suwayomi/deviceDatabase";
 import { useTranslation } from "../hooks/useTranslation";
 import { startRoutes } from "../stores/navigationPreferences";
 import { isTauri, useSettingsStore } from "../stores/useSettingsStore";
-import type { TranslationKey } from "../locales/translations";
+import { extraReadingCopy, translate, type TranslationKey } from "../locales/translations";
 
 const AppShell = lazy(() => import("../components/layout/AppShell"));
 const SettingsPage = lazy(() => import("../pages/SettingsPage"));
@@ -150,14 +150,17 @@ function App() {
   );
 }
 
-export default function Startup() {
+export default function Startup({ initialLanguage = "en" }: { initialLanguage?: string }) {
   const issue = useSettingsStore(state => state.settingsReadFailed);
-  return issue ? <AccessFailure issue={issue} /> : <App />;
+  return issue ? <AccessFailure issue={issue} language={initialLanguage} /> : <App />;
 }
 
-function AccessFailure({ issue }: { issue: TranslationKey }) {
-  const { t } = useTranslation();
-  return <main className="yomi-launch">
+function AccessFailure({ issue, language }: { issue: TranslationKey; language: string }) {
+  // The normal store is deliberately unhydrated. Use the language pack that
+  // was loaded before mount, including the emergency English fallback.
+  const copy = extraReadingCopy(language);
+  const t = (key: TranslationKey) => translate(language, key, copy);
+  return <main lang={language !== "en" && copy !== extraReadingCopy("en") ? language : "en"} className="yomi-launch">
     <section className="yomi-content-surface max-w-md p-6">
       <p role="alert">{t(issue)}</p>
       <button type="button" className="yomi-button yomi-button-primary mt-4" onClick={() => location.reload()}>{t("screen_reload")}</button>
