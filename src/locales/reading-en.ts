@@ -1,3 +1,4 @@
+import { restoreEnglish } from "./restoreEnglish";
 import { alertPrompts } from "./alertPrompts";
 import alertCopy from "./alerts/en.json";
 export default {
@@ -42,6 +43,7 @@ export default {
   copies_unpin: "Automatic cleanup allowed again.",
   copies_pinError: "Could not update pin. Check the selected library.",
   copies_clearPage: "Clear page progress",
+  ...restoreEnglish,
   dq_device: "This device",
   dq_saved: "{count} saved",
   dq_empty: "Server queue is clear",

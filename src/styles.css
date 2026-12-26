@@ -456,7 +456,7 @@ html:has(.yomi-settings-backdrop) { overflow: hidden; scrollbar-gutter: auto; }
 .yomi-dialog-icon.is-danger { border-color: rgba(var(--yomi-signature), .28); color: rgb(var(--yomi-signature)); background: rgba(var(--yomi-signature), .08); }
 .yomi-dialog-icon svg { width: 19px; height: 19px; }
 .yomi-dialog-copy h2 { margin: 0; color: var(--text-strong); font-size: 19px; font-weight: 700; letter-spacing: -.025em; }
-.yomi-dialog-copy p { margin: 9px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
+.yomi-dialog-copy p { white-space: pre-line; overflow-wrap: anywhere; margin: 9px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
 .yomi-dialog-input { width: 100%; margin-top: 16px; border: 1px solid rgba(239, 234, 226, .16); border-radius: 10px; background: rgba(9, 10, 12, .8); color: rgb(244, 240, 234); padding: 12px 14px; font-size: 14px; outline: none; }
 .yomi-dialog-input:focus-visible { border-color: rgb(var(--yomi-signature)); box-shadow: 0 0 0 3px rgba(var(--yomi-signature), .16); }
 .yomi-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }

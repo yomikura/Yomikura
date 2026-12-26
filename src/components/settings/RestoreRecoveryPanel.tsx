@@ -1,9 +1,12 @@
+import { useTranslation } from "../../hooks/useTranslation";
+import { extraReadingCopy } from "../../locales/translations";
+import { restoreEnglish } from "../../locales/restoreEnglish";
 import { SettingsActivity } from "./SettingsActivity";
 import { backupOwner, checkBackupOwner } from "../../api/suwayomi/backupOwner";
 import { useDesktopAuthRevision } from "../../api/suwayomi/desktopAuth";
 import { readLibraryIdentity } from "../../api/suwayomi/libraryIdentity";
 import { RestoreReviewNeeded, RestoreBusy, withRestoreLock, RESTORE_STORAGE_KEY } from "../../api/suwayomi/restoreIdentity";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsMutating } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useSettingsStore } from "../../stores/useSettingsStore";
@@ -13,17 +16,7 @@ import { validateServerBaseUrl } from "../../config/server";
 import { useFeedback } from "../ui/FeedbackProvider";
 import { RESTORE_BACKUP_MUTATION_KEY } from "./backupRestore";
 
-const messages = {
-  changed: "The library identity changed. Check the server and your safety copy before keeping the current library.",
-  checking: "Checking restore status…",
-  busy: "Another tab is reviewing a restore. Device updates remain paused.",
-  running: "Suwayomi is restoring your library. Device updates are paused until completion is confirmed.",
-  unconfirmed: "The restore upload was not confirmed. Check the current library and Suwayomi before resuming. Your safety copy is retained.",
-  expired: "Suwayomi no longer has a result for this restore. Device updates remain paused while you review the current library. Your safety copy is retained.",
-  failed: "Suwayomi reported that the restore failed. Review the current library before resuming updates. Your safety copy is retained.",
-  unreachable: "Restore status could not be checked. Device updates remain paused. Reconnect and check again. Your safety copy is retained.",
-};
-type RecoveryState = keyof typeof messages;
+type RecoveryState = "changed" | "checking" | "busy" | "running" | "unconfirmed" | "expired" | "failed" | "unreachable";
 
 async function fetchRestoreStatus(server: string, id: string, signal = AbortSignal.timeout(10000)) {
   const client = createGraphqlClient(`${server.replace(/\/+$/, "")}/api/graphql`, undefined, "live");
@@ -53,6 +46,12 @@ async function resumeLibrary(server: string, token: string, owner:string, review
 export function RestoreRecoveryPanel() {
   const { serverBaseUrl, mockMode, activeProfileId, profiles } = useSettingsStore();
   useDesktopAuthRevision();
+  const {language} = useTranslation();
+  const copy = extraReadingCopy(language);
+  const label = (key: keyof typeof restoreEnglish) => copy?.[key] ?? restoreEnglish[key];
+  // Language loading must not cancel or restart a restore status request.
+  const completion = useRef("");
+  completion.current = label("rr_completed");
   const owner=backupOwner();
   const { confirm, notify } = useFeedback();
   const uploading = useIsMutating({ mutationKey: RESTORE_BACKUP_MUTATION_KEY }) > 0;
@@ -109,7 +108,7 @@ export function RestoreRecoveryPanel() {
         if (active.signal.aborted) return;
         if (status?.state === "SUCCESS") {
           if (detached) {update("changed"); return;}
-          if (await resumeLibrary(serverBaseUrl, token,owner)) notify("Suwayomi finished processing. Verify your books and progress. Your safety copy is retained.", "success");
+          if (await resumeLibrary(serverBaseUrl, token,owner)) notify(completion.current, "success");
         } else {
           update(status === null ? "expired" : status.state === "FAILURE" ? "failed" : "running");
         }
@@ -128,7 +127,7 @@ export function RestoreRecoveryPanel() {
   }, [token, jobId, uploading, recovering, revision, serverBaseUrl, notify, owner, wrongProfile, detached]);
 
   if (!token) return null;
-  if (wrongProfile && !detached) return <SettingsActivity><p role="status">Switch to the profile that started this restore to review it. Device updates remain paused.</p></SettingsActivity>;
+  if (wrongProfile && !detached) return <SettingsActivity><p role="status">{label("rr_wrong")}</p></SettingsActivity>;
   const state = !uploading && recovery?.token === token ? recovery.state : detached ? "changed" : "checking";
   const reviewAvailable = state === "changed" || state === "unconfirmed" || state === "expired" || state === "failed";
 
@@ -140,11 +139,11 @@ export function RestoreRecoveryPanel() {
       checkBackupOwner(owner);
 
       const accepted = await confirm({
-        title: "Keep the current library?",
-        detail: (detached ? "The original profile is no longer available. Review this address before changing ownership. " : "") +
-          (!marker ? "The current library has no marker. Keeping it will create a new identity. " : "") +
-          serverBaseUrl + " — Check in Suwayomi that no restore is running and that this is the library you intend to keep. Your safety copy will remain available when device updates resume.",
-        confirmLabel: "Keep current library",
+        title: label("rr_question"),
+        detail: [detached && label("rr_detached"), !marker && label("rr_marker"),
+          "\u2066" + serverBaseUrl + "\u2069", label("rr_detail")].filter(Boolean).join("\n"),
+        confirmLabel: label("rr_confirm"),
+        cancelLabel: copy?.cancel ?? "Cancel",
       });
       if (!accepted || !isCurrentRestore(serverBaseUrl, token)) return;
       checkBackupOwner(owner);
@@ -156,7 +155,7 @@ export function RestoreRecoveryPanel() {
         setRecovery({ token, state: "running" });
         return;
       }
-      if (await resumeLibrary(serverBaseUrl, token,owner,marker??null)) notify("Current library retained. Earlier device data and the safety copy are available for review.", "success");
+      if (await resumeLibrary(serverBaseUrl, token,owner,marker??null)) notify(label("rr_kept"), "success");
     } catch (error) {
       setRecovery({ token, state: error instanceof RestoreBusy ? "busy" : error instanceof RestoreReviewNeeded ? "changed" : "unreachable" });
     } finally {
@@ -164,13 +163,13 @@ export function RestoreRecoveryPanel() {
     }
   };
 
-  return <SettingsActivity><section className="yomi-content-surface mb-5 p-5" aria-label="Restore recovery">
-    <h3 className="font-semibold">Restore needs confirmation</h3>
-    <p role="status" className="my-3 text-sm text-slate-400">{messages[state]}</p>
+  return <SettingsActivity><section className="yomi-content-surface mb-5 p-5" aria-label={label("rr_region")}>
+    <h3 className="font-semibold">{label("rr_heading")}</h3>
+    <p role="status" className="my-3 text-sm text-slate-400">{label(`rr_${state}`)}</p>
     <div className="flex flex-wrap items-center gap-3">
-      <button className="yomi-button yomi-button-secondary" disabled={uploading || recovering} onClick={() => setRevision((value) => value + 1)}>Check restore status</button>
-      {reviewAvailable && <button className="yomi-button yomi-button-secondary" disabled={recovering} onClick={() => void keepCurrentLibrary()}>Keep current library and resume</button>}
-      <Link className="yomi-text-link" to="/settings/backup">Open backups</Link>
+      <button className="yomi-button yomi-button-secondary" disabled={uploading || recovering} onClick={() => setRevision((value) => value + 1)}>{label("rr_check")}</button>
+      {reviewAvailable && <button className="yomi-button yomi-button-secondary" aria-disabled={recovering} onClick={() => void keepCurrentLibrary()}>{label("rr_keep")}</button>}
+      <Link className="yomi-text-link" to="/settings/backup">{label("rr_open")}</Link>
     </div>
   </section></SettingsActivity>;
 }

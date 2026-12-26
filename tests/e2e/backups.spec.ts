@@ -647,3 +647,76 @@ test("backup views load only when needed and label saved data without sending it
   expect(state.exports).toBe(1);
   expect(state.validations + state.restores).toBe(0);
 });
+
+for(const [language,region,keep,missing,question] of [
+  ["en","Restore recovery","Keep current library and resume","The original profile is no longer available. Check the address before changing ownership.","Keep the current library?"],
+  ["de","Wiederherstellung prüfen","Aktuelle Bibliothek behalten und fortsetzen","Das ursprüngliche Profil ist nicht mehr verfügbar. Prüfe vor der Neuzuordnung die Adresse.","Aktuelle Bibliothek behalten?"],
+  ["es","Revisión de restauración","Conservar biblioteca actual y reanudar","El perfil original ya no está disponible. Revisa la dirección antes de cambiar el propietario.","¿Conservar la biblioteca actual?"],
+  ["fr","Suivi de restauration","Conserver la bibliothèque actuelle et reprendre","Le profil d’origine est indisponible. Vérifiez l’adresse avant de changer de propriétaire.","Conserver la bibliothèque actuelle ?"],
+  ["it","Verifica ripristino","Mantieni libreria attuale e riprendi","Il profilo originale non è più disponibile. Controlla l’indirizzo prima di cambiare proprietario.","Mantenere la libreria attuale?"],
+  ["ja","復元の確認","現在のライブラリを保持して再開","元のプロファイルは使えません。所有者の変更前にアドレスを確認してください。","現在のライブラリを保持しますか？"],
+  ["ko","복원 검토","현재 서재 유지 후 재개","원래 프로필을 사용할 수 없습니다. 소유자를 변경하기 전에 주소를 확인하세요.","현재 서재를 유지할까요?"],
+  ["pt","Revisão da restauração","Manter biblioteca atual e retomar","O perfil original não está disponível. Confira o endereço antes de mudar o proprietário.","Manter a biblioteca atual?"],
+  ["ru","Проверка восстановления","Оставить текущую библиотеку и продолжить","Исходный профиль недоступен. Проверьте адрес перед сменой владельца.","Оставить текущую библиотеку?"],
+  ["zh","恢复检查","保留当前书库并继续","原配置已不可用。更改所有者前请检查地址。","保留当前书库？"],
+]) test("cancel restore ownership review without replay or unlocking · "+language,async({context,page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const state=await connectFixture(context,{language});
+  const token="44444444-4444-4444-8444-444444444444";
+  await page.addInitScript(({backend,marker,token})=>{
+    localStorage.setItem("yomikura-library-restores-v1",JSON.stringify({[backend]:{
+      profile:"removed",token,originalMarker:marker,
+    }}));
+  },{backend,marker:state.marker,token});
+  await page.goto("/settings/backup");
+  const panel=page.getByRole("region",{name:region,exact:true});
+  const action=panel.getByRole("button",{name:keep,exact:true});
+  await action.press("Enter");
+  const review=page.getByRole("alertdialog",{name:question,exact:true});
+  await expect(review).toContainText(missing);
+  await expect(review).toContainText(backend);
+  await expect(review.getByRole("button").first()).toBeFocused();
+  if(language!=="en")await expect(review).not.toContainText(/Keep current library|Check that this|rr_/);
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("restore-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+  await expect(action).toBeFocused();
+  await expect(action).toBeEnabled();
+  await page.evaluate(()=>{window.dispatchEvent(new Event("yomikura:quit-blocked"))});
+  const notice=page.locator(".yomi-toast");
+  await expect(notice).toHaveAttribute("role","status");
+  await expect(notice).not.toContainText("quit_blocked");
+  if(language!=="en")await expect(notice).not.toContainText("before quitting");
+  await expect(action).toBeFocused();
+  expect(await page.evaluate(server=>JSON.parse(localStorage.getItem("yomikura-library-restores-v1")!)[server].token,backend)).toBe(token);
+  expect(state.restores).toBe(0);
+  expect(state.exports).toBe(0);
+});
+
+test("restore decisions stay usable when the selected and fallback language files fail",async({context,page})=>{
+  const state=await connectFixture(context,{language:"de"});
+  const blocked=new Set<string>();
+  await page.route(/\/reading-(de|en)-[^/]+\.js$/,route=>{
+    blocked.add(route.request().url().includes("reading-de-")?"de":"en");
+    return route.abort("failed");
+  });
+  await page.addInitScript(({backend,marker})=>{
+    localStorage.setItem("yomikura-library-restores-v1",JSON.stringify({[backend]:{
+      profile:"removed",token:"44444444-4444-4444-8444-444444444444",originalMarker:marker,
+    }}));
+  },{backend,marker:state.marker});
+  await page.goto("/library");
+  await expect.poll(()=>blocked.size).toBe(2);
+  const panel=page.getByRole("region",{name:"Restore recovery"});
+  const keep=panel.getByRole("button",{name:"Keep current library and resume"});
+  await keep.press("Enter");
+  const review=page.getByRole("alertdialog",{name:"Keep the current library?"});
+  await expect(review).toContainText(backend);
+  await expect(review.getByRole("button",{name:"Cancel",exact:true})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(keep).toBeFocused();
+  await page.evaluate(()=>{window.dispatchEvent(new Event("yomikura:quit-blocked"))});
+  await expect(page.locator(".yomi-toast")).toContainText("review the restore in Backups");
+  expect(state.restores).toBe(0);
+  expect(state.exports).toBe(0);
+});
