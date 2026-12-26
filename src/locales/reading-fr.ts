@@ -1454,6 +1454,7 @@ export default {
   reader_prev_check: "Recherche du chapitre précédent…",
   reader_prev_unknown: "Impossible de confirmer le chapitre précédent.",
   reader_prev_filtered: "Aucun chapitre précédent dans cette liste de lecture.",
+  reader_back: "Reprendre la lecture",
   reader_prev_none: "Il n’y a pas de chapitre précédent.",
   reader_connect_hint: "Connectez votre bibliothèque pour ouvrir ce chapitre.",
   reader_requested: "Demandé",

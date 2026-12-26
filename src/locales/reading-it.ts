@@ -1454,6 +1454,7 @@ export default {
   reader_prev_check: "Ricerca del capitolo precedente…",
   reader_prev_unknown: "Impossibile confermare il capitolo precedente.",
   reader_prev_filtered: "Nessun capitolo precedente in questo elenco di lettura.",
+  reader_back: "Torna alla lettura",
   reader_prev_none: "Non ci sono capitoli precedenti.",
   reader_connect_hint: "Collega la libreria per aprire questo capitolo.",
   reader_requested: "Richiesto",

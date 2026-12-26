@@ -1467,6 +1467,7 @@ export default {
   reader_prev_check: "Поиск предыдущей главы…",
   reader_prev_unknown: "Не удалось подтвердить предыдущую главу.",
   reader_prev_filtered: "В этом списке нет предыдущей главы.",
+  reader_back: "К чтению",
   reader_prev_none: "Предыдущей главы нет.",
   reader_connect_hint: "Подключите библиотеку, чтобы открыть главу.",
   reader_requested: "Запрошено",

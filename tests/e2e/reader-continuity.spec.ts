@@ -1543,3 +1543,58 @@ test("auto-scroll keeps moving forward when frames arrive late at a chapter boun
   expect(await reversals.jsonValue()).toEqual([]);
   await expect(page).toHaveURL(/\/reader\/13$/);
 });
+
+test("switching between strip and both page directions retains the current page and interrupts the edge", async ({page}) => {
+  const state = await fixture(page,{paged:true,saved:1});
+  await layout(page).click();
+  for (const mode of ["Right to left", "Vertical pages", "Long strip", "Left to right"]) {
+    await chooseMode(page,mode);
+    await expect(page).toHaveURL(/reader\/12$/);
+    await expect(page.getByText("2 of 4 pages",{exact:true})).toBeVisible();
+    await expect(mode === "Long strip" ? fullPage(page,12,1) : pagedImage(page,2)).toBeInViewport();
+  }
+  await layout(page).click();
+  await readingSurface(page).press("ArrowLeft");
+  await expect(pagedImage(page,1)).toHaveCSS("opacity","1");
+  await readingSurface(page).press("ArrowLeft");
+  const session = page.locator("[data-reader-session]");
+  await expect(session).toHaveAttribute("data-edge","left");
+  await layout(page).click();
+  await chooseMode(page,"Right to left");
+  await expect(session.locator(".reader-boundary")).toHaveCount(0);
+  await layout(page).click();
+  await readingSurface(page).press("ArrowRight");
+  await expect(session).toHaveAttribute("data-edge","right");
+  await page.keyboard.press("Escape");
+  await expect(pagedImage(page,1)).toBeInViewport();
+  expect(state.writes.every(write=>write.id===12 && !write.patch.isRead)).toBe(true);
+});
+
+for (const flow of ["RTL","LTR"] as const) {
+  test("a reversed wheel burst closes only the boundary · "+flow, async ({page}) => {
+    await page.emulateMedia({reducedMotion:"reduce",forcedColors:"active"});
+    await page.setViewportSize({width:1024,height:768});
+    await fixture(page,{flow,offline:true});
+    const rail = page.locator("[data-horizontal-strip]");
+    const session = page.locator("[data-reader-session]");
+    const burst = (dir:number) => rail.evaluate((node,sign)=>{
+      for (const y of [3,12,26,42,13,4,1]) {
+        node.dispatchEvent(new WheelEvent("wheel",{deltaX:.2,deltaY:y*sign,cancelable:true,bubbles:true}));
+      }
+    },dir);
+    await expect(rail.locator("img").first()).toHaveCSS("opacity","1");
+    await burst(-1);
+    await expect(session).toHaveAttribute("data-edge",flow==="RTL"?"right":"left");
+    const panel = page.locator(".reader-boundary");
+    await expect(panel).toContainText("Reconnect to check for a previous chapter.");
+    expect(await panel.evaluate(el=>el.getAnimations().length)).toBe(0);
+    await page.waitForTimeout(220);
+    await burst(1);
+    await expect(panel).toHaveCount(0);
+    await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBe(0);
+    await page.waitForTimeout(220);
+    await burst(1);
+    await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBe(flow==="RTL"?-101:101);
+    await expect(page).toHaveURL(/reader\/12$/);
+  });
+}

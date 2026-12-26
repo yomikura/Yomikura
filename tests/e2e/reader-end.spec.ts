@@ -9,7 +9,7 @@ const backend = "http://127.0.0.1:45676";
 const title = "Chapter ending fixture";
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700"><rect width="600" height="700" fill="#264653"/></svg>';
 
-async function fixture(page: Page, options: { language?: string; failLastPage?: boolean; failMiddlePage?: boolean; filteredNext?: boolean; lightPalette?: string; autoAdvance?: boolean; gap?: boolean; paged?: boolean; infinite?: boolean; skipIntermediate?: boolean; filteredPrevious?: boolean; firstOnly?: boolean } = {}) {
+async function fixture(page: Page, options: { language?: string; failLastPage?: boolean; failMiddlePage?: boolean; filteredNext?: boolean; lightPalette?: string; autoAdvance?: boolean; gap?: boolean; paged?: boolean; infinite?: boolean; skipIntermediate?: boolean; filteredPrevious?: boolean; firstOnly?: boolean; mode?: "LTR" | "RTL" | "VERTICAL"; flow?: boolean } = {}) {
   let includeNext = options.filteredNext || options.autoAdvance || options.gap || options.skipIntermediate;
   const next = options.gap || options.skipIntermediate ? 62 : 60;
   const listedChapters = () => [
@@ -23,14 +23,14 @@ async function fixture(page: Page, options: { language?: string; failLastPage?: 
   let failSecondPage = options.failLastPage || options.failMiddlePage;
   let currentPage = 0, read = false;
   const patches: { isRead?: boolean; lastPageRead?: number }[] = [];
-  await page.addInitScript(({ backend, language, filteredNext, lightPalette, autoAdvance, paged, infinite }) => {
+  await page.addInitScript(({ backend, language, filteredNext, lightPalette, autoAdvance, paged, infinite, mode, flow }) => {
     localStorage.setItem("yomikura-library-sessions-v1", JSON.stringify({ [backend]: { marker: "11111111-1111-4111-8111-111111111111" } }));
     localStorage.setItem("yomikura-settings", JSON.stringify({ state: {
-      language, serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: paged ? "LTR" : "WEBTOON", pageTransition: "none", infiniteChapterReading: infinite, autoDownloadCount: 0, autoDeleteReadChapters: false,
+      language, serverBaseUrl: backend, mockMode: false, connectionStatus: "connected", readerMode: mode ?? (paged ? "LTR" : "WEBTOON"), pageTransition: "none", infiniteChapterReading: infinite, autoDownloadCount: 0, autoDeleteReadChapters: false,
       themeMode: lightPalette ? "light" : "dark", colorPalette: lightPalette || "ember",
-      experience: { reader: { pauseBetweenChapters: !autoAdvance, skipRead: filteredNext } },
+      experience: { reader: { pauseBetweenChapters: !autoAdvance, skipRead: filteredNext, continuous: flow } },
     }, version: 0 }));
-  }, { backend, language: options.language ?? "en", filteredNext: !!(options.filteredNext || options.skipIntermediate || options.filteredPrevious), lightPalette: options.lightPalette, autoAdvance: options.autoAdvance, paged: !!options.paged, infinite: !!options.infinite });
+  }, { backend, language: options.language ?? "en", filteredNext: !!(options.filteredNext || options.skipIntermediate || options.filteredPrevious), lightPalette: options.lightPalette, autoAdvance: options.autoAdvance, paged: !!options.paged, infinite: !!options.infinite, mode:options.mode, flow:!!options.flow });
   await page.route(`${backend}/api/graphql`, async (route) => {
     const { query, variables = {}, operationName } = route.request().postDataJSON();
     const operation = operationName || /\b(?:query|mutation)\s+(\w+)/.exec(query)?.[1] || "ConnectionTest";
@@ -381,6 +381,11 @@ for(const [language,label,none,filtered] of [
     await expect(start).toHaveCount(0);
     await page.keyboard.press("ArrowLeft");
     const status = start.getByRole("status");
+    const expectedBack: Record<string,string> = {
+      en:"Back to reading",de:"Zurück zum Lesen",fr:"Reprendre la lecture",es:"Volver a la lectura",
+      it:"Torna alla lettura",pt:"Voltar à leitura",ja:"読書に戻る",ko:"읽기로 돌아가기",zh:"返回阅读",ru:"К чтению"
+    };
+    await expect(page.locator(".reader-boundary").getByRole("button",{name:expectedBack[language],exact:true})).toBeVisible();
     await expect(status.getByText(earlier ? filtered : none, {exact:true})).toBeVisible();
     await expect(status.getByText(earlier ? none : filtered, {exact:true})).toHaveCount(0);
     await expect(start).toBeInViewport({ratio:1});
@@ -389,4 +394,66 @@ for(const [language,label,none,filtered] of [
     expect(data.patches.every(p=>p.lastPageRead===0 && p.isRead===false)).toBe(true);
     if(earlier && ["ru","de","ja"].includes(language))await page.screenshot({path:info.outputPath("start-"+language+".png")});
   });
+}
+
+for (const mode of ["LTR", "RTL", "VERTICAL"] as const) {
+  const previous = mode === "RTL" ? "ArrowRight" : mode === "LTR" ? "ArrowLeft" : "ArrowUp";
+  const next = mode === "RTL" ? "ArrowLeft" : mode === "LTR" ? "ArrowRight" : "ArrowDown";
+  const startSide = mode === "RTL" ? "right" : mode === "LTR" ? "left" : "top";
+  const endSide = mode === "RTL" ? "left" : mode === "LTR" ? "right" : "bottom";
+  for (const flow of mode === "VERTICAL" ? [false] : [false, true]) {
+    test("reader edges follow " + mode + " continuous=" + flow, async ({ page }, info) => {
+      await page.setViewportSize({width:1024, height:768});
+      const data = await fixture(page, { firstOnly:true, paged:true, mode, flow });
+      const session = page.locator("[data-reader-session]");
+      const surface = page.getByRole("region", {name:"Reading surface",exact:true});
+      const image = surface.getByRole("img",{name:"Page 1",exact:true}).first();
+      await expect(image).toHaveCSS("opacity","1");
+      await expect(surface.locator("[data-horizontal-strip]")).toHaveCount(flow ? 1 : 0);
+      await surface.press(previous);
+      const status = page.getByRole("region",{name:"Chapter start"});
+      await expect(session).toHaveAttribute("data-edge",startSide);
+      await expect(status).toContainText("There’s no previous chapter.");
+      const panel = session.locator(".reader-boundary");
+      const back = panel.getByRole("button",{name:"Back to reading",exact:true});
+      await expect(back).toBeInViewport();
+      await expect(panel).not.toContainText(/Page \d/i);
+      await expect(page.getByText("1 of 2 pages",{exact:true})).toBeVisible();
+      await expect(status).toBeInViewport({ratio:1});
+      const location = async () => {
+        const box = await status.boundingBox();
+        return mode === "VERTICAL" ? box!.y + box!.height/2 < 384 :
+          (box!.x + box!.width/2 < 512) === (mode === "LTR");
+      };
+      await expect.poll(location).toBe(true);
+      await expect(image).toBeInViewport();
+      await page.screenshot({path:info.outputPath("start-"+mode+".png"),animations:"disabled"});
+      await surface.press(next);
+      await expect(session).not.toHaveAttribute("data-edge",/.+/);
+      await expect(image).toBeInViewport();
+      expect(data.patches.every(p=>p.lastPageRead===0 && !p.isRead)).toBe(true);
+      await surface.press(next);
+      await expect(surface.getByRole("img",{name:"Page 2",exact:true})).toHaveCSS("opacity","1");
+      await surface.press(next);
+      const end = session.locator(".reader-boundary").getByRole("region",{name:"Chapter end"});
+      await expect(session).toHaveAttribute("data-edge",endSide);
+      await expect(end).toContainText("There’s no next chapter.");
+      await expect(end.getByRole("button",{name:"Check chapter list"})).toBeInViewport({ratio:1});
+      await expect(panel).not.toContainText(/Page \d/i);
+      await expect(page.getByText("2 of 2 pages",{exact:true})).toBeVisible();
+      await expect(back).toBeInViewport();
+      await page.screenshot({path:info.outputPath("end-"+mode+".png"),animations:"disabled"});
+      await back.click();
+      await expect(panel).toHaveCount(0);
+      await expect(surface).toBeFocused();
+      await expect(page.getByText("2 of 2 pages",{exact:true})).toBeVisible();
+      await surface.press(next);
+      await expect(back).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(session.locator(".reader-boundary")).toHaveCount(0);
+      await expect(surface).toBeFocused();
+      await expect(page).toHaveURL(/reader\/12$/);
+      await expect(surface.getByRole("img",{name:"Page 2",exact:true})).toBeInViewport();
+    });
+  }
 }

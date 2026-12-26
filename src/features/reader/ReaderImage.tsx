@@ -189,7 +189,7 @@ export function ReaderImage({
       {usingTiles ? <div role="img" aria-label={pageLabel} data-reader-tile-layout={layout ? "ready" : undefined} data-tile-count={tiles!.tiles.length} style={layout && geometry.natural ? { position: "absolute", width: geometry.natural.width * layout.scale, height: geometry.natural.height * layout.scale, left: -layout.visible.x * layout.scale, top: -layout.visible.y * layout.scale } : undefined}>{tiles!.tiles.map((tile) => <img key={tile.url} src={tile.url} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} width={tiles!.width} height={tile.height} style={{ display: "block", width: "100%", height: layout ? tile.height * layout.scale : "auto", filter: filterStyle }} onLoad={() => setTileLoaded((previous) => ({ source: displayUrl, urls: new Set([...(previous?.source === displayUrl ? previous.urls : []), tile.url]) }))} onError={() => { setFailedTiles(displayUrl); setLoadedUrl(""); }} />)}</div> : <img ref={imageRef}
         src={displayUrl || undefined}
         alt={pageLabel}
-        className={`block object-contain transition-opacity duration-150 ${layout ? "" : "max-h-full max-w-full"} ${loaded ? "opacity-100" : "opacity-0"}`}
+        className={`block object-contain ${horizontal || mode === "webtoon" ? "" : "transition-opacity duration-150"} ${layout ? "" : "max-h-full max-w-full"} ${loaded ? "opacity-100" : "opacity-0"}`}
         draggable={false}
         style={{
           filter: filterStyle,

@@ -1454,6 +1454,7 @@ export default {
   reader_prev_check: "前の話を確認中…",
   reader_prev_unknown: "前の話を確認できませんでした。",
   reader_prev_filtered: "この読書リストに前の話はありません。",
+  reader_back: "読書に戻る",
   reader_prev_none: "前の話はありません。",
   reader_connect_hint: "この話を開くにはライブラリに接続してください。",
   reader_requested: "リクエスト済み",

@@ -196,12 +196,67 @@
 .yomi-reader-start[data-obscured] { visibility: hidden; }
 /* The chapter boundary takes priority over the short-lived reading mode hint. */
 .yomi-reader-surface:has(.yomi-reader-start:not([data-obscured])) .yomi-reader-mode-hint { visibility: hidden; }
-.yomi-reader-start-paged {
+.yomi-reader-surface[data-edge] {
+  --edge-depth: min(78vw, 30rem);
+  overflow: clip;
+}
+[data-edge="left"] { --edge-x: 1; }
+[data-edge="right"] { --edge-x: -1; }
+[data-edge="top"] { --edge-y: 1; }
+[data-edge="bottom"] { --edge-y: -1; }
+.reader-boundary {
   position: fixed;
-  z-index: 45;
-  left: 50%;
-  translate: -50% 0;
-  pointer-events: none;
+  z-index: 44;
+  top: var(--edge-top);
+  bottom: var(--end-inset);
+  width: var(--edge-depth);
+  display: flex;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text-strong);
+  background: var(--reader-background);
+}
+[data-edge] :is(.yomi-reader-mode-hint,.yomi-tap-hints) { visibility: hidden; }
+[data-edge="right"] .reader-boundary { right: 0; }
+[data-edge="right"]:has(.yomi-reader-chrome:not([aria-hidden])) .reader-boundary { padding-right: min(20vw, 86px); }
+[data-edge="left"]:has(.yomi-reader-chrome[data-rail-left]:not([aria-hidden])) .reader-boundary { padding-left: min(20vw, 86px); }
+[data-edge="left"] .reader-boundary { left: 0; }
+[data-edge="top"], [data-edge="bottom"] { --edge-height: min(52dvh, 22rem); }
+[data-edge="top"] .reader-boundary, [data-edge="bottom"] .reader-boundary {
+  width: 100%;
+  height: min(var(--edge-height), calc(100dvh - var(--edge-top) - var(--end-inset)));
+}
+[data-edge="top"] .reader-boundary { bottom: auto; }
+[data-edge="bottom"] .reader-boundary { top: auto; }
+.reader-boundary-content { margin: auto; min-width: 0; max-width: 100%; text-align: center; }
+.reader-boundary-content .yomi-reader-start { text-align: start; overflow-wrap: anywhere; }
+.reader-boundary-content .yomi-reader-end { padding: 12px; }
+.reader-boundary-content > button { margin-top: 6px; }
+.reader-boundary-content > button span { font-size: 1.125rem; color: var(--room-accent); }
+.reader-boundary :is(.yomi-reader-start, .yomi-reader-end) {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ink-900);
+  color: var(--text-strong);
+}
+.reader-boundary .yomi-reader-start { padding: 16px; }
+@media (forced-colors: active) {
+  .reader-boundary { background: Canvas; }
+  .reader-boundary-content > button span { color: ButtonText; }
+}
+[data-edge] > [data-reading-surface] {
+  translate: calc(var(--edge-x,0) * var(--edge-depth) / 2) calc(var(--edge-y,0) * var(--edge-height,0px) / 2);
+  outline-offset: -4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomi-reader-surface:not(.reduce-motion *) > [data-reading-surface] {
+    transition-property: opacity,transform,translate;
+  }
+  .reader-boundary:not(.reduce-motion *) { animation: reader-boundary-in 170ms var(--ease-out); }
+}
+@keyframes reader-boundary-in {
+  from { translate: calc(var(--edge-x,0) * -100%) calc(var(--edge-y,0) * -100%); }
 }
 
 .yomi-auto-stop {

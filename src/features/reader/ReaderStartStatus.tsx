@@ -10,11 +10,10 @@ interface ReaderStartStatusProps {
   failed: boolean;
   loading: boolean;
   knownIndex: number;
-  pagedTop?: number;
   stripHeader: number;
 }
 
-export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed, offline, failed, loading, knownIndex, pagedTop, stripHeader }: ReaderStartStatusProps) {
+export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed, offline, failed, loading, knownIndex, stripHeader }: ReaderStartStatusProps) {
   const { t } = useTranslation();
   const start = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -42,8 +41,7 @@ export function ReaderStartStatus({ chapterName, firstPageReady, firstPageFailed
   return <section
     ref={start}
     aria-label={t("reader_start")}
-    className={`yomi-reader-start${pagedTop !== undefined ? " yomi-reader-start-paged" : ""}`}
-    style={pagedTop !== undefined ? { top: pagedTop + 8 } : undefined}
+    className="yomi-reader-start"
     onClick={(event) => event.stopPropagation()}
   >
     <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[rgb(var(--yomi-signature))]" />

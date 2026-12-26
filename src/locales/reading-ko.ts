@@ -1454,6 +1454,7 @@ export default {
   reader_prev_check: "이전 회차 확인 중…",
   reader_prev_unknown: "이전 회차를 확인하지 못했습니다.",
   reader_prev_filtered: "이 읽기 목록에는 이전 회차가 없습니다.",
+  reader_back: "읽기로 돌아가기",
   reader_prev_none: "이전 회차가 없습니다.",
   reader_connect_hint: "이 회차를 열려면 서재를 연결하세요.",
   reader_requested: "요청됨",

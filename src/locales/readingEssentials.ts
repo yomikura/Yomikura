@@ -300,6 +300,7 @@ export default {
   reader_prev_check: "Checking for a previous chapter…",
   reader_prev_unknown: "The previous chapter couldn’t be confirmed.",
   reader_prev_filtered: "No previous chapter in this reading list.",
+  reader_back: "Back to reading",
   reader_prev_none: "There’s no previous chapter.",
   reader_connect_hint: "Connect your library to open this chapter.",
   reader_requested: "Requested",

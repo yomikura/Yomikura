@@ -1454,6 +1454,7 @@ export default {
   reader_prev_check: "正在查找上一章…",
   reader_prev_unknown: "无法确认上一章。",
   reader_prev_filtered: "此阅读列表中没有上一章。",
+  reader_back: "返回阅读",
   reader_prev_none: "没有上一章。",
   reader_connect_hint: "请连接书库以打开此章节。",
   reader_requested: "已请求",

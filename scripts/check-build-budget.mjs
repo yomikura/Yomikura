@@ -75,8 +75,8 @@ const limits = {
   // Includes timed reading, gesture handling and the lazy spread export. The picker shares the controls allowance.
   // Return markers, bookmarks and verified transfer feedback.
   // Session-only chapter-picker return, including owner and page checks.
-  readerPageBytes: 130 * 1024, // includes handoff and prefetch guards for the lazy chapter window
-  readerChromeBytes: 21 * 1024, // picker filters, bookmark labels and keyboard controls
+  readerPageBytes: 132.5 * 1024, // Directional reader boundaries and the horizontal row.
+  readerChromeBytes: 23.5 * 1024, // picker filters, bookmark labels and keyboard controls
   tooltipBytes: 4 * 1024,
   // Shared Settings navigation and the lazy personalization panel, including palette illustrations.
   settingsPageBytes: 157 * 1024, // Storage and earlier libraries load on demand.

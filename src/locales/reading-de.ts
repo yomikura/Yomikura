@@ -1454,6 +1454,7 @@ export default {
   reader_prev_check: "Vorheriges Kapitel wird gesucht…",
   reader_prev_unknown: "Vorheriges Kapitel nicht bestätigt.",
   reader_prev_filtered: "In dieser Leseliste gibt es kein früheres Kapitel.",
+  reader_back: "Zurück zum Lesen",
   reader_prev_none: "Es gibt kein vorheriges Kapitel.",
   reader_connect_hint: "Verbinde deine Bibliothek, um dieses Kapitel zu öffnen.",
   reader_requested: "Angefordert",

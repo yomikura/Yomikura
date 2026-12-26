@@ -63,7 +63,7 @@ export default function HorizontalStrip({ chapters, chapterId, page, rtl, gap, p
   useLayoutEffect(() => {
     const node = root.current!;
     const wheel = (event: WheelEvent) => {
-      if (blocked || zoom > 1 || event.ctrlKey || event.metaKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+      if (blocked || zoom > 1 || event.ctrlKey || event.metaKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
       const delta = direction * event.deltaY * (event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? step : 1);
       const before = node.scrollLeft;
       node.scrollLeft += delta;
