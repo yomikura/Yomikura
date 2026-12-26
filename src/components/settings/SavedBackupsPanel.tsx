@@ -82,7 +82,7 @@ export function SavedBackupsPanel({ busy, onRestore }: { busy: boolean; onRestor
               await assertLibrarySession(server,backend.libraryId);
               checkBackupOwner(owner);
               const result = await importNoteExport(retained.notesSnapshot!, backend, ()=>checkBackupOwner(owner));
-              notify(`${result.added} notes added; ${result.kept} existing notes kept; ${result.unmatched} unmatched books skipped.`, "success");
+              notify(format("notesResult",{added:result.added,kept:result.kept,unmatched:result.unmatched}), "success");
             }
           })}>{copy.addNotes}</button></>}
           <button type="button" className="yomi-button yomi-button-secondary" disabled={busy || working} onClick={() => void run(async () => {

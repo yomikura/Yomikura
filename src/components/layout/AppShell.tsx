@@ -247,7 +247,7 @@ function AppShell({ libraryRevision = 0, restoreRevision = 0 }: { libraryRevisio
   const showOnboarding = !restoringLibrary && !mockMode && !isSettingsRoute && !isGuideRoute && (setupActive || isUnconnected && !canOpenOffline && !ownsLocalProfile);
 
   if (!hasHydrated || checkingOfflineCache) {
-    return <div className="yomi-launch" role="status" aria-label={checkingOfflineCache ? "Loading saved chapters" : "Loading saved settings"}><img src="yomikura-logo.png" alt="" /></div>;
+    return <div className="yomi-launch" role="status" aria-label={t(checkingOfflineCache ? "action_saved" : "wait_settings")}><img src="yomikura-logo.png" alt="" /></div>;
   }
 
   if (showOnboarding) {
@@ -960,7 +960,7 @@ export function WelcomeOnboarding({
               )}
             </div>
             {connectExisting && !busy && <div className="room-guide">{t("welcome_help_start")}
-              <Link to={inTauri ? "/settings/connection" : "/setup"}>{inTauri ? "Open sign-in settings" : t("welcome_guide")} <ArrowUpRight aria-hidden="true" /></Link>
+              <Link to={inTauri ? "/settings/connection" : "/setup"}>{t(inTauri ? "action_signIn" : "welcome_guide")} <ArrowUpRight aria-hidden="true" /></Link>
             </div>}
           </section>
         )}

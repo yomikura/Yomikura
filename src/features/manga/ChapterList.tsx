@@ -200,14 +200,14 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
       await invalidateChapterState(queryClient);
       const failed = results.find((result) => result.status === "rejected");
       if (failed) {
-        const message = failed.reason instanceof Error ? failed.reason.message : "Chapter update failed.";
+        const message = failed.reason instanceof Error ? failed.reason.message : t("action_chapter");
         notify(applied.length ? t("chap_partial",{count:applied.length,total:ids.length})+" "+message : message, "error");
       } else {
         notify(t(pending?"chap_pending":"chap_updated",{count:ids.length,pending}),pending?"info":"success");
       }
     } catch (error) {
       await invalidateChapterState(queryClient);
-      notify(error instanceof Error ? error.message : "Chapter update failed.", "error");
+      notify(error instanceof Error ? error.message : t("action_chapter"), "error");
     } finally {
       setBulkBusy(false);
     }
@@ -237,7 +237,7 @@ export function ChapterList({ checkChapters, refreshing, chapters, mangaTitle, m
       }
       if (queued.length && (bulk || !onDevice) && (!onAdd || prompt !== "new")) notify(t(onDevice?"chap_queued_device":"chap_queued_server",{count:queued.length}),"success");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Chapter download could not be started.", "error");
+      notify(error instanceof Error ? error.message : t("action_queue"), "error");
     } finally {
       if (!onDevice && queued.length) void queryClient.invalidateQueries({ queryKey: ["downloads"] });
       if (bulk) { clearApplied(queued); setBulkBusy(false); }

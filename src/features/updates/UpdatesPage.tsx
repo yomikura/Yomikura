@@ -321,13 +321,13 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
       if (!current()) throw new Error("The selected library changed.");
       const failedJob=serverQueue.get(chapter.id);
       if(!onDevice && failedJob?.state===DownloadState.Error) {
-        if(!await confirm({title:"Retry this chapter?",detail:"Suwayomi can resume other waiting downloads too.",confirmLabel:"Retry on server"}))return;
+        if(!await confirm({title:t("action_retry"),detail:t("dq_retry_info"),confirmLabel:t("dq_retry_yes")}))return;
         if(!current())return;
         const {downloadStatus}=await sdk.GetDownloadStatus();
         const row=downloadStatus.queue.find(item=>item.chapter.id===chapter.id);
         if(!current() || row?.state!==DownloadState.Error || row.tries!==failedJob.tries ||
             row.manga.id!==chapter.mangaId || row.chapter.name!==chapter.name || row.manga.title!==chapter.manga.title)
-          throw Error("Queue changed. Check Downloads before retrying.");
+          throw Error(t("dq_change"));
       }
       const enqueue = onDevice ? saveChapterToDevice : downloadChapter;
       await enqueue(chapter.id, chapter.manga.title, backend);
@@ -354,7 +354,8 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
     const serverState = queuedJob && Number(queuedJob.manga?.id) === chapter.mangaId && queuedJob.chapter.name === chapter.name
       ? queuedJob.state : undefined;
     const downloading = deviceState === "downloading" || serverState === DownloadState.Downloading;
-    const queued = deviceState === "queued" || serverState === DownloadState.Queued || requesting.has(chapter.id);
+    const pending = requesting.has(chapter.id);
+    const queued = deviceState === "queued" || serverState === DownloadState.Queued;
     const onDeviceTarget = storesOnDevice || (deviceState === "error" && canSaveOnDevice);
     const failed = onDeviceTarget ? deviceState === "error" : serverState === DownloadState.Error;
     const saved = onDevice || chapter.isDownloaded;
@@ -391,7 +392,7 @@ function UpdateFeed({ backend }: { backend: ProgressBackend }) {
             </span>
             : <button type="button" className="yomi-icon-button yomi-update-download" aria-label={actionLabel}
               data-tooltip={!canAct ? t("update_download_reconnect") : failed ? actionLabel : t(onDeviceTarget ? "save_on_device" : "download_on_server")}
-              disabled={busy || !canAct} onClick={() => void downloadOne(chapter, onDeviceTarget)}><TransferGlyph phase={failed ? "failed" : "ready"} /></button>}
+              disabled={busy || !canAct} aria-busy={pending} aria-disabled={busy || !canAct || pending} onClick={() => void downloadOne(chapter, onDeviceTarget)}><TransferGlyph phase={pending ? "queued" : failed ? "failed" : "ready"} /></button>}
       </div>
     </div>;
   };

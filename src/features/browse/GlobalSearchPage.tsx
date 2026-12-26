@@ -576,7 +576,7 @@ function GlobalSearchPageContent() {
                     <p className="font-semibold">{failedOutcomes.length === scopedSources.length ? copy.allFailed : copy.someFailed}</p>
                     <p className="mt-2 text-xs">
                       <bdi>{failedReasons.join(", ")}</bdi>
-                      {failedOutcomes.length > 5 ? `, and ${failedOutcomes.length - 5} more` : ""}
+                      {failedOutcomes.length > 5 ? " · " + t("action_more",{count:failedOutcomes.length-5}) : ""}
                       {!searchingSources && <button className="yomi-text-link ml-2" onClick={() => setRetry(n => n + 1)}>{copy.retrySearch}</button>}
                     </p>
                   </div>

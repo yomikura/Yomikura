@@ -30,7 +30,6 @@ import { createGraphqlClient } from "../api/graphql/client";
 import { matchesProfile, profileAddress, profileList, importProfiles } from "../components/settings/serverProfiles";
 import { validateServerBaseUrl } from "../config/server";
 import { showBrowserAddressHint } from "../components/settings/browserAddressHint";
-import { getErrorMessage } from "../api/suwayomi/errors";
 import { useDownloadStore } from "../stores/useDownloadStore";
 
 import { SettingsStatusPanel } from "../components/settings/SettingsStatusPanel";
@@ -413,7 +412,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
   const requestBackupRestore = async (file: File) => {
     if (restoreDraft || restoringBackup) return;
     if (!sdk || mockMode) {
-      setBackupMessage({ kind: "error", text: "Connect to Suwayomi before restoring a backup." });
+      setBackupMessage({ kind: "error", text: t("opened_backup_connect") });
       return;
     }
     const server = serverBaseUrl;
@@ -426,7 +425,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       return;
     }
     if (!marker || progressBackend(server).libraryId!==marker) {
-      setBackupMessage({ kind: "error", text: "Reconnect to verify the library before restoring a backup." });
+      setBackupMessage({ kind: "error", text: t("opened_backup_connect") });
       return;
     }
 
@@ -457,9 +456,9 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       link.download = `yomikura-library-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
       URL.revokeObjectURL(url);
-      notify(`${mangas.length} library titles exported.`, "success");
+      notify(t("action_exported",{count:rows.length-1}), "success");
     } catch (error) {
-      notify(`Library export failed: ${getErrorMessage(error)}`, "error");
+      notify(t("action_exportError"), "error");
     }
   };
 
@@ -475,7 +474,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
       linkElement.setAttribute('download', exportFileDefaultName);
       linkElement.click();
     } catch (err) {
-      notify("Failed to export profiles: " + err, "error");
+      notify(t("action_profileError"), "error");
     }
   };
 
@@ -852,7 +851,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
               pendingJobs={Object.keys(activeDownloads).length}
               storageUsage={storageUsage}
               storageQuota={storageQuota}
-              clearAll={async () => { if (!storageOwner || !isCurrentProgressBackend(storageOwner) || useSettingsStore.getState().activeProfileId!==activeProfileId) { notify(t("b_changed"), "error"); return; } await clearAll(storageOwner).catch((error) => { notify(error instanceof Error ? error.message : "Saved chapters could not be cleared.", "error"); }); }}
+              clearAll={async () => { if (!storageOwner || !isCurrentProgressBackend(storageOwner) || useSettingsStore.getState().activeProfileId!==activeProfileId) { notify(t("b_changed"), "error"); return; } await clearAll(storageOwner).catch((error) => { notify(error instanceof Error ? error.message : t("copies_unconfirmed"), "error"); }); }}
               deleteChapter={async chapter=>{
                 if (!storageOwner) return;
                 try {
@@ -864,7 +863,7 @@ function SettingsPage({ windowed = false }: { windowed?: boolean }) {
                     },
                   });
                   await useDownloadStore.getState().loadCachedChapters();
-                } catch(error){notify(error instanceof Error ? error.message : "Saved chapter could not be removed.","error");}
+                } catch(error){notify(error instanceof Error ? error.message : t("copies_unconfirmed"),"error");}
               }}
               confirm={confirm}
               />{!mockMode &&

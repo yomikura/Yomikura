@@ -1326,11 +1326,11 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
         if (readerMode === "WEBTOON") {
           const speed = Math.max(1, Math.min(10, autoScrollSpeed + delta));
           useSettingsStore.getState().setAutoScrollSpeed(speed);
-          notify("Scroll speed · " + speed + "×", "info");
+          notify(t("reader_scroll_speed") + " · " + speed.toLocaleString(language) + "×", "info");
         } else {
           const turnSeconds = Math.min(60, Math.max(2, readerPreferences.turnSeconds - delta));
           updateExperience(current => ({reader:{...current.reader,turnSeconds}}));
-          notify("Page turn · " + turnSeconds + " seconds", "info");
+          notify(t("turn_interval") + " · " + turnSeconds.toLocaleString(language, {style:"unit", unit:"second"}), "info");
         }
         return;
       }
@@ -1385,7 +1385,7 @@ function ReaderSession({ startChapterId: chapterId, sessionToken, incognitoAtEnt
     openShortcuts,
     showOverlay,
     showShortcuts,
-    focusedShortcuts, isAutoScrolling, transitionTarget, pageToolsOpen, turnReady, blocked, display.toggleFullscreen, notify, autoScrollSpeed, updateExperience, readerPreferences.turnSeconds,
+    focusedShortcuts, isAutoScrolling, transitionTarget, pageToolsOpen, turnReady, blocked, display.toggleFullscreen, notify, language, t, autoScrollSpeed, updateExperience, readerPreferences.turnSeconds,
     horizontal, canJoin, webtoon.jump, currentPage, pages.length, idxA, idxB, isTransitioning, handleJumpToPage, prevChapterId, nextChapterId, activeGap, confirmNextGap, readerPreferences.pauseBetweenChapters,
   ]);
 

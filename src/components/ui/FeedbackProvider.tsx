@@ -184,7 +184,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 </button>
               )}
               <button type="button" className={`yomi-button ${request.danger ? "yomi-button-danger" : "yomi-button-primary"}`} onClick={() => closeConfirm(true)}>
-                {request.confirmLabel ?? "Continue"}
+                {request.confirmLabel ?? t("welcome_continue")}
               </button>
             </div>
           </section>
@@ -200,7 +200,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
             </div>
             <div className="yomi-dialog-actions">
               <button type="button" className="yomi-button yomi-button-secondary" onClick={() => closeTextRequest(null)}>{t("cancel")}</button>
-              <button type="submit" className="yomi-button yomi-button-primary" disabled={!textValue.trim()}>{textRequest.confirmLabel ?? "Save"}</button>
+              <button type="submit" className="yomi-button yomi-button-primary" disabled={!textValue.trim()}>{textRequest.confirmLabel ?? t("action_save")}</button>
             </div>
           </form>
         </div>

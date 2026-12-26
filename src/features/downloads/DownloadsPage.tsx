@@ -231,11 +231,11 @@ export default function DownloadsPage() {
         const state=useDownloadStore.getState();
         await (resume ? state.resumeDownload : state.pauseDownload)(id,target);
       } catch (error) {
-        notify(error instanceof Error && error.message.startsWith("Reconnect to your library") ? error.message : "Save changed or storage is unavailable. Refresh Downloads before retrying.", "error");
+        notify(error instanceof Error && error.message.startsWith("Reconnect to your library") ? error.message : t("action_queue"), "error");
       }
     }}
-    onRepair={(chapter) => repairChapter(chapter.id, chapter.mangaTitle, target).catch((error) => { notify(error instanceof Error ? error.message : "Repair could not start.", "error"); })}
-    onCancel={(id) => cancelDownload(id, target)} onRetry={(id) => retryDownload(id, undefined, target).catch((error) => { notify(error instanceof Error ? error.message : "Download retry could not start.", "error"); })} onDelete={async (chapter) => {
+    onRepair={(chapter) => repairChapter(chapter.id, chapter.mangaTitle, target).catch((error) => { notify(error instanceof Error ? error.message : t("action_queue"), "error"); })}
+    onCancel={(id) => cancelDownload(id, target)} onRetry={(id) => retryDownload(id, undefined, target).catch((error) => { notify(error instanceof Error ? error.message : t("action_queue"), "error"); })} onDelete={async (chapter) => {
     if (await confirm({ title: t("dq_delete_question"), detail: (chapter.pinned ? t("dq_protect_note")+" " : "") + t("chapter_remove_detail",{chapter:chapter.mangaTitle+" · "+chapter.name}), confirmLabel: t("chapter_remove_action"), danger: true })) {
       if (!isCurrentProgressBackend(target)) return;
       try {

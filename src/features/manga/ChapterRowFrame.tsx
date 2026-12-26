@@ -70,8 +70,8 @@ export function ChapterRowFrame({ name, selected, selecting, read, bookmarked, b
       <button {...item} onClick={() => { close(); onBookmark(); }}>{t(bookmarked ? "chapter_remove_bookmark" : "bookmark_chapter")}</button>
       {onClear && <button {...item} onClick={() => { close(); onClear(); }}>{t("copies_clearPage")}</button>}
       {onRemove && <button {...item} onClick={() => { close(); onRemove(); }}>{t("chap_remove_downloads")}</button>}
-      {onRange && (["previous","next","below"] as const).map((mode,i) => <button {...item} key={mode}
-        onClick={() => { close(); onRange(mode); }}>{["Select previous unread","Select next 10","Select from here down"][i]}</button>)}
+      {onRange && (["previous","next","below"] as const).map(mode => <button {...item} key={mode}
+        onClick={() => { close(); onRange(mode); }}>{t(`action_${mode}`)}</button>)}
       {onSaveToDevice && <button {...item} onClick={() => { close(); onSaveToDevice(); }}>{t("save_on_device")}</button>}
       <button {...item} onClick={() => { setOpen(false); onSelect(); }}>{t("chapter_select_one")}</button>
     </div>, root.current?.closest(".yomi-privacy-content") ?? document.body)}

@@ -641,3 +641,41 @@ test("cover replacement and reset retain focus and survive a reload",async ({pag
   await expect(button(page,"Edit cover")).toBeVisible();
   await expect(button(page,"Restore original")).toHaveCount(0);
 });
+
+
+for(const [language,previous,next,below,interval,scroll] of [
+  ["en", "Select previous unread", "Select next 10", "Select from here down", "Page interval", "Scrolling speed"],
+  ["de", "Vorherige ungelesene auswählen", "Nächste 10 auswählen", "Ab hier nach unten auswählen", "Seitenintervall", "Scrollgeschwindigkeit"],
+  ["es", "Seleccionar anteriores sin leer", "Seleccionar los 10 siguientes", "Seleccionar desde aquí hasta abajo", "Intervalo entre páginas", "Velocidad de desplazamiento"],
+  ["fr", "Sélectionner les précédents non lus", "Sélectionner les 10 suivants", "Sélectionner à partir d’ici vers le bas", "Intervalle entre les pages", "Vitesse de défilement"],
+  ["it", "Seleziona precedenti non letti", "Seleziona i 10 successivi", "Seleziona da qui in giù", "Intervallo tra le pagine", "Velocità di scorrimento"],
+  ["ja", "前の未読の話を選択", "次の10話を選択", "ここから下を選択", "ページ送りの間隔", "スクロール速度"],
+  ["ko", "이전 미독 회차 선택", "다음 10개 선택", "여기부터 아래로 선택", "페이지 전환 간격", "스크롤 속도"],
+  ["pt", "Selecionar anteriores não lidos", "Selecionar os próximos 10", "Selecionar daqui para baixo", "Intervalo entre páginas", "Velocidade de rolagem"],
+  ["ru", "Выбрать предыдущие непрочитанные", "Выбрать следующие 10", "Выбрать отсюда вниз", "Интервал смены страниц", "Скорость прокрутки"],
+  ["zh", "选择之前未读章节", "选择接下来 10 章", "从此处向下选择", "翻页间隔", "滚动速度"],
+]) test("chapter menu and requested speed feedback use the display language · "+language,async({page})=>{
+  const {calls}=await setup(page,{language});
+  const trigger=page.locator(".yomi-chapter-more").first();
+  await trigger.press("Enter");
+  const menu=page.getByRole("menu");
+  for(const name of [previous,next,below])await expect(menu.getByRole("menuitem",{name,exact:true})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  expect(calls.writes).toEqual([]);
+  expect(calls.deleted).toEqual([]);
+  for (const readerMode of ["LTR","WEBTOON"]){
+    await page.evaluate(({language,readerMode})=>localStorage.setItem("yomikura-settings",JSON.stringify({
+      version:0,state:{language,readerMode,mockMode:true,pageSpread:"SINGLE",reducedMotion:true}
+    })),{language,readerMode});
+    await page.goto("/reader/20002");
+    const surface=page.locator("[data-reading-surface]").first();
+    await expect(surface).toBeVisible();
+    await surface.press(".");
+    const notice=page.locator(".yomi-toast");
+    await expect(notice).toContainText(readerMode==="LTR"?interval:scroll);
+    await expect(notice).not.toContainText(/turn_interval|reader_scroll_speed/);
+    if(readerMode==="WEBTOON")await expect(notice).toContainText("×");
+    await expect(page).toHaveURL(/\/reader\/20002$/);
+  }
+});

@@ -436,3 +436,55 @@ for(const language of ["en","de","es","fr","it","ja","ko","pt","ru","zh"]){
     expect(state.mutations).toEqual([]);
   });
 }
+
+
+for(const [language,retry,question,warning,accept] of [
+  ["en", "Retry download of Episode 3", "Retry this chapter?", "Suwayomi can resume the entire server queue when retrying. Other waiting chapters may start too.", "Retry on server"],
+  ["de", "Download von Episode 3 erneut versuchen", "Dieses Kapitel erneut versuchen?", "Suwayomi kann die gesamte Serverwarteschlange fortsetzen. Auch andere Kapitel können starten.", "Auf Server wiederholen"],
+  ["es", "Reintentar la descarga de Episode 3", "¿Reintentar este capítulo?", "Suwayomi puede reanudar toda la cola del servidor, incluidos otros capítulos en espera.", "Reintentar en servidor"],
+  ["fr", "Relancer le téléchargement de Episode 3", "Réessayer ce chapitre ?", "Suwayomi peut relancer toute la file du serveur, y compris les autres chapitres en attente.", "Relancer sur le serveur"],
+  ["it", "Riprova a scaricare Episode 3", "Riprovare questo capitolo?", "Suwayomi può riavviare tutta la coda del server, inclusi altri capitoli in attesa.", "Riprova sul server"],
+  ["ja", "Episode 3のダウンロードを再試行", "この話を再試行しますか？", "Suwayomi がサーバーの待ち行列全体を再開し、他の章もダウンロードする場合があります。", "サーバーで再試行"],
+  ["ko", "Episode 3 다운로드 다시 시도", "이 회차를 다시 시도할까요?", "Suwayomi가 서버 대기열 전체를 재개해 다른 챕터도 다운로드할 수 있습니다.", "서버에서 다시 시도"],
+  ["pt", "Tentar baixar Episode 3 novamente", "Tentar este capítulo de novo?", "O Suwayomi pode retomar toda a fila do servidor, incluindo outros capítulos em espera.", "Repetir no servidor"],
+  ["ru", "Повторить загрузку Episode 3", "Повторить загрузку главы?", "Suwayomi может запустить всю очередь, включая другие главы.", "Повторить на сервере"],
+  ["zh", "重试下载Episode 3", "重试本章？", "Suwayomi 可能恢复整个服务器队列，其他等待中的章节也会开始下载。", "在服务器上重试"],
+])test("server retry preserves the action and explains queue scope · "+language,async({page},info)=>{
+  await page.setViewportSize({width:1024,height:768});
+  const state=await fixture(page,{language});
+  const writes:string[]=[];
+  let tries=2;
+  await page.route("**/api/graphql",async route=>{
+    const req=route.request().postDataJSON();
+    if(req.operationName==="GetDownloadStatus"){
+      return route.fulfill({json:{data:{downloadStatus:{state:"STOPPED",queue:[{
+        state:"ERROR",progress:0,position:1,tries,chapter:{id:3,name:"Episode 3"},
+        manga:{id:43,title:"Title 43",thumbnailUrl:null,source:{name:"Fixture"}}
+      }]}}}});
+    }
+    if(req.operationName==="EnqueueChapterDownload" || req.operationName==="StartDownloader")writes.push(req.operationName);
+    await route.fallback();
+  });
+  await page.goto("/updates");
+  const episode=page.getByRole("article").filter({has:page.getByRole("link",{name:"Title 43",exact:true})});
+  await episode.locator("button[aria-expanded=false]").click();
+  const action=button(page,retry);
+  await action.press("Enter");
+  const review=page.getByRole("alertdialog",{name:question,exact:true});
+  await expect(review).toHaveAccessibleDescription(warning);
+  await expect(review.getByRole("button",{name:accept,exact:true})).toBeVisible();
+  if(["de","ja","ru"].includes(language))await page.screenshot({path:info.outputPath("retry-"+language+".png")});
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+  await expect(action).toBeFocused();
+  await expect(action).toHaveAttribute("aria-busy","false");
+  await action.press("Enter");
+  await expect(review).toBeVisible();
+  tries++;
+  await review.getByRole("button",{name:accept,exact:true}).press("Enter");
+  await expect(action).toHaveAttribute("aria-busy","false");
+  await expect(page.locator(".yomi-toast[role=alert]")).toBeVisible();
+  await expect(action).toBeFocused();
+  expect(writes).toEqual([]);
+  expect(state.mutations).toEqual([]);
+});
