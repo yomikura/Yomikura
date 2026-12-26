@@ -2,17 +2,17 @@
 
 Your next chapter has a home. Yomikura is a free, open-source manga and comic reader for your Suwayomi library.
 
-**[Visit the reading room](https://yumekaz.github.io/Yomikura/)** · **[Download the desktop app](https://yumekaz.github.io/Yomikura/#get-started)** · **[Browser setup guide](https://yumekaz.github.io/Yomikura/setup/)** · **[Try the demo](https://yumekaz.github.io/Yomikura/app/#/library)**
+**[Visit the reading room](https://yomikura.github.io/Yomikura/)** · **[Download the desktop app](https://yomikura.github.io/Yomikura/#get-started)** · **[Browser setup guide](https://yomikura.github.io/Yomikura/setup/)** · **[Try the demo](https://yomikura.github.io/Yomikura/app/#/library)**
 
 ![Yomikura's reading spirit in a lantern-lit library](website/assets/hero-night.webp)
 
 ## Start reading
 
-**Desktop is the easiest way.** Download an installer from the [public homepage](https://yumekaz.github.io/Yomikura/#get-started), open Yomikura and choose **Set up my library**. Guided setup prepares Java and Suwayomi when needed. You don't need Git, Node.js or Rust to install the app.
+**Desktop is the easiest way.** Download an installer from the [public homepage](https://yomikura.github.io/Yomikura/#get-started), open Yomikura and choose **Set up my library**. Guided setup prepares Java and Suwayomi when needed. You don't need Git, Node.js or Rust to install the app.
 
-**Prefer your browser?** The [visual browser guide](https://yumekaz.github.io/Yomikura/setup/) provides prebuilt web files and explains how standalone Suwayomi can serve Yomikura itself. No cloning or separate frontend web server is required. Follow the guide before replacing any existing web interface, and keep your library data intact.
+**Prefer your browser?** The [visual browser guide](https://yomikura.github.io/Yomikura/setup/) provides prebuilt web files and explains how standalone Suwayomi can serve Yomikura itself. No cloning or separate frontend web server is required. Follow the guide before replacing any existing web interface, and keep your library data intact.
 
-**Just curious?** [Explore two original illustrated demo stories](https://yumekaz.github.io/Yomikura/app/#/library), with no server or account needed.
+**Just curious?** [Explore two original illustrated demo stories](https://yomikura.github.io/Yomikura/app/#/library), with no server or account needed.
 
 The homepage labels the current release status, lists the available platform architectures, and links the tested limitations. Exact app source is available under each release tag. Windows installers are not yet publisher-signed; interactive macOS/Linux testing has separate coverage limits.
 
@@ -48,7 +48,7 @@ Yomikura is an independent project inspired by the design and feel of Mihon. Des
 
 ### Desktop app (recommended for most users)
 
-1. Download the installer for your OS from **[GitHub Releases](https://github.com/Yumekaz/Yomikura/releases)**.
+1. Download the installer for your OS from **[GitHub Releases](https://github.com/yomikura/Yomikura/releases)**.
 2. Launch Yomikura — onboarding will guide you through storage location, optional JRE + Suwayomi download, and first connection.
 3. Open **Discover → Extensions → Stores**, add a repository you trust, review the trust prompt, then install the sources you want. Return to **Discover** to browse them. Nothing is bundled.
 
@@ -58,7 +58,7 @@ Windows installers are currently unsigned. The updater's artifact signature is s
 
 ### Web / PWA
 
-Start with the [public visual browser guide](https://yumekaz.github.io/Yomikura/setup/). It explains installing standalone Suwayomi, choosing its Custom WebUI flavor, preserving the existing interface and installing Yomikura's prebuilt browser files. The download has `index.html` and `assets` directly at the archive root, so no frontend compilation is needed.
+Start with the [public visual browser guide](https://yomikura.github.io/Yomikura/setup/). It explains installing standalone Suwayomi, choosing its Custom WebUI flavor, preserving the existing interface and installing Yomikura's prebuilt browser files. The download has `index.html` and `assets` directly at the archive root, so no frontend compilation is needed.
 
 You need a reachable Suwayomi server URL (your own instance or LAN); a browser cannot start the desktop local engine for you. The usual address on the server's own computer is:
 ```text
@@ -119,6 +119,6 @@ Yomikura is built with a strong commitment to open-source compliance, user priva
 - **Third-Party:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Suwayomi Server (MPL-2.0), Temurin JRE, Tauri.
 - **Terms of Service:** [TERMS.md](TERMS.md)
 - **Privacy Policy:** [PRIVACY.md](PRIVACY.md) — local-first, zero project telemetry.
-- **Security reports:** Use the [private vulnerability report](https://github.com/Yumekaz/Yomikura/security/advisories/new); see [SECURITY.md](SECURITY.md).
+- **Security reports:** Use the [private vulnerability report](https://github.com/yomikura/Yomikura/security/advisories/new); see [SECURITY.md](SECURITY.md).
 - **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions must respect third-party licenses and exclude unlicensed comic artwork or source-specific scraping/bypass logic.
 - **DMCA Policy:** We take copyright compliance seriously. For our notice and takedown procedure, see [DMCA.md](DMCA.md).

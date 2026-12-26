@@ -24,6 +24,6 @@ Run one journey at a time and note the exact result.
 
 ## If anything looks wrong
 
-Stop before repeating a destructive action. Preserve the existing data folder, take a cropped screenshot, and use the [Beta feedback form](https://github.com/Yumekaz/Yomikura/issues/new?template=beta_feedback.yml). For a reproducible defect, use the standard [bug report form](https://github.com/Yumekaz/Yomikura/issues/new?template=bug_report.yml).
+Stop before repeating a destructive action. Preserve the existing data folder, take a cropped screenshot, and use the [Beta feedback form](https://github.com/yomikura/Yomikura/issues/new?template=beta_feedback.yml). For a reproducible defect, use the standard [bug report form](https://github.com/yomikura/Yomikura/issues/new?template=bug_report.yml).
 
 The form asks whether data may have changed unexpectedly. That signal is treated as high priority. Yomikura does not automatically upload logs or library data.

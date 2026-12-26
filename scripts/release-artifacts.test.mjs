@@ -181,7 +181,7 @@ test("a signed inventory requires exactly one matching detached signature", asyn
   const { bundle } = await fixture();
   const artifact = path.join(bundle, "Yomikura_1.2.3_x64-setup.exe");
   const commit = "a".repeat(40);
-  const repo = "https://github.com/Yumekaz/Yomikura";
+  const repo = "https://github.com/yomikura/Yomikura";
   const digest = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
   const checksums = [{ algorithm: "SHA256", checksumValue: digest }];
   const signature = { SPDXID: "SPDXRef-UpdaterSignature", packageFileName: path.basename(artifact) + ".sig", checksums };

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { collectRuntimePackages } from "./generate-license-notices.mjs";
 
 const run = promisify(execFile);
-const repo = "https://github.com/Yumekaz/Yomikura";
+const repo = "https://github.com/yomikura/Yomikura";
 const algorithm = "SHA256";
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const checksums = (digest) => [{ algorithm, checksumValue: digest }];

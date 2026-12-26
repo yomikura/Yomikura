@@ -13,10 +13,10 @@ for (const [palette, mode, width] of [["ember", "dark", 1440], ["moonstone", "li
       localStorage.setItem("yomikura-settings", JSON.stringify({ version: 0, state: { mockMode: false, colorPalette: palette, themeMode: mode, autoDownloadCount: 0, backupIntervalHours: 0 } }));
     }, { palette, mode });
     await page.route("**/api/graphql", (route) => route.abort("connectionrefused"));
-    await page.route("https://api.github.com/repos/Yumekaz/Yomikura/releases/latest", (route) => route.fulfill({ json: { assets: [] } }));
+    await page.route("https://api.github.com/repos/yomikura/Yomikura/releases/latest", (route) => route.fulfill({ json: { assets: [] } }));
     await page.goto("/setup");
     await expect(page.getByRole("heading", { name: "Your browser. Your reading room.", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Download Yomikura Desktop", exact: true })).toHaveAttribute("href", "https://github.com/Yumekaz/Yomikura/releases/latest");
+    await expect(page.getByRole("link", { name: "Download Yomikura Desktop", exact: true })).toHaveAttribute("href", "https://github.com/yomikura/Yomikura/releases/latest");
     await expect(page.getByRole("navigation", { name: "Browser setup steps" }).getByRole("link")).toHaveCount(4);
     await expect(page.getByRole("link", { name: "Download Suwayomi", exact: true })).toHaveAttribute("href", "https://github.com/Suwayomi/Suwayomi-Server/releases/latest");
     await page.getByText("Which download should I choose?", { exact: true }).click();
@@ -46,7 +46,7 @@ test("guide connections retain previous profiles, explain failure and succeed af
     const data = operationName === "YomikuraLibraryIdentity" ? { metas: { nodes: [{ key: "yomikura.library.identity.v1", value: marker }] } } : { __typename: "Query" };
     return route.fulfill({ json: { data } });
   });
-  await page.route("https://api.github.com/repos/Yumekaz/Yomikura/releases/latest", (route) => route.fulfill({ json: { assets: [] } }));
+  await page.route("https://api.github.com/repos/yomikura/Yomikura/releases/latest", (route) => route.fulfill({ json: { assets: [] } }));
   await page.goto("/setup");
   await page.getByRole("textbox", { name: "Your Suwayomi address", exact: true }).fill(server);
   await page.getByRole("button", { name: "Connect my library", exact: true }).click();

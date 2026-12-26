@@ -47,7 +47,7 @@ it.each(["stable", "preview"])("uses the declared %s channel even with a numeric
   mocks.channel = channel;
   const { container } = mount();
   expect(container.textContent).toContain("Automatic checks follow stable releases.");
-  const previewLink = container.querySelector('a[href="https://github.com/Yumekaz/Yomikura/releases"]');
+  const previewLink = container.querySelector('a[href="https://github.com/yomikura/Yomikura/releases"]');
   expect(!!previewLink).toBe(channel === "preview");
 });
 
@@ -56,7 +56,7 @@ it("failed checks expose a recovery action and can retry without false success",
   const { container, click } = mount(); await click("Check for Updates");
   await vi.waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toContain("could not be checked"));
   expect(container.textContent).not.toContain("No newer stable release");
-  expect(container.querySelector('a[href="https://github.com/Yumekaz/Yomikura/releases/latest"]')).toBeTruthy();
+  expect(container.querySelector('a[href="https://github.com/yomikura/Yomikura/releases/latest"]')).toBeTruthy();
   await click("Check for Updates"); await vi.waitFor(() => expect(container.textContent).toContain("No newer stable release"));
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });

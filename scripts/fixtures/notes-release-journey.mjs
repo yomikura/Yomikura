@@ -14,7 +14,7 @@ export async function verifyReleaseLabels(page, appOrigin, desktop, channel = 'P
   const version = page.getByText(/^Version \d+\.\d+\.\d+$/);
   await expect(version).toBeVisible();
   const preview = page.getByRole('link', { name: 'Download previews manually', exact: true });
-  if (desktop && channel === 'Preview') await expect(preview).toHaveAttribute('href', 'https://github.com/Yumekaz/Yomikura/releases');
+  if (desktop && channel === 'Preview') await expect(preview).toHaveAttribute('href', 'https://github.com/yomikura/Yomikura/releases');
   else await expect(preview).toHaveCount(0);
   if (desktop) {
     await expect(page.getByText(/Automatic checks follow stable releases/)).toBeVisible();

@@ -6,7 +6,7 @@ import { SuwayomiServerUpdaterRow, TauriUpdaterRow } from "./UpdatePanels";
 import { BrandLogo } from "../Brand";
 
 const SupportReport = lazy(() => import("./SupportReport"));
-const projectUrl = "https://github.com/Yumekaz/Yomikura/";
+const projectUrl = "https://github.com/yomikura/Yomikura/";
 const channelNames = { stable: "Stable", preview: "Preview", development: "Development" };
 const helpLinks = [
   [FlaskConical, "Beta feedback", "issues/new?template=beta_feedback.yml"],

@@ -8,7 +8,7 @@ import { verifyReleaseLabels } from './notes-release-journey.mjs';
 import { stopFixtureServer, waitForFixture } from './hosted-suwayomi.mjs';
 import { fixtureGraphql } from './runtime-compatibility.mjs';
 
-const projectUrl = 'https://github.com/Yumekaz/Yomikura/';
+const projectUrl = 'https://github.com/yomikura/Yomikura/';
 const troubleshooting = projectUrl + 'blob/main/docs/TROUBLESHOOTING.md';
 const releaseApi = 'https://api.github.com/repos/Suwayomi/Suwayomi-Server/releases/latest';
 

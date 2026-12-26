@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        For security vulnerabilities use https://github.com/Yumekaz/Yomikura/security/advisories/new instead of a public issue. Remove passwords, tokens, private server URLs, and personal files before submitting a bug report.
+        For security vulnerabilities use https://github.com/yomikura/Yomikura/security/advisories/new instead of a public issue. Remove passwords, tokens, private server URLs, and personal files before submitting a bug report.
   - type: input
     id: version
     attributes:

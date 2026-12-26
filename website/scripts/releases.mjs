@@ -3,14 +3,7 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Bind deployments to the original repository through the ownership change.
-export function repositoryFor(name, id) {
-  if (id) assert.equal(id, "1241144145");
-  assert.ok(["Yumekaz/Yomikura", "yomikura/Yomikura"].includes(name), "Unexpected repository");
-  return name;
-}
-export const REPOSITORY = repositoryFor(process.env.GITHUB_REPOSITORY || "Yumekaz/Yomikura", process.env.GITHUB_REPOSITORY_ID);
-export const pagesHost = REPOSITORY.split("/")[0].toLowerCase() + ".github.io";
+export const REPOSITORY = "yomikura/Yomikura";
 export const PAGES_BASE = "/Yomikura/";
 export const websiteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const checkoutRoot = path.resolve(websiteRoot, "..");
@@ -78,8 +71,7 @@ export function releaseHtml(html, metadata) {
     updated = updated.replace(new RegExp(`(<[^>]+\\bdata-${attribute}\\b[^>]*>)[^<]*(</[^>]+>)`, "g"), (_match, start, end) => start + escape(value) + end);
   }
   updated = updated.replace(/(<a\b[^>]*\bdata-stable-link\b[^>]*>)[\s\S]*?(<\/a>)/g, (_match, start, end) => start + escape(`${metadata.primary.prerelease ? "Previous stable release" : "Current stable release"} · ${metadata.stable.tag || metadata.primary.tag}`) + end);
-  return updated.replaceAll('https://github.com/Yumekaz/Yomikura', 'https://github.com/' + REPOSITORY)
-    .replaceAll('https://yumekaz.github.io/Yomikura/', 'https://' + pagesHost + '/Yomikura/');
+  return updated;
 }
 async function github(route) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "Yomikura-public-site" };

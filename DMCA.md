@@ -6,7 +6,7 @@ Yomikura is an independent reader for user-controlled Suwayomi libraries. The pr
 
 For a concern about this repository, its GitHub Pages website, release assets or demo, identify the exact public URL or file path, the work concerned and why you believe the use is unauthorized.
 
-A [public issue](https://github.com/Yumekaz/Yomikura/issues/new) may be used for an informal correction request containing only public information. **Do not post a postal address, phone number, signature, private identity document or other sensitive information in an issue.** An issue is not a private legal-notice channel.
+A [public issue](https://github.com/yomikura/Yomikura/issues/new) may be used for an informal correction request containing only public information. **Do not post a postal address, phone number, signature, private identity document or other sensitive information in an issue.** An issue is not a private legal-notice channel.
 
 For a formal DMCA notice about material hosted on GitHub, follow [GitHub's DMCA takedown process](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy). Use GitHub's official submission route and its current notice requirements. GitHub's policy also explains counter-notices and how notice information may be published or shared. This document does not designate a separate DMCA agent, promise statutory safe-harbor status or replace GitHub's process.
 

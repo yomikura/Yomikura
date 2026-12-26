@@ -1,6 +1,6 @@
 # Yomikura public reading room
 
-This directory owns the public product homepage and no-clone browser installation guide at `https://yumekaz.github.io/Yomikura/`. It is separate from the desktop app's launch flow. No app/native source changes or private reference images are required for the site.
+This directory owns the public product homepage and no-clone browser installation guide at `https://yomikura.github.io/Yomikura/`. It is separate from the desktop app's launch flow. No app/native source changes or private reference images are required for the site.
 
 ## Visitor paths
 

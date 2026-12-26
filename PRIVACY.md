@@ -6,7 +6,7 @@ This describes Yomikura's own data handling. Hosting, download, backend and sour
 
 ## Public homepage and demo
 
-The [public website](https://yumekaz.github.io/Yomikura/) is hosted by GitHub Pages. GitHub receives requests for pages and assets, including ordinary connection information such as IP addresses; see [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Fonts and artwork are served with the site. The homepage has no project analytics, advertising pixels or third-party font service.
+The [public website](https://yomikura.github.io/Yomikura/) is hosted by GitHub Pages. GitHub receives requests for pages and assets, including ordinary connection information such as IP addresses; see [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Fonts and artwork are served with the site. The homepage has no project analytics, advertising pixels or third-party font service.
 
 The site stores its appearance preference locally. The interactive demo uses the same GitHub Pages origin and can retain demo preferences and reading state in browser storage. It contains original sample stories and starts in demo mode; it is not your personal library. The standalone browser guide's optional address form opens your chosen server directly in another tab; it does not send that address to a Yomikura service. Avoid putting credentials or tokens in addresses.
 
